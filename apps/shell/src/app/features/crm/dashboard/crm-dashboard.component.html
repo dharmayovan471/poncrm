@@ -1,0 +1,234 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'CRM' }, { label: 'CRM Dashboard' }]" />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">CRM Dashboard</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">Leads, pipeline and conversion across the whole team.</p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <select class="form-select form-select-sm w-auto" aria-label="Date range" [ngModel]="range()" (ngModelChange)="range.set($event); onFilterChange()">
+        @for (option of ranges; track option.code) {
+          <option [value]="option.code">{{ option.label }}</option>
+        }
+      </select>
+      <select class="form-select form-select-sm w-auto" aria-label="Filter by territory" [ngModel]="territoryId()" (ngModelChange)="territoryId.set($event); onFilterChange()">
+        <option value="">All territories</option>
+        @for (territory of territories(); track territory.id) {
+          <option [value]="territory.id">{{ territory.name }}</option>
+        }
+      </select>
+      <button type="button" class="btn-secondary" (click)="load()">
+        <mat-icon>refresh</mat-icon>
+        Refresh
+      </button>
+    </div>
+  </div>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading dashboard...</span>
+      </div>
+    }
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn-secondary" (click)="load()">Retry</button>
+      </div>
+    }
+    @case ('ready') {
+      @if (data(); as d) {
+        <!-- KPI cards -->
+        <div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+          <div class="theme-card bg-white p-4 dark:bg-gray-900">
+            <p class="text-xs uppercase tracking-wide text-gray-400">Total leads</p>
+            <p class="text-2xl font-semibold tabular-nums">{{ d.kpis['totalLeads'] }}</p>
+            <p class="text-[11px] text-gray-400">{{ d.kpis['newLeads'] }} still open</p>
+          </div>
+          <div class="theme-card bg-white p-4 dark:bg-gray-900">
+            <p class="text-xs uppercase tracking-wide text-gray-400">Qualified</p>
+            <p class="text-2xl font-semibold tabular-nums text-purple-600">{{ d.kpis['qualifiedLeads'] }}</p>
+            <p class="text-[11px] text-gray-400">{{ d.kpis['hotLeads'] }} hot</p>
+          </div>
+          <div class="theme-card bg-white p-4 dark:bg-gray-900">
+            <p class="text-xs uppercase tracking-wide text-gray-400">Lead conversion</p>
+            <p class="text-2xl font-semibold tabular-nums">{{ d.kpis['leadConversionRate'] }}%</p>
+            <p class="text-[11px] text-gray-400">of decided leads</p>
+          </div>
+          <div class="theme-card bg-white p-4 dark:bg-gray-900">
+            <p class="text-xs uppercase tracking-wide text-gray-400">Open pipeline</p>
+            <p class="text-2xl font-semibold tabular-nums">{{ d.kpis['pipelineValue'] }}</p>
+            <p class="text-[11px] text-gray-400">{{ d.kpis['openOpportunities'] }} deal(s)</p>
+          </div>
+          <div class="theme-card bg-white p-4 dark:bg-gray-900">
+            <p class="text-xs uppercase tracking-wide text-gray-400">Weighted</p>
+            <p class="text-2xl font-semibold tabular-nums text-[var(--app-accent)]">{{ d.kpis['weightedPipelineValue'] }}</p>
+            <p class="text-[11px] text-gray-400">value × probability</p>
+          </div>
+          <div class="theme-card bg-white p-4 dark:bg-gray-900">
+            <p class="text-xs uppercase tracking-wide text-gray-400">Won value</p>
+            <p class="text-2xl font-semibold tabular-nums text-green-600">{{ d.kpis['wonValue'] }}</p>
+            <p class="text-[11px] text-gray-400">{{ d.kpis['dealWinRate'] }}% win rate</p>
+          </div>
+        </div>
+
+        @if (+d.kpis['overdueFollowUps'] > 0) {
+          <div class="theme-card flex items-center gap-2 border-l-4 border-amber-400 bg-amber-50 p-3 text-sm dark:bg-amber-900/20">
+            <mat-icon class="text-amber-600 dark:text-amber-400">schedule</mat-icon>
+            <span class="text-amber-900 dark:text-amber-200">
+              <strong>{{ d.kpis['overdueFollowUps'] }}</strong> follow-up(s) are past their date.
+            </span>
+          </div>
+        }
+
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <!-- Pipeline funnel -->
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-1">Pipeline Funnel</h2>
+            <p class="mb-4 text-xs text-gray-500 dark:text-gray-400">Deals per stage, including stages holding nothing.</p>
+
+            @if (d.funnel.length === 0) {
+              <p class="py-8 text-center text-sm text-gray-400">No pipeline stages configured.</p>
+            } @else {
+              <div class="flex flex-col gap-2.5">
+                @for (stage of d.funnel; track stage.stage) {
+                  <div class="flex items-center gap-3">
+                    <span class="w-32 shrink-0 truncate text-xs text-gray-600 dark:text-gray-300">{{ stage.stage }}</span>
+                    <div class="h-5 flex-1 overflow-hidden rounded bg-gray-100 dark:bg-gray-800">
+                      <div
+                        class="h-full rounded transition-all"
+                        [style.width.%]="percent(stage.count, funnelMax())"
+                        [style.background-color]="stage.colour ?? 'var(--app-accent)'"
+                      ></div>
+                    </div>
+                    <span class="w-8 shrink-0 text-right text-xs tabular-nums text-gray-500">{{ stage.count }}</span>
+                    <span class="w-24 shrink-0 text-right text-xs tabular-nums text-gray-400">{{ stage.value }}</span>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+
+          <!-- Lead sources -->
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-1">Leads by Source</h2>
+            <p class="mb-4 text-xs text-gray-500 dark:text-gray-400">Where the leads in this range came from.</p>
+
+            @if (d.sources.length === 0) {
+              <p class="py-8 text-center text-sm text-gray-400">No leads in this range.</p>
+            } @else {
+              <div class="flex flex-col gap-2.5">
+                @for (source of d.sources; track source.source) {
+                  <div class="flex items-center gap-3">
+                    <span class="w-32 shrink-0 truncate text-xs text-gray-600 dark:text-gray-300">{{ source.source }}</span>
+                    <div class="h-5 flex-1 overflow-hidden rounded bg-gray-100 dark:bg-gray-800">
+                      <div class="h-full rounded bg-[var(--app-accent)]" [style.width.%]="percent(source.count, sourceMax())"></div>
+                    </div>
+                    <span class="w-8 shrink-0 text-right text-xs tabular-nums text-gray-500">{{ source.count }}</span>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+
+          <!-- Lead trend -->
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-1">Lead Volume</h2>
+            <p class="mb-4 text-xs text-gray-500 dark:text-gray-400">Leads captured per month, and how many converted.</p>
+
+            @if (d.trend.length === 0) {
+              <p class="py-8 text-center text-sm text-gray-400">No leads in this range.</p>
+            } @else {
+              <!--
+                Percentage heights only resolve against a parent with a
+                definite height, so the chain is explicit all the way down:
+                the row is h-40, each column is h-full, and the plot area
+                takes the space left by the two labels via flex-1.
+              -->
+              <div class="flex h-40 items-stretch gap-2">
+                @for (point of d.trend; track point.month) {
+                  <div class="flex h-full flex-1 flex-col items-center gap-1">
+                    <span class="text-[10px] tabular-nums text-gray-400">{{ point.total }}</span>
+
+                    <div class="flex w-full flex-1 items-end">
+                      <div class="relative w-full rounded-t bg-[var(--app-accent)]" [style.height.%]="percent(point.total, trendMax())">
+                        <!-- Converted sits at the base as a share of that month,
+                             so the eye reads it against the month's own total. -->
+                        <div
+                          class="absolute bottom-0 left-0 w-full rounded-t bg-green-500"
+                          [style.height.%]="point.total === 0 ? 0 : (point.converted / point.total) * 100"
+                        ></div>
+                      </div>
+                    </div>
+
+                    <span class="text-[10px] text-gray-400">{{ point.month }}</span>
+                  </div>
+                }
+              </div>
+              <p class="mt-2 flex items-center gap-3 text-[11px] text-gray-400">
+                <span class="flex items-center gap-1">
+                  <span class="inline-block h-2 w-2 rounded-full bg-[var(--app-accent)]"></span> Captured
+                </span>
+                <span class="flex items-center gap-1">
+                  <span class="inline-block h-2 w-2 rounded-full bg-green-500"></span> Converted
+                </span>
+              </p>
+            }
+          </div>
+
+          <!-- Salesperson performance -->
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-1">Salesperson Performance</h2>
+            <p class="mb-4 text-xs text-gray-500 dark:text-gray-400">Win rate is over decided leads only.</p>
+
+            @if (d.salespeople.length === 0) {
+              <p class="py-8 text-center text-sm text-gray-400">No leads in this range.</p>
+            } @else {
+              <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                  <thead class="text-left text-xs uppercase tracking-wide text-gray-400">
+                    <tr>
+                      <th class="pb-2 font-medium">Owner</th>
+                      <th class="pb-2 text-right font-medium">Leads</th>
+                      <th class="pb-2 text-right font-medium">Won</th>
+                      <th class="pb-2 text-right font-medium">Lost</th>
+                      <th class="pb-2 text-right font-medium">Win %</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (person of d.salespeople; track person.owner) {
+                      <tr class="border-t border-gray-100 dark:border-gray-800">
+                        <td class="py-2">{{ person.owner }}</td>
+                        <td class="py-2 text-right tabular-nums">{{ person.total }}</td>
+                        <td class="py-2 text-right tabular-nums text-green-600">{{ person.converted }}</td>
+                        <td class="py-2 text-right tabular-nums text-red-600">{{ person.lost }}</td>
+                        <td class="py-2 text-right tabular-nums font-medium">{{ person.conversionRate }}%</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" class="btn-secondary" (click)="toPipeline()">
+            <mat-icon>view_kanban</mat-icon>
+            Open the pipeline
+          </button>
+          <button type="button" class="btn-secondary" (click)="toReports()">
+            <mat-icon>summarize</mat-icon>
+            All reports
+          </button>
+        </div>
+      }
+    }
+  }
+</div>

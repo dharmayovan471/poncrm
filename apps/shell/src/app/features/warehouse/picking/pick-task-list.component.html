@@ -1,0 +1,107 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'Warehouse', route: '/warehouse/dashboard' }, { label: 'Picking' }]" />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Pick Tasks</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">Confirm what was actually picked for an outbound movement.</p>
+    </div>
+    <label class="flex items-center gap-2">
+      <span class="text-sm text-gray-500 dark:text-gray-400">Status</span>
+      <select class="form-select form-select-sm w-auto" [ngModel]="statusFilter()" (ngModelChange)="onStatusFilterChange($event)">
+        <option value="PENDING">Pending</option>
+        <option value="PARTIAL">Partial</option>
+        <option value="COMPLETED">Completed</option>
+        <option value="">All</option>
+      </select>
+    </label>
+  </div>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading...</span>
+      </div>
+    }
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn-secondary" (click)="load()">Retry</button>
+      </div>
+    }
+    @case ('ready') {
+      @if (tasks().length === 0) {
+        <div class="theme-card flex flex-col items-center gap-2 bg-white p-12 text-center dark:bg-gray-900">
+          <mat-icon class="text-[40px] text-gray-300">outbox</mat-icon>
+          <p class="text-gray-500 dark:text-gray-400">No pending pick tasks.</p>
+        </div>
+      } @else {
+        <div class="flex flex-col gap-2">
+          @for (task of tasks(); track task.id) {
+            <div class="theme-card bg-white p-4 dark:bg-gray-900">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  @if (task.shortPicked) {
+                    <mat-icon class="text-red-500" title="Short picked">report_problem</mat-icon>
+                  } @else {
+                    <mat-icon class="text-gray-400">outbox</mat-icon>
+                  }
+                  <div>
+                    <p class="font-medium text-gray-900 dark:text-gray-100">{{ task.productName }} <span class="text-xs text-gray-400">({{ task.sku }})</span></p>
+                    <p class="text-xs text-gray-500 dark:text-gray-400">
+                      {{ task.sourceDocType }} {{ task.sourceDocNumber }} · {{ task.warehouseName }} ·
+                      Requested {{ task.requestedQuantity }} · Picked {{ task.pickedQuantity }}
+                      @if (task.batchNumber) { · Batch {{ task.batchNumber }} }
+                    </p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2">
+                  @switch (task.status) {
+                    @case ('PENDING') {
+                      <span class="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">Pending</span>
+                    }
+                    @case ('PARTIAL') {
+                      <span class="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-700 dark:bg-red-900/40 dark:text-red-300">Short picked</span>
+                    }
+                    @case ('COMPLETED') {
+                      <span class="rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-700 dark:bg-green-900/40 dark:text-green-300">Completed</span>
+                    }
+                  }
+                  @if (task.status !== 'COMPLETED') {
+                    <button type="button" class="btn-primary btn-sm" (click)="startConfirm(task)">Confirm Pick</button>
+                  }
+                </div>
+              </div>
+
+              @if (confirmingTaskId() === task.id) {
+                <div class="mt-3 flex flex-wrap items-end gap-2 rounded-md border border-dashed border-gray-300 p-3 dark:border-gray-700">
+                  <div class="min-w-48 flex-1">
+                    <label class="form-label" for="pickBinSelect">Bin picked from</label>
+                    <select id="pickBinSelect" class="form-select form-select-sm" [ngModel]="selectedBinId()" (ngModelChange)="selectedBinId.set($event)">
+                      <option value="">Select a bin</option>
+                      @for (bin of availableBins(); track bin.id) {
+                        <option [value]="bin.id">
+                          {{ bin.locationCode }} @if (bin.id === task.suggestedBinId) { (suggested) }
+                        </option>
+                      }
+                    </select>
+                  </div>
+                  <div class="w-32">
+                    <label class="form-label" for="pickedQty">Picked qty</label>
+                    <input id="pickedQty" type="number" min="0" step="0.0001" class="form-input form-input-sm" [ngModel]="pickedQuantity()" (ngModelChange)="pickedQuantity.set($event)" />
+                  </div>
+                  <button type="button" class="btn-primary btn-sm" [disabled]="busy()" (click)="confirm(task)">Save</button>
+                  <button type="button" class="btn-secondary btn-sm" (click)="cancelConfirm()">Cancel</button>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      }
+    }
+  }
+</div>

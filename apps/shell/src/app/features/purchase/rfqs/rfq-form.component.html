@@ -1,0 +1,172 @@
+@switch (state()) {
+  @case ('loading') {
+    <div class="flex items-center justify-center gap-3 py-16">
+      <mat-spinner diameter="32" />
+      <span>Loading...</span>
+    </div>
+  }
+  @case ('error') {
+    <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+      <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+        <mat-icon>error_outline</mat-icon>
+        <span>{{ errorMessage() }}</span>
+      </div>
+      <button type="button" class="btn-secondary" (click)="cancel()">Back to RFQs</button>
+    </div>
+  }
+  @case ('ready') {
+    <div class="flex flex-col gap-4">
+      <app-breadcrumb
+        [items]="[
+          { label: 'Dashboard', route: '/dashboard' },
+          { label: 'Purchase' },
+          { label: 'RFQs', route: '/purchase/rfqs' },
+          { label: 'New RFQ' },
+        ]"
+      />
+
+      <h1 class="text-page-title">New Request for Quotation</h1>
+
+      <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4 pb-20">
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">RFQ Details</h2>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div>
+              <label class="form-label" for="rfqDate">RFQ date<span class="form-required">*</span></label>
+              <input id="rfqDate" type="date" class="form-input" formControlName="rfqDate" />
+              @if (fieldError(form.get('rfqDate')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="requiredDate">Required by</label>
+              <input id="requiredDate" type="date" class="form-input" formControlName="requiredDate" />
+            </div>
+            <div>
+              <label class="form-label" for="currency">Currency</label>
+              <input id="currency" class="form-input" formControlName="currency" maxlength="3" />
+            </div>
+            <div class="md:col-span-2">
+              <label class="form-label" for="purchaseRequisitionId">Source requisition</label>
+              <select
+                id="purchaseRequisitionId"
+                class="form-select"
+                formControlName="purchaseRequisitionId"
+                (change)="onRequisitionSelected($any($event.target).value)"
+              >
+                <option value="">None — raise a standalone RFQ</option>
+                @for (pr of sourceableRequisitions(); track pr.id) {
+                  <option [value]="pr.id">{{ pr.prNumber }} ({{ pr.priority }}, est. {{ pr.estimatedValue }})</option>
+                }
+              </select>
+              <p class="form-helper">Selecting one pre-loads its lines below. Only approved requisitions are listed.</p>
+            </div>
+            <div>
+              <label class="form-label" for="terms">Terms</label>
+              <input id="terms" class="form-input" formControlName="terms" />
+            </div>
+          </div>
+        </div>
+
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <div class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-2 dark:border-gray-800">
+            <h2 class="text-section-heading">Suppliers to ask</h2>
+            <span class="text-xs text-gray-500 dark:text-gray-400">{{ selectedSupplierCount() }} selected</span>
+          </div>
+
+          @if (suppliers().length === 0) {
+            <p class="text-sm text-gray-500 dark:text-gray-400">No active suppliers — create one first.</p>
+          } @else {
+            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              @for (supplier of suppliers(); track supplier.id) {
+                <label
+                  class="flex cursor-pointer items-center gap-2.5 rounded-theme border p-3 transition-colors"
+                  [class.border-accent]="isSupplierSelected(supplier.id)"
+                  [class.bg-accent]="false"
+                  [class.border-gray-200]="!isSupplierSelected(supplier.id)"
+                  [class.dark:border-gray-700]="!isSupplierSelected(supplier.id)"
+                >
+                  <input
+                    type="checkbox"
+                    class="h-4 w-4 accent-[var(--app-accent)]"
+                    [checked]="isSupplierSelected(supplier.id)"
+                    (change)="toggleSupplier(supplier.id)"
+                  />
+                  <span class="flex flex-col">
+                    <span class="text-sm font-medium text-gray-900 dark:text-gray-100">{{ supplier.supplierName }}</span>
+                    <span class="text-xs text-gray-500 dark:text-gray-400">{{ supplier.supplierCode }}</span>
+                  </span>
+                </label>
+              }
+            </div>
+            <p class="form-helper mt-3">Ask at least two suppliers for a comparison to be meaningful.</p>
+          }
+        </div>
+
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <div class="mb-4 flex items-center justify-between border-b border-gray-100 pb-2 dark:border-gray-800">
+            <h2 class="text-section-heading">Items</h2>
+            <button type="button" class="btn-secondary" (click)="addLine()">
+              <mat-icon>add</mat-icon>
+              Add line
+            </button>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-[700px] text-sm">
+              <thead>
+                <tr class="border-b border-gray-100 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:text-gray-400">
+                  <th class="w-8 pb-2 pr-2 font-medium">#</th>
+                  <th class="pb-2 pr-2 font-medium">Product</th>
+                  <th class="pb-2 pr-2 font-medium">Description</th>
+                  <th class="w-32 pb-2 pr-2 font-medium">Quantity</th>
+                  <th class="w-10 pb-2"></th>
+                </tr>
+              </thead>
+              <tbody formArrayName="items">
+                @for (line of items.controls; track $index; let i = $index) {
+                  <tr [formGroupName]="i" class="border-b border-gray-50 dark:border-gray-800/60">
+                    <td class="py-2 pr-2 text-gray-400">{{ i + 1 }}</td>
+                    <td class="py-2 pr-2">
+                      <select class="form-select form-select-sm" aria-label="Product" formControlName="productId">
+                        <option value="">Select a product</option>
+                        @for (product of products(); track product.id) {
+                          <option [value]="product.id">{{ product.productName }} ({{ product.sku }})</option>
+                        }
+                      </select>
+                    </td>
+                    <td class="py-2 pr-2">
+                      <input class="form-input form-input-sm" aria-label="Description" formControlName="description" placeholder="Optional" />
+                    </td>
+                    <td class="py-2 pr-2">
+                      <input type="number" min="0.0001" step="0.0001" class="form-input form-input-sm" aria-label="Quantity" formControlName="requestedQuantity" />
+                    </td>
+                    <td class="py-2">
+                      <button type="button" class="text-gray-400 hover:text-red-600" (click)="removeLine(i)" [disabled]="items.length === 1" aria-label="Remove line">
+                        <mat-icon class="text-[20px]">delete_outline</mat-icon>
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <p class="form-helper mt-4">
+            No prices here — the RFQ asks suppliers what they would charge. Their answers are recorded as quotations.
+          </p>
+        </div>
+
+        <div class="fixed bottom-0 left-0 right-0 z-20 flex flex-wrap items-center gap-3 border-t border-gray-200 bg-white px-6 py-3 dark:border-gray-800 dark:bg-gray-900">
+          <button type="submit" class="btn-primary" [disabled]="saving()">
+            @if (saving()) {
+              <mat-spinner diameter="16" />
+            }
+            Create RFQ
+          </button>
+          <button type="button" class="btn-tertiary" (click)="cancel()" [disabled]="saving()">Cancel</button>
+        </div>
+      </form>
+    </div>
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "pon",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev -w apps/web",
+    "dev:shell": "npm run start -w apps/shell",
+    "build:web": "npm run build -w apps/web",
+    "build:shell": "npm run build -w apps/shell",
+    "typecheck": "npm run typecheck -w packages/db && npm run typecheck -w packages/shared && npm run typecheck -w apps/web && npm run typecheck -w apps/shell",
+    "db:generate": "npm run db:generate -w packages/db",
+    "db:push": "npm run db:push -w packages/db",
+    "db:seed": "npm run db:seed -w packages/db"
+  }
+}

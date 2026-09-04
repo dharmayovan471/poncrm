@@ -1,0 +1,74 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'Inventory' }, { label: 'Stock Adjustments' }]" />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Stock Adjustments</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">Corrections to stock against a count or observation. Approval is required before posting.</p>
+    </div>
+    <button class="btn-primary" type="button" (click)="create()">
+      <mat-icon>add</mat-icon>
+      New Adjustment
+    </button>
+  </div>
+
+  <div class="theme-card flex flex-col gap-3 bg-white p-4 dark:bg-gray-900 lg:flex-row lg:items-center lg:justify-between">
+    <label class="form-field-icon w-full lg:w-80">
+      <mat-icon>search</mat-icon>
+      <input type="search" class="form-input" placeholder="Search by adjustment number..." [value]="searchTerm()" (input)="onSearchInput($any($event.target).value)" />
+    </label>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <select class="form-select form-select-sm w-auto" aria-label="Filter by type" [value]="adjustmentType()" (change)="adjustmentType.set($any($event.target).value); onFilterChange()">
+        <option value="">Type: All</option>
+        @for (option of types; track option) {
+          <option [value]="option">{{ option }}</option>
+        }
+      </select>
+      <select class="form-select form-select-sm w-auto" aria-label="Filter by status" [value]="status()" (change)="status.set($any($event.target).value); onFilterChange()">
+        <option value="">Status: All</option>
+        @for (option of statuses; track option) {
+          <option [value]="option">{{ label(option) }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  <app-data-table
+    [columns]="columns"
+    [rows]="rows()"
+    [loading]="loading()"
+    [total]="total()"
+    [page]="page()"
+    [pageSize]="pageSize()"
+    [rowClickable]="true"
+    emptyIcon="tune"
+    emptyMessage="No stock adjustments yet."
+    (pageChange)="onPageChange($event)"
+    (sortChange)="onSortChange($event)"
+    (rowClick)="onRowClick($event)"
+  >
+    <ng-template appDataTableCell="adjustmentNumber" let-row>
+      <span class="font-medium text-gray-900 dark:text-gray-100">{{ row.adjustmentNumber }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="adjustmentDate" let-row>{{ row.adjustmentDate | date: 'mediumDate' }}</ng-template>
+    <ng-template appDataTableCell="adjustmentType" let-row>
+      <span
+        class="flex items-center gap-1 font-medium"
+        [class.text-green-700]="row.adjustmentType === 'INCREASE'"
+        [class.text-red-700]="row.adjustmentType === 'DECREASE'"
+      >
+        <mat-icon class="text-[16px]">{{ row.adjustmentType === 'INCREASE' ? 'arrow_upward' : 'arrow_downward' }}</mat-icon>
+        {{ row.adjustmentType }}
+      </span>
+    </ng-template>
+    <ng-template appDataTableCell="reason" let-row>
+      <span class="text-xs">{{ label(row.reason) }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="totalQuantity" let-row>{{ row.totalQuantity }}</ng-template>
+    <ng-template appDataTableCell="totalValue" let-row><span class="font-medium">{{ row.totalValue }}</span></ng-template>
+    <ng-template appDataTableCell="status" let-row>
+      <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [class]="statusClass(row.status)">{{ label(row.status) }}</span>
+    </ng-template>
+  </app-data-table>
+</div>

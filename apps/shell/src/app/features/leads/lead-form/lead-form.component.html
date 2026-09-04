@@ -1,0 +1,276 @@
+<form [formGroup]="form" class="flex flex-col" (ngSubmit)="submit()">
+  <div class="flex flex-col gap-8 pb-6">
+    <section class="flex flex-col gap-4">
+      <h2 class="text-section-heading border-b border-gray-200 pb-2 dark:border-gray-800">Lead Information</h2>
+      <div class="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
+        <div>
+          <label class="form-label" for="leadName">Lead name<span class="form-required">*</span></label>
+          <input id="leadName" class="form-input" [class.has-error]="hasError('leadName')" formControlName="leadName" maxlength="150" />
+          @if (error('leadName'); as message) {
+            <p class="form-error-text">{{ message }}</p>
+          }
+        </div>
+
+        <div>
+          <label class="form-label" for="companyName">Company name</label>
+          <input id="companyName" class="form-input" [class.has-error]="hasError('companyName')" formControlName="companyName" maxlength="255" />
+          @if (error('companyName'); as message) {
+            <p class="form-error-text">{{ message }}</p>
+          }
+        </div>
+
+        <div>
+          <label class="form-label" for="customerId">Customer</label>
+          <select id="customerId" class="form-select" formControlName="customerId" (change)="onCustomerChanged()">
+            <option value="">New prospect — not an existing customer</option>
+            @for (c of customers(); track c.id) { <option [value]="c.id">{{ c.customerName }} ({{ c.customerCode }})</option> }
+          </select>
+        </div>
+
+        @if (form.get('customerId')?.value) {
+          <div>
+            <label class="form-label" for="divisionId">
+              Division
+              @if (divisions().length > 0) { <span class="form-required">*</span> }
+            </label>
+            @if (!showAddDivision()) {
+              <div class="flex items-center gap-2">
+                <select id="divisionId" class="form-select flex-1" [class.has-error]="hasError('divisionId')" formControlName="divisionId">
+                  <option value="">{{ divisions().length > 0 ? 'Select a division' : 'No divisions yet' }}</option>
+                  @for (d of divisions(); track d.id) { <option [value]="d.id">{{ d.divisionName }} ({{ d.divisionCode }})</option> }
+                </select>
+                <button type="button" class="btn-secondary btn-sm shrink-0" (click)="startAddDivision()">
+                  <mat-icon class="!text-base">add</mat-icon>
+                  Add
+                </button>
+              </div>
+              @if (error('divisionId'); as message) { <p class="form-error-text">{{ message }}</p> }
+            } @else {
+              <div class="flex items-end gap-2">
+                <div class="flex-1">
+                  <label class="form-label" for="newDivisionCode">Code</label>
+                  <input id="newDivisionCode" class="form-input form-input-sm" [(ngModel)]="newDivisionCode" [ngModelOptions]="{ standalone: true }" maxlength="20" />
+                </div>
+                <div class="flex-1">
+                  <label class="form-label" for="newDivisionName">Name</label>
+                  <input id="newDivisionName" class="form-input form-input-sm" [(ngModel)]="newDivisionName" [ngModelOptions]="{ standalone: true }" maxlength="150" />
+                </div>
+                <button type="button" class="btn-primary btn-sm shrink-0" (click)="saveNewDivision()">Save</button>
+                <button type="button" class="btn-tertiary btn-sm shrink-0" (click)="showAddDivision.set(false)">Cancel</button>
+              </div>
+            }
+          </div>
+        }
+
+        <div>
+          <label class="form-label" for="contactPerson">Contact person</label>
+          <input id="contactPerson" class="form-input" [class.has-error]="hasError('contactPerson')" formControlName="contactPerson" maxlength="150" />
+          @if (error('contactPerson'); as message) {
+            <p class="form-error-text">{{ message }}</p>
+          }
+        </div>
+
+        <div>
+          <label class="form-label" for="email">Email</label>
+          <input id="email" type="email" class="form-input" [class.has-error]="hasError('email')" formControlName="email" maxlength="255" />
+          @if (error('email'); as message) {
+            <p class="form-error-text">{{ message }}</p>
+          }
+        </div>
+
+        <div>
+          <label class="form-label" for="mobile">Mobile</label>
+          <input id="mobile" class="form-input" [class.has-error]="hasError('mobile')" formControlName="mobile" maxlength="20" />
+          @if (error('mobile'); as message) {
+            <p class="form-error-text">{{ message }}</p>
+          }
+        </div>
+
+        <div>
+          <label class="form-label" for="alternateMobile">Alternate mobile</label>
+          <input id="alternateMobile" class="form-input" [class.has-error]="hasError('alternateMobile')" formControlName="alternateMobile" maxlength="20" />
+          @if (error('alternateMobile'); as message) {
+            <p class="form-error-text">{{ message }}</p>
+          }
+        </div>
+
+        <div>
+          <label class="form-label" for="leadSourceId">Lead source</label>
+          <select id="leadSourceId" class="form-select" formControlName="leadSourceId">
+            <option value="">Not specified</option>
+            @for (source of leadSources(); track source.id) {
+              <option [value]="source.id">{{ source.name }}</option>
+            }
+          </select>
+          @if (error('leadSourceId'); as message) {
+            <p class="form-error-text">{{ message }}</p>
+          }
+        </div>
+
+        <div>
+          <label class="form-label" for="leadTemperatureId">Temperature</label>
+          <select id="leadTemperatureId" class="form-select" formControlName="leadTemperatureId">
+            <option value="">Not specified</option>
+            @for (option of temperatures(); track option.id) {
+              <option [value]="option.id">{{ option.name }}</option>
+            }
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <section class="flex flex-col gap-4">
+      <h2 class="text-section-heading border-b border-gray-200 pb-2 dark:border-gray-800">Business Details</h2>
+      <div class="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
+        <div>
+          <label class="form-label" for="assignedTo">Lead owner</label>
+          <select id="assignedTo" class="form-select" formControlName="assignedTo">
+            <option value="">Unassigned</option>
+            @for (u of users(); track u.id) {
+              <option [value]="u.id">{{ u.firstName }} {{ u.lastName }}</option>
+            }
+          </select>
+          @if (error('assignedTo'); as message) {
+            <p class="form-error-text">{{ message }}</p>
+          }
+        </div>
+
+        <div>
+          <label class="form-label" for="productInterest">Product interest</label>
+          <input id="productInterest" class="form-input" formControlName="productInterest" maxlength="255" />
+          @if (error('productInterest'); as message) {
+            <p class="form-error-text">{{ message }}</p>
+          }
+        </div>
+
+        <div>
+          <label class="form-label" for="expectedValue">Expected value</label>
+          <input id="expectedValue" type="number" min="0" step="0.01" class="form-input" formControlName="expectedValue" />
+          @if (error('expectedValue'); as message) {
+            <p class="form-error-text">{{ message }}</p>
+          }
+        </div>
+
+        <div>
+          <label class="form-label" for="expectedClosingDate">Expected closing date</label>
+          <input id="expectedClosingDate" type="date" class="form-input" formControlName="expectedClosingDate" />
+          @if (error('expectedClosingDate'); as message) {
+            <p class="form-error-text">{{ message }}</p>
+          }
+        </div>
+
+        <div class="sm:col-span-2">
+          <label class="form-label" for="addressLine1">Address</label>
+          <input id="addressLine1" class="form-input" formControlName="addressLine1" maxlength="255" />
+          @if (error('addressLine1'); as message) {
+            <p class="form-error-text">{{ message }}</p>
+          }
+        </div>
+
+        <div>
+          <label class="form-label" for="city">City</label>
+          <input id="city" class="form-input" formControlName="city" maxlength="100" />
+        </div>
+
+        <div>
+          <label class="form-label" for="countryId">Country</label>
+          <select id="countryId" class="form-select" formControlName="countryId" (change)="onCountryChanged()">
+            <option value="">Not specified</option>
+            @for (c of countries(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }
+          </select>
+        </div>
+
+        <div>
+          <label class="form-label" for="stateId">State</label>
+          @if (states().length > 0) {
+            <select id="stateId" class="form-select" formControlName="stateId" (change)="onStateChanged()">
+              <option value="">Not specified</option>
+              @for (s of states(); track s.id) { <option [value]="s.id">{{ s.name }}</option> }
+            </select>
+          } @else {
+            <input id="stateFree" class="form-input" formControlName="state" maxlength="100" placeholder="Select a country first, or type it" />
+          }
+        </div>
+
+        <div>
+          <label class="form-label" for="districtId">District</label>
+          @if (districts().length > 0) {
+            <select id="districtId" class="form-select" formControlName="districtId">
+              <option value="">Not specified</option>
+              @for (d of districts(); track d.id) { <option [value]="d.id">{{ d.name }}</option> }
+            </select>
+          } @else {
+            <input id="district" class="form-input" formControlName="district" maxlength="100" placeholder="Select a state first, or type it" />
+          }
+        </div>
+
+        <div>
+          <label class="form-label" for="postalCode">Pincode</label>
+          <input id="postalCode" class="form-input" formControlName="postalCode" maxlength="20" />
+          @if (error('postalCode'); as message) {
+            <p class="form-error-text">{{ message }}</p>
+          }
+        </div>
+
+        <div>
+          <label class="form-label" for="latitude">Latitude</label>
+          <input id="latitude" type="number" step="0.0000001" class="form-input" formControlName="latitude" />
+        </div>
+
+        <div>
+          <label class="form-label" for="longitude">Longitude</label>
+          <input id="longitude" type="number" step="0.0000001" class="form-input" formControlName="longitude" />
+        </div>
+      </div>
+    </section>
+
+    <section class="flex flex-col gap-4">
+      <h2 class="text-section-heading border-b border-gray-200 pb-2 dark:border-gray-800">Tax / Business Details</h2>
+      <div class="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
+        <div>
+          <label class="form-label" for="gstNumber">GST number</label>
+          <input id="gstNumber" class="form-input" [class.has-error]="hasError('gstNumber')" formControlName="gstNumber" maxlength="15" placeholder="22AAAAA0000A1Z5" />
+          @if (error('gstNumber'); as message) {
+            <p class="form-error-text">{{ message }}</p>
+          }
+        </div>
+
+        <div>
+          <label class="form-label" for="panNumber">PAN number</label>
+          <input id="panNumber" class="form-input" [class.has-error]="hasError('panNumber')" formControlName="panNumber" maxlength="10" placeholder="AAAAA0000A" />
+          @if (error('panNumber'); as message) {
+            <p class="form-error-text">{{ message }}</p>
+          }
+        </div>
+      </div>
+    </section>
+
+    <section class="flex flex-col gap-4">
+      <h2 class="text-section-heading border-b border-gray-200 pb-2 dark:border-gray-800">Notes</h2>
+      <div>
+        <label class="form-label" for="remarks">Remarks</label>
+        <textarea id="remarks" class="form-textarea" formControlName="remarks" rows="3" maxlength="2000"></textarea>
+        @if (error('remarks'); as message) {
+          <p class="form-error-text">{{ message }}</p>
+        }
+      </div>
+    </section>
+
+    @if (formError(); as message) {
+      <p class="text-sm text-red-600 dark:text-red-400">{{ message }}</p>
+    }
+  </div>
+
+  <div class="sticky bottom-0 -mx-6 flex flex-wrap items-center gap-3 border-t border-gray-200 bg-white px-6 py-4 dark:border-gray-800 dark:bg-gray-900">
+    <button type="submit" class="btn-primary" [disabled]="saving()">
+      @if (saving()) {
+        <mat-spinner diameter="16" />
+      }
+      {{ mode === 'create' ? 'Save' : 'Save changes' }}
+    </button>
+    @if (mode === 'create') {
+      <button type="button" class="btn-secondary" [disabled]="saving()" (click)="submitAndNew()">Save &amp; New</button>
+    }
+    <button type="button" class="btn-tertiary" [disabled]="saving()" (click)="onCancel()">Cancel</button>
+  </div>
+</form>

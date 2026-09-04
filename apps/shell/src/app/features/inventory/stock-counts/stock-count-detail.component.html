@@ -1,0 +1,189 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb
+    [items]="[
+      { label: 'Dashboard', route: '/dashboard' },
+      { label: 'Inventory' },
+      { label: 'Physical Stock Count', route: '/inventory/stock-counts' },
+      { label: count()?.countNumber ?? 'Count' },
+    ]"
+  />
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading...</span>
+      </div>
+    }
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn-secondary" (click)="back()">Back to Counts</button>
+      </div>
+    }
+    @case ('ready') {
+      @if (count(); as doc) {
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-3">
+              <h1 class="text-page-title">{{ doc.countNumber }}</h1>
+              <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [class]="statusClass(doc.status)">{{ label(doc.status) }}</span>
+            </div>
+            <p class="text-sm text-gray-500 dark:text-gray-400">
+              {{ doc.warehouse?.name }} &middot; {{ doc.countDate | date: 'mediumDate' }}
+            </p>
+          </div>
+        </div>
+
+        <!-- Header -->
+        <div class="theme-card grid grid-cols-2 gap-4 bg-white p-5 dark:bg-gray-900 md:grid-cols-5">
+          <div>
+            <p class="text-xs uppercase tracking-wide text-gray-400">Lines</p>
+            <p class="text-lg font-semibold">{{ doc.totalLines }}</p>
+          </div>
+          <div>
+            <p class="text-xs uppercase tracking-wide text-gray-400">Counted</p>
+            <p class="text-lg font-semibold">{{ doc.countedLines }}</p>
+          </div>
+          <div>
+            <p class="text-xs uppercase tracking-wide text-gray-400">Variances</p>
+            <p class="text-lg font-semibold" [class.text-amber-600]="doc.varianceLines > 0">{{ doc.varianceLines }}</p>
+          </div>
+          <div>
+            <p class="text-xs uppercase tracking-wide text-gray-400">Variance Value</p>
+            <p class="text-lg font-semibold" [class.text-red-600]="+doc.varianceValue < 0" [class.text-green-600]="+doc.varianceValue > 0">
+              {{ doc.varianceValue }}
+            </p>
+          </div>
+          <div>
+            <p class="text-xs uppercase tracking-wide text-gray-400">Frozen At</p>
+            <p class="text-sm font-medium">{{ doc.frozenAt ? (doc.frozenAt | date: 'short') : '—' }}</p>
+          </div>
+        </div>
+
+        @if (doc.remarks) {
+          <div class="theme-card bg-white p-4 text-sm dark:bg-gray-900">
+            <span class="text-gray-500 dark:text-gray-400">Remarks:</span> {{ doc.remarks }}
+          </div>
+        }
+
+        <!-- Count sheet -->
+        <div class="theme-card overflow-hidden bg-white dark:bg-gray-900">
+          <div class="flex items-center justify-between border-b border-gray-100 px-5 py-3 dark:border-gray-800">
+            <h2 class="text-section-heading">Count Sheet</h2>
+            @if (editable()) {
+              <span class="text-xs text-gray-500 dark:text-gray-400">
+                {{ uncountedCount() }} line(s) still to count
+              </span>
+            }
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead class="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-800 dark:text-gray-400">
+                <tr>
+                  <th class="px-4 py-2 font-medium">#</th>
+                  <th class="px-4 py-2 font-medium">Product</th>
+                  <th class="px-4 py-2 font-medium">SKU</th>
+                  <th class="px-4 py-2 text-right font-medium">System Qty</th>
+                  <th class="px-4 py-2 text-right font-medium">Counted Qty</th>
+                  <th class="px-4 py-2 text-right font-medium">Variance</th>
+                  <th class="px-4 py-2 text-right font-medium">Unit Cost</th>
+                  <th class="px-4 py-2 text-right font-medium">Variance Value</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of doc.items; track item.id) {
+                  <tr class="border-t border-gray-100 dark:border-gray-800">
+                    <td class="px-4 py-2 text-gray-400">{{ item.lineNumber }}</td>
+                    <td class="px-4 py-2 font-medium text-gray-900 dark:text-gray-100">{{ item.productName }}</td>
+                    <td class="px-4 py-2 text-gray-500 dark:text-gray-400">{{ item.sku }}</td>
+                    <td class="px-4 py-2 text-right tabular-nums">{{ item.systemQuantity }}</td>
+                    <td class="px-4 py-2 text-right">
+                      @if (editable()) {
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.0001"
+                          class="form-input w-28 text-right"
+                          [attr.aria-label]="'Counted quantity for ' + item.productName"
+                          [ngModel]="entryValue(item)"
+                          (ngModelChange)="onEntryChange(item.id, $event)"
+                        />
+                      } @else {
+                        <span class="tabular-nums">{{ item.countedQuantity ?? '—' }}</span>
+                      }
+                    </td>
+                    <td class="px-4 py-2 text-right tabular-nums">
+                      @if (variance(item) === null) {
+                        <span class="text-gray-400">—</span>
+                      } @else {
+                        <span
+                          class="font-medium"
+                          [class.text-red-600]="(variance(item) ?? 0) < 0"
+                          [class.text-green-600]="(variance(item) ?? 0) > 0"
+                        >{{ variance(item) }}</span>
+                      }
+                    </td>
+                    <td class="px-4 py-2 text-right tabular-nums text-gray-500 dark:text-gray-400">{{ item.unitCost }}</td>
+                    <td class="px-4 py-2 text-right tabular-nums">{{ item.varianceValue ?? '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        @if (canDecide()) {
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-3">Approval</h2>
+            <p class="mb-3 text-sm text-gray-500 dark:text-gray-400">
+              Approving raises a stock adjustment for each direction of variance. The adjustment still has to be posted before stock moves.
+            </p>
+            <textarea
+              rows="2"
+              class="form-input"
+              placeholder="Approval comments (optional)"
+              aria-label="Approval comments"
+              [ngModel]="comments()"
+              (ngModelChange)="comments.set($event)"
+            ></textarea>
+          </div>
+        }
+
+        <!-- Actions -->
+        <div class="flex flex-wrap items-center justify-end gap-2 pb-4">
+          <button type="button" class="btn-secondary" (click)="back()">Back</button>
+
+          @if (editable()) {
+            <button type="button" class="btn-secondary" [disabled]="busy()" (click)="cancel()">
+              <mat-icon>block</mat-icon>
+              Cancel Count
+            </button>
+            <button type="button" class="btn-secondary" [disabled]="busy() || dirtyCount() === 0" (click)="saveCounts()">
+              <mat-icon>save</mat-icon>
+              Save {{ dirtyCount() }} Line(s)
+            </button>
+            <button type="button" class="btn-primary" [disabled]="busy() || !canSubmit()" (click)="submit()">
+              <mat-icon>send</mat-icon>
+              Submit for Approval
+            </button>
+          }
+
+          @if (canDecide()) {
+            <button type="button" class="btn-secondary" [disabled]="busy()" (click)="decide('REJECTED')">
+              <mat-icon>undo</mat-icon>
+              Send Back
+            </button>
+            <button type="button" class="btn-primary" [disabled]="busy()" (click)="decide('APPROVED')">
+              <mat-icon>check</mat-icon>
+              Approve &amp; Raise Adjustment
+            </button>
+          }
+        </div>
+      }
+    }
+  }
+</div>

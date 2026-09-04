@@ -1,0 +1,67 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'Warehouse', route: '/warehouse/dashboard' }, { label: 'Access Scope' }]" />
+
+  <div>
+    <h1 class="text-page-title">Warehouse Access Scope</h1>
+    <p class="text-sm text-gray-500 dark:text-gray-400">
+      A user restricted to specific warehouses cannot see, pick from, put away into, or report on any warehouse outside their scope.
+    </p>
+  </div>
+
+  <div class="theme-card bg-white p-5 dark:bg-gray-900">
+    <label class="form-label" for="userSelect">User</label>
+    <select id="userSelect" class="form-select w-full md:w-96" [ngModel]="selectedUserId()" (ngModelChange)="onUserChange($event)">
+      <option value="">Select a user</option>
+      @for (user of users(); track user.id) {
+        <option [value]="user.id">{{ user.firstName }} {{ user.lastName }} ({{ user.email }})</option>
+      }
+    </select>
+
+    @if (selectedUserId()) {
+      @if (loadingScope()) {
+        <div class="flex items-center gap-3 py-8">
+          <mat-spinner diameter="24" />
+          <span class="text-sm">Loading...</span>
+        </div>
+      } @else {
+        <div class="mt-5 flex flex-col gap-4">
+          <div class="flex items-center gap-4">
+            <label class="flex items-center gap-2 text-sm">
+              <input type="radio" name="accessMode" value="ALL" [checked]="accessMode() === 'ALL'" (change)="accessMode.set('ALL')" />
+              All Warehouses
+            </label>
+            <label class="flex items-center gap-2 text-sm">
+              <input type="radio" name="accessMode" value="SPECIFIC" [checked]="accessMode() === 'SPECIFIC'" (change)="accessMode.set('SPECIFIC')" />
+              Specific Warehouses
+            </label>
+          </div>
+
+          @if (accessMode() === 'SPECIFIC') {
+            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
+              @for (warehouse of warehouses(); track warehouse.id) {
+                <label class="flex items-center gap-2 rounded-md border border-gray-200 px-3 py-2 text-sm dark:border-gray-700">
+                  <input
+                    type="checkbox"
+                    class="h-4 w-4 accent-[var(--app-accent)]"
+                    [checked]="selectedWarehouseIds().has(warehouse.id)"
+                    (change)="toggleWarehouse(warehouse.id)"
+                  />
+                  {{ warehouse.name }} <span class="text-xs text-gray-400">({{ warehouse.code }})</span>
+                </label>
+              }
+            </div>
+          }
+
+          <div>
+            <button type="button" class="btn-primary" [disabled]="saving()" (click)="save()">
+              @if (saving()) {
+                <mat-spinner diameter="16" />
+              }
+              Save Access Scope
+            </button>
+          </div>
+        </div>
+      }
+    }
+  </div>
+</div>

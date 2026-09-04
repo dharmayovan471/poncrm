@@ -1,0 +1,245 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb
+    [items]="[
+      { label: 'Dashboard', route: '/dashboard' },
+      { label: 'Marketing' },
+      { label: 'Segments', route: '/marketing/segments' },
+      { label: isEdit ? 'Edit' : 'New Segment' },
+    ]"
+  />
+
+  <h1 class="text-page-title">{{ isEdit ? 'Edit Segment' : 'New Segment' }}</h1>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading...</span>
+      </div>
+    }
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn-secondary" (click)="cancel()">Back to Segments</button>
+      </div>
+    }
+    @case ('ready') {
+      <div class="grid grid-cols-1 gap-4 xl:grid-cols-3">
+        <!-- Definition -->
+        <div class="flex flex-col gap-4 xl:col-span-2">
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Definition</h2>
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <div>
+                <label class="form-label" for="code">Code<span class="form-required">*</span></label>
+                <input id="code" class="form-input font-mono" [ngModel]="code()" (ngModelChange)="code.set($event)" [disabled]="isEdit" />
+                @if (isEdit) {
+                  <p class="form-helper">The code is fixed once the segment exists.</p>
+                }
+              </div>
+              <div class="md:col-span-2">
+                <label class="form-label" for="name">Name<span class="form-required">*</span></label>
+                <input
+                  id="name"
+                  class="form-input"
+                  placeholder="e.g. Hot leads in the South with an email"
+                  [ngModel]="name()"
+                  (ngModelChange)="name.set($event)"
+                />
+              </div>
+              <div class="md:col-span-3">
+                <label class="form-label" for="description">Description</label>
+                <input id="description" class="form-input" [ngModel]="description()" (ngModelChange)="description.set($event)" />
+              </div>
+              <div>
+                <label class="form-label" for="subject">Targets</label>
+                <select
+                  id="subject"
+                  class="form-select"
+                  [ngModel]="subjectType()"
+                  (ngModelChange)="onSubjectChange($event)"
+                  [disabled]="isEdit"
+                >
+                  @for (option of subjects; track option) {
+                    <option [value]="option">{{ label(option) }}</option>
+                  }
+                </select>
+                <p class="form-helper">
+                  {{ isEdit ? 'Fixed — the filters only mean something for one subject.' : 'Changing this clears the filters below.' }}
+                </p>
+              </div>
+              <div class="flex items-end">
+                <label class="flex items-center gap-2 text-sm">
+                  <input type="checkbox" class="form-checkbox" [ngModel]="isActive()" (ngModelChange)="isActive.set($event)" />
+                  Active
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Filters -->
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <div class="mb-4 flex items-center justify-between border-b border-gray-100 pb-2 dark:border-gray-800">
+              <h2 class="text-section-heading">Filters</h2>
+              <span class="text-xs text-gray-500 dark:text-gray-400">
+                {{ filterCount() }} applied — values within a filter are OR, filters are AND
+              </span>
+            </div>
+
+            @if (filterCount() === 0) {
+              <div class="mb-4 flex items-start gap-2 rounded-lg border-l-4 border-amber-500 bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">
+                <mat-icon class="!h-5 !w-5 !text-xl">warning</mat-icon>
+                <span>With no filters this segment would match everyone. Pick at least one before saving.</span>
+              </div>
+            }
+
+            <div class="flex flex-col gap-5">
+              @for (def of activeFilters(); track def.key + def.master) {
+                <div>
+                  <p class="form-label">{{ def.label }}</p>
+                  @if (optionsFor(def).length === 0) {
+                    <p class="text-xs text-gray-400">Nothing set up under {{ def.label }} yet.</p>
+                  } @else {
+                    <div class="flex flex-wrap gap-2">
+                      @for (option of optionsFor(def); track option.id) {
+                        <button
+                          type="button"
+                          class="rounded-full border px-3 py-1 text-xs font-medium transition-colors"
+                          [class]="isSelected(def.key, option.id)
+                            ? 'border-[var(--app-accent)] bg-[var(--app-accent)] text-white'
+                            : 'border-gray-300 text-gray-600 hover:border-[var(--app-accent)] dark:border-gray-600 dark:text-gray-300'"
+                          (click)="toggle(def.key, option.id)"
+                        >
+                          {{ option.name }}
+                        </button>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+
+              <div class="border-t border-gray-100 pt-4 dark:border-gray-800">
+                <p class="form-label">Reachability</p>
+                <div class="flex flex-wrap gap-5">
+                  <label class="flex items-center gap-2 text-sm">
+                    <input type="checkbox" class="form-checkbox" [ngModel]="hasEmail()" (ngModelChange)="hasEmail.set($event); preview.set(null)" />
+                    Has an email address
+                  </label>
+                  <label class="flex items-center gap-2 text-sm">
+                    <input type="checkbox" class="form-checkbox" [ngModel]="hasMobile()" (ngModelChange)="hasMobile.set($event); preview.set(null)" />
+                    Has a mobile number
+                  </label>
+                  @if (subjectType() === 'CONTACTS') {
+                    <label class="flex items-center gap-2 text-sm">
+                      <input type="checkbox" class="form-checkbox" [ngModel]="isPrimary()" (ngModelChange)="isPrimary.set($event); preview.set(null)" />
+                      Primary contacts only
+                    </label>
+                  }
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-end gap-2">
+            <button type="button" class="btn-secondary" (click)="cancel()">Cancel</button>
+            <button type="button" class="btn-primary" [disabled]="saving()" (click)="save()">
+              @if (saving()) {
+                <mat-spinner diameter="18" />
+              } @else {
+                <mat-icon>save</mat-icon>
+              }
+              {{ isEdit ? 'Save Changes' : 'Create Segment' }}
+            </button>
+          </div>
+        </div>
+
+        <!-- Preview -->
+        <div class="theme-card h-fit bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-3 border-b border-gray-100 pb-2 dark:border-gray-800">Who this reaches</h2>
+
+          <div class="mb-3 flex items-center gap-2">
+            <select
+              class="form-select form-select-sm"
+              aria-label="Preview channel"
+              [ngModel]="previewChannel()"
+              (ngModelChange)="previewChannel.set($event); runPreview()"
+            >
+              <option value="">No channel</option>
+              @for (channel of channels; track channel) {
+                <option [value]="channel">{{ label(channel) }}</option>
+              }
+            </select>
+            <button type="button" class="btn-secondary" [disabled]="previewing()" (click)="runPreview()">
+              <mat-icon>refresh</mat-icon>
+            </button>
+          </div>
+
+          @if (!isEdit) {
+            <p class="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+              Save the segment to see who it reaches.
+            </p>
+          } @else if (previewing()) {
+            <div class="flex items-center justify-center gap-2 py-8">
+              <mat-spinner diameter="24" />
+              <span class="text-sm">Counting...</span>
+            </div>
+          } @else if (preview(); as p) {
+            <div class="flex items-baseline gap-3">
+              <span class="text-3xl font-semibold tabular-nums text-[var(--app-accent)]">{{ p.reachable }}</span>
+              <span class="text-sm text-gray-500 dark:text-gray-400">
+                reachable @if (p.reachable !== p.total) { <span>of {{ p.total }} matched</span> }
+              </span>
+            </div>
+
+            @if (p.consent; as c) {
+              <div class="mt-4 flex flex-col gap-2 border-t border-gray-100 pt-3 text-sm dark:border-gray-800">
+                <div class="flex items-center justify-between">
+                  <span class="text-green-700 dark:text-green-400">Opted in</span>
+                  <span class="tabular-nums">{{ c.optedIn }}</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="text-red-700 dark:text-red-400">Opted out — excluded</span>
+                  <span class="tabular-nums">{{ c.optedOut }}</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="text-gray-500 dark:text-gray-400">No recorded decision</span>
+                  <span class="tabular-nums">{{ c.withoutConsent }}</span>
+                </div>
+                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  People who never recorded a decision are still contacted. Only an explicit opt-out suppresses.
+                </p>
+              </div>
+            } @else {
+              <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">
+                Pick a channel to see who has opted out of it.
+              </p>
+            }
+
+            @if (p.sample.length > 0) {
+              <div class="mt-4 border-t border-gray-100 pt-3 dark:border-gray-800">
+                <p class="mb-2 text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Sample</p>
+                <ul class="flex flex-col gap-1.5">
+                  @for (row of p.sample; track row.id) {
+                    <li class="flex flex-col text-xs">
+                      <span class="font-medium">{{ row.name }}</span>
+                      <span class="text-gray-500 dark:text-gray-400">
+                        {{ row.company ?? row.reference ?? '—' }}@if (row.email) { <span> · {{ row.email }}</span> }
+                      </span>
+                    </li>
+                  }
+                </ul>
+              </div>
+            }
+          } @else {
+            <p class="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+              Filters changed. Refresh to recount.
+            </p>
+          }
+        </div>
+      </div>
+    }
+  }
+</div>

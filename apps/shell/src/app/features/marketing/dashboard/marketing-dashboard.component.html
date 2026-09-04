@@ -1,0 +1,288 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'Marketing' }, { label: 'Overview' }]" />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Marketing Overview</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">
+        Spend is posted expenses only — nothing here counts money that has not been approved and posted.
+      </p>
+    </div>
+    <div class="flex items-center gap-2">
+      <select class="form-select form-select-sm w-auto" aria-label="Date range" [ngModel]="range()" (ngModelChange)="range.set($event); onRangeChange()">
+        @for (option of ranges; track option.code) {
+          <option [value]="option.code">{{ option.label }}</option>
+        }
+      </select>
+      <button type="button" class="btn-secondary" (click)="toReports()">
+        <mat-icon>summarize</mat-icon>
+        Reports
+      </button>
+    </div>
+  </div>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-20">
+        <mat-spinner diameter="32" />
+        <span>Loading...</span>
+      </div>
+    }
+    @case ('error') {
+      <div class="theme-card flex items-center gap-2 border-l-4 border-red-500 bg-white p-4 text-red-600 dark:bg-gray-900 dark:text-red-400">
+        <mat-icon>error_outline</mat-icon>
+        <span>{{ errorMessage() }}</span>
+      </div>
+    }
+    @case ('ready') {
+      @if (data(); as d) {
+        <!-- KPIs -->
+        <div class="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-6">
+          <div class="theme-card bg-white p-4 dark:bg-gray-900">
+            <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Campaigns</p>
+            <p class="text-xl font-semibold tabular-nums">{{ d.kpis.totalCampaigns }}</p>
+            <p class="text-[11px] text-gray-500 dark:text-gray-400">{{ d.kpis.activeCampaigns }} running or scheduled</p>
+          </div>
+          <div class="theme-card bg-white p-4 dark:bg-gray-900">
+            <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Audience reached</p>
+            <p class="text-xl font-semibold tabular-nums">{{ d.kpis.audienceReached }}</p>
+          </div>
+          <div class="theme-card bg-white p-4 dark:bg-gray-900">
+            <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Leads generated</p>
+            <p class="text-xl font-semibold tabular-nums text-[var(--app-accent)]">{{ d.kpis.leadsGenerated }}</p>
+            <p class="text-[11px] text-gray-500 dark:text-gray-400">{{ d.kpis.convertedLeads }} converted</p>
+          </div>
+          <div class="theme-card bg-white p-4 dark:bg-gray-900">
+            <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Conversion rate</p>
+            <p class="text-xl font-semibold tabular-nums">{{ d.kpis.conversionRate }}%</p>
+          </div>
+          <div class="theme-card bg-white p-4 dark:bg-gray-900">
+            <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Cost per lead</p>
+            <p class="text-xl font-semibold tabular-nums">{{ d.kpis.costPerLead ?? '—' }}</p>
+          </div>
+          <div class="theme-card bg-white p-4 dark:bg-gray-900">
+            <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">ROI</p>
+            <p class="text-xl font-semibold tabular-nums">{{ d.kpis.roi === null ? '—' : d.kpis.roi + '%' }}</p>
+            <p class="text-[11px] text-gray-500 dark:text-gray-400">{{ d.kpis.revenue }} won</p>
+          </div>
+        </div>
+
+        <!-- Budget -->
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <div class="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Planned budget</p>
+              <p class="text-2xl font-semibold tabular-nums">{{ d.kpis.plannedBudget }}</p>
+            </div>
+            <div>
+              <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Posted spend</p>
+              <p class="text-2xl font-semibold tabular-nums">{{ d.kpis.actualSpend }}</p>
+            </div>
+            <div>
+              <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Used</p>
+              <p class="text-2xl font-semibold tabular-nums">{{ budgetPercent() }}%</p>
+            </div>
+          </div>
+          <div class="mt-3 h-2 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
+            <div class="h-full rounded-full bg-[var(--app-accent)]" [style.width.%]="budgetPercent()"></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 xl:grid-cols-3">
+          <!-- Lead trend -->
+          <div class="theme-card bg-white p-5 dark:bg-gray-900 xl:col-span-2">
+            <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">
+              Leads generated by month
+            </h2>
+            <div class="flex h-40 items-stretch gap-2">
+              @for (point of d.trend; track point.month) {
+                <div class="flex h-full flex-1 flex-col items-center gap-1">
+                  <span class="text-[10px] tabular-nums text-gray-400">{{ point.leads }}</span>
+                  <div class="flex w-full flex-1 items-end">
+                    <div
+                      class="w-full rounded-t bg-[var(--app-accent)]"
+                      [style.height.%]="percent(point.leads, trendMax())"
+                    ></div>
+                  </div>
+                  <span class="text-[10px] text-gray-400">{{ point.month.slice(5) }}</span>
+                </div>
+              }
+            </div>
+          </div>
+
+          <!-- Response funnel -->
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Audience response</h2>
+            @if (d.responseFunnel.length === 0) {
+              <p class="py-8 text-center text-sm text-gray-500 dark:text-gray-400">No audience yet.</p>
+            } @else {
+              <div class="flex flex-col gap-2">
+                @for (row of d.responseFunnel; track row.stage) {
+                  <div class="flex items-center gap-3">
+                    <span class="w-28 shrink-0 truncate text-xs text-gray-600 dark:text-gray-300">{{ label(row.stage) }}</span>
+                    <span class="h-2 flex-1 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                      <span class="block h-full rounded-full bg-[var(--app-accent)]" [style.width.%]="percent(row.count, funnelMax())"></span>
+                    </span>
+                    <span class="w-10 text-right text-xs tabular-nums">{{ row.count }}</span>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 xl:grid-cols-3">
+          <!-- Channel effectiveness -->
+          <div class="theme-card bg-white p-5 dark:bg-gray-900 xl:col-span-2">
+            <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">
+              Channel effectiveness
+            </h2>
+            @if (d.byChannel.length === 0) {
+              <p class="py-8 text-center text-sm text-gray-500 dark:text-gray-400">No campaigns in this window.</p>
+            } @else {
+              <table class="w-full text-sm">
+                <thead class="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-700 dark:text-gray-400">
+                  <tr>
+                    <th class="px-2 py-2">Channel</th>
+                    <th class="px-2 py-2 text-right">Campaigns</th>
+                    <th class="px-2 py-2">Leads</th>
+                    <th class="px-2 py-2 text-right">Spend</th>
+                    <th class="px-2 py-2 text-right">Cost/Lead</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of d.byChannel; track row.name) {
+                    <tr class="border-b border-gray-100 last:border-0 dark:border-gray-800">
+                      <td class="px-2 py-2 font-medium">{{ row.name }}</td>
+                      <td class="px-2 py-2 text-right tabular-nums">{{ row.campaigns }}</td>
+                      <td class="px-2 py-2">
+                        <span class="flex items-center gap-2">
+                          <span class="h-1.5 w-24 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                            <span class="block h-full rounded-full bg-[var(--app-accent)]" [style.width.%]="percent(row.leads, channelMax())"></span>
+                          </span>
+                          <span class="tabular-nums">{{ row.leads }}</span>
+                        </span>
+                      </td>
+                      <td class="px-2 py-2 text-right tabular-nums">{{ row.spend }}</td>
+                      <td class="px-2 py-2 text-right tabular-nums">{{ row.costPerLead ?? '—' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            }
+          </div>
+
+          <!-- Status + consent -->
+          <div class="flex flex-col gap-4">
+            <div class="theme-card bg-white p-5 dark:bg-gray-900">
+              <h2 class="text-section-heading mb-3 border-b border-gray-100 pb-2 dark:border-gray-800">Campaigns by status</h2>
+              <div class="flex flex-wrap gap-2">
+                @for (row of d.byStatus; track row.status) {
+                  <span class="rounded-full px-2.5 py-1 text-[11px] font-medium" [class]="statusClass(row.status)">
+                    {{ label(row.status) }} · {{ row.count }}
+                  </span>
+                }
+              </div>
+            </div>
+
+            <div class="theme-card bg-white p-5 dark:bg-gray-900">
+              <h2 class="text-section-heading mb-3 border-b border-gray-100 pb-2 dark:border-gray-800">Suppressions</h2>
+              @if (d.consent.length === 0) {
+                <p class="py-4 text-center text-sm text-gray-500 dark:text-gray-400">Nobody has opted out.</p>
+              } @else {
+                <div class="flex flex-col gap-2">
+                  @for (row of d.consent; track row.channel) {
+                    <div class="flex items-center justify-between text-sm">
+                      <span class="text-gray-600 dark:text-gray-300">{{ label(row.channel) }}</span>
+                      <span class="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-700 tabular-nums dark:bg-red-900/40 dark:text-red-300">
+                        {{ row.optedOut }} opted out
+                      </span>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          <!-- Top campaigns -->
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-3 border-b border-gray-100 pb-2 dark:border-gray-800">
+              Top campaigns by leads
+            </h2>
+            @if (d.topCampaigns.length === 0) {
+              <p class="py-8 text-center text-sm text-gray-500 dark:text-gray-400">No campaigns in this window.</p>
+            } @else {
+              <table class="w-full text-sm">
+                <thead class="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-700 dark:text-gray-400">
+                  <tr>
+                    <th class="px-2 py-2">Campaign</th>
+                    <th class="px-2 py-2 text-right">Leads</th>
+                    <th class="px-2 py-2 text-right">Spend</th>
+                    <th class="px-2 py-2 text-right">Cost/Lead</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of d.topCampaigns; track row.id) {
+                    <tr
+                      class="cursor-pointer border-b border-gray-100 last:border-0 hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800"
+                      (click)="openCampaign(row.id)"
+                    >
+                      <td class="px-2 py-2">
+                        <div class="flex flex-col">
+                          <span class="font-medium">{{ row.campaignName }}</span>
+                          <span class="font-mono text-[11px] text-gray-500 dark:text-gray-400">{{ row.campaignNumber }}</span>
+                        </div>
+                      </td>
+                      <td class="px-2 py-2 text-right tabular-nums">{{ row.leads }}</td>
+                      <td class="px-2 py-2 text-right tabular-nums">{{ row.spend }}</td>
+                      <td class="px-2 py-2 text-right tabular-nums">{{ row.costPerLead ?? '—' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            }
+          </div>
+
+          <!-- Budget alerts -->
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-3 border-b border-gray-100 pb-2 dark:border-gray-800">
+              Budget watch
+            </h2>
+            @if (d.budgetAlerts.length === 0) {
+              <div class="flex flex-col items-center gap-2 py-8 text-gray-400">
+                <mat-icon class="!h-9 !w-9 !text-3xl">check_circle</mat-icon>
+                <p class="text-sm">No campaign has used 80% of its budget.</p>
+              </div>
+            } @else {
+              <div class="flex flex-col gap-3">
+                @for (row of d.budgetAlerts; track row.id) {
+                  <button type="button" class="flex flex-col gap-1 text-left" (click)="openCampaign(row.id)">
+                    <div class="flex items-center justify-between text-sm">
+                      <span class="font-medium">{{ row.campaignName }}</span>
+                      <span
+                        class="tabular-nums"
+                        [class]="row.utilisation >= 100 ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-400'"
+                      >{{ row.utilisation }}%</span>
+                    </div>
+                    <span class="h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
+                      <span
+                        class="block h-full rounded-full"
+                        [class]="row.utilisation >= 100 ? 'bg-red-500' : 'bg-amber-500'"
+                        [style.width.%]="row.utilisation > 100 ? 100 : row.utilisation"
+                      ></span>
+                    </span>
+                    <span class="text-[11px] text-gray-500 dark:text-gray-400 tabular-nums">
+                      {{ row.spend }} of {{ row.plannedBudget }}
+                    </span>
+                  </button>
+                }
+              </div>
+            }
+          </div>
+        </div>
+      }
+    }
+  }
+</div>

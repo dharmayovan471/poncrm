@@ -1,0 +1,99 @@
+<div class="flex flex-col gap-3">
+  @for (q of questions; track q.id) {
+    <div>
+      <label class="form-label">{{ q.question }}@if (q.isRequired) { <span class="form-required">*</span> }</label>
+      @if (q.helpText) {
+        <p class="form-helper !mt-0 !mb-1">{{ q.helpText }}</p>
+      }
+
+      @switch (q.questionType) {
+        @case ('TEXT') {
+          <input class="form-input" [placeholder]="q.placeholder ?? ''" [disabled]="!canManage" [ngModel]="answers[q.id]" (ngModelChange)="answers[q.id] = $event" />
+        }
+        @case ('TEXTAREA') {
+          <textarea class="form-input" rows="2" [placeholder]="q.placeholder ?? ''" [disabled]="!canManage" [ngModel]="answers[q.id]" (ngModelChange)="answers[q.id] = $event"></textarea>
+        }
+        @case ('NUMBER') {
+          <input type="number" step="1" class="form-input" [placeholder]="q.placeholder ?? ''" [disabled]="!canManage" [ngModel]="answers[q.id]" (ngModelChange)="answers[q.id] = $event" />
+        }
+        @case ('DECIMAL') {
+          <input type="number" step="0.01" class="form-input" [placeholder]="q.placeholder ?? ''" [disabled]="!canManage" [ngModel]="answers[q.id]" (ngModelChange)="answers[q.id] = $event" />
+        }
+        @case ('DATE') {
+          <input type="date" class="form-input" [disabled]="!canManage" [ngModel]="answers[q.id]" (ngModelChange)="answers[q.id] = $event" />
+        }
+        @case ('DATETIME') {
+          <input type="datetime-local" class="form-input" [disabled]="!canManage" [ngModel]="answers[q.id]" (ngModelChange)="answers[q.id] = $event" />
+        }
+        @case ('YES_NO') {
+          <select class="form-select" [disabled]="!canManage" [ngModel]="answers[q.id]" (ngModelChange)="answers[q.id] = $event">
+            <option [ngValue]="null">—</option>
+            <option [ngValue]="true">Yes</option>
+            <option [ngValue]="false">No</option>
+          </select>
+        }
+        @case ('DROPDOWN') {
+          <select class="form-select" [disabled]="!canManage" [ngModel]="answers[q.id]" (ngModelChange)="answers[q.id] = $event">
+            <option [ngValue]="null">Select...</option>
+            @for (opt of q.options; track opt.value) { <option [value]="opt.value">{{ opt.label }}</option> }
+          </select>
+        }
+        @case ('RADIO') {
+          <div class="flex flex-wrap gap-3">
+            @for (opt of q.options; track opt.value) {
+              <label class="flex items-center gap-1.5 text-sm">
+                <input type="radio" [name]="q.id" [value]="opt.value" [disabled]="!canManage" [checked]="answers[q.id] === opt.value" (change)="answers[q.id] = opt.value" />
+                {{ opt.label }}
+              </label>
+            }
+          </div>
+        }
+        @case ('MULTISELECT') {
+          <div class="flex flex-wrap gap-3">
+            @for (opt of q.options; track opt.value) {
+              <label class="flex items-center gap-1.5 text-sm">
+                <input type="checkbox" [disabled]="!canManage" [checked]="isMultiSelectChecked(q.id, opt.value)" (change)="toggleMultiSelect(q.id, opt.value, $any($event.target).checked)" />
+                {{ opt.label }}
+              </label>
+            }
+          </div>
+        }
+        @case ('FILE_UPLOAD') {
+          @if (fileUploadParent) {
+            <app-file-upload [parent]="fileUploadParent!(q.id)" [fileConfig]="q.fileConfig" [canManage]="canManage" />
+          } @else if (pendingFiles) {
+            <div class="flex flex-col gap-2">
+              @if (canManage) {
+                <label class="flex cursor-pointer flex-col items-center gap-1 rounded-md border-2 border-dashed border-gray-300 p-3 text-center text-xs text-gray-500 hover:border-gray-400 dark:border-gray-700 dark:text-gray-400">
+                  <mat-icon class="!text-base">upload_file</mat-icon>
+                  <span>Drag &amp; drop or <span class="font-medium text-primary underline">Browse Files</span></span>
+                  <span class="text-[10px] text-gray-400">Up to {{ fileConfigFor(q).maxSizeMb }}MB — {{ fileConfigFor(q).allowedExtensions.join(', ') }}</span>
+                  <input type="file" class="hidden" [multiple]="fileConfigFor(q).allowMultiple" (change)="onPendingFilesPicked(q, $any($event.target))" />
+                </label>
+              }
+              @if (pendingFilesFor(q.id).length > 0) {
+                <ul class="flex flex-col gap-1">
+                  @for (file of pendingFilesFor(q.id); track file.name + file.size) {
+                    <li class="flex items-center justify-between gap-2 rounded-md border border-gray-200 px-2.5 py-1.5 text-xs dark:border-gray-700">
+                      <span class="truncate">{{ file.name }} <span class="text-gray-400">({{ formatSize(file.size) }})</span></span>
+                      @if (canManage) {
+                        <button type="button" class="text-gray-400 hover:text-red-500" aria-label="Remove file" (click)="removePendingFile(q.id, file)">
+                          <mat-icon class="!text-base">close</mat-icon>
+                        </button>
+                      }
+                    </li>
+                  }
+                </ul>
+              }
+              <p class="form-helper !mt-0 text-[11px]">Uploaded once this product requirement is saved.</p>
+            </div>
+          } @else {
+            <p class="form-helper !mt-0 rounded-md border border-dashed border-gray-300 px-3 py-2 text-xs dark:border-gray-700">
+              File upload becomes available once this product is added.
+            </p>
+          }
+        }
+      }
+    </div>
+  }
+</div>

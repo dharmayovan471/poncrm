@@ -1,0 +1,61 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'Purchase' }, { label: 'Goods Receipts' }]" />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Goods Receipts</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">Receipts against purchase orders. Posting a GRN moves stock.</p>
+    </div>
+    <button class="btn-primary" type="button" (click)="createGrn()">
+      <mat-icon>add</mat-icon>
+      New Goods Receipt
+    </button>
+  </div>
+
+  <div class="theme-card flex flex-wrap items-center gap-3 bg-white p-4 dark:bg-gray-900">
+    <label class="form-field-icon w-full lg:w-80">
+      <mat-icon>search</mat-icon>
+      <input
+        type="search"
+        class="form-input"
+        placeholder="Search by GRN number, invoice or supplier..."
+        [value]="searchTerm()"
+        (input)="onSearchInput($any($event.target).value)"
+      />
+    </label>
+
+    @if (purchaseOrderId()) {
+      <button type="button" class="btn-secondary" (click)="clearPoFilter()">
+        <mat-icon>filter_alt_off</mat-icon>
+        Showing one PO — clear filter
+      </button>
+    }
+  </div>
+
+  <app-data-table
+    [columns]="columns"
+    [rows]="rows()"
+    [loading]="loading()"
+    [total]="total()"
+    [page]="page()"
+    [pageSize]="pageSize()"
+    [rowClickable]="true"
+    emptyIcon="inventory"
+    emptyMessage="No goods receipts yet. Receive against an approved purchase order to move stock."
+    (pageChange)="onPageChange($event)"
+    (sortChange)="onSortChange($event)"
+    (rowClick)="onRowClick($event)"
+  >
+    <ng-template appDataTableCell="grnNumber" let-row>
+      <span class="font-medium text-gray-900 dark:text-gray-100">{{ row.grnNumber }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="grnDate" let-row>{{ row.grnDate | date: 'mediumDate' }}</ng-template>
+    <ng-template appDataTableCell="totalAcceptedQuantity" let-row>{{ row.totalAcceptedQuantity }}</ng-template>
+    <ng-template appDataTableCell="totalValue" let-row>
+      <span class="font-medium">{{ row.totalValue }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="status" let-row>
+      <app-status-chip [status]="row.status" variant="grn-status" />
+    </ng-template>
+  </app-data-table>
+</div>

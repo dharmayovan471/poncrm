@@ -1,0 +1,263 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'Purchase' }, { label: 'Currencies & Rates' }]" />
+
+  <div>
+    <h1 class="text-page-title">Currencies &amp; Exchange Rates</h1>
+    <p class="text-sm text-gray-500 dark:text-gray-400">
+      A rate stays in force until a later one supersedes it, so a document converts at the rate published on or before its date.
+    </p>
+  </div>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading...</span>
+      </div>
+    }
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+      </div>
+    }
+    @case ('ready') {
+      <div class="grid grid-cols-1 gap-4 lg:grid-cols-5">
+        <!-- Currencies -->
+        <div class="theme-card bg-white p-4 dark:bg-gray-900 lg:col-span-2">
+          <div class="mb-3 flex items-center justify-between border-b border-gray-100 pb-2 dark:border-gray-800">
+            <div>
+              <h2 class="text-section-heading">Currencies</h2>
+              <p class="text-xs text-gray-500 dark:text-gray-400">
+                Base: {{ baseCurrency()?.code ?? 'not set' }}
+              </p>
+            </div>
+            <button type="button" class="btn-secondary btn-sm" (click)="startAddCurrency()">
+              <mat-icon>add</mat-icon>
+              Currency
+            </button>
+          </div>
+
+          @if (addingCurrency()) {
+            <div class="mb-3 flex flex-wrap items-end gap-2 rounded-md border border-dashed border-gray-300 p-3 dark:border-gray-700">
+              <div class="w-20">
+                <label class="form-label" for="curCode">Code</label>
+                <input id="curCode" maxlength="3" class="form-input form-input-sm" placeholder="USD" [ngModel]="newCode()" (ngModelChange)="newCode.set($event)" />
+              </div>
+              <div class="min-w-32 flex-1">
+                <label class="form-label" for="curName">Name</label>
+                <input id="curName" class="form-input form-input-sm" placeholder="US Dollar" [ngModel]="newName()" (ngModelChange)="newName.set($event)" />
+              </div>
+              <div class="w-16">
+                <label class="form-label" for="curSymbol">Symbol</label>
+                <input id="curSymbol" class="form-input form-input-sm" placeholder="$" [ngModel]="newSymbol()" (ngModelChange)="newSymbol.set($event)" />
+              </div>
+              <div class="w-20">
+                <label class="form-label" for="curDp">Decimals</label>
+                <input id="curDp" type="number" min="0" max="4" class="form-input form-input-sm" [ngModel]="newDecimals()" (ngModelChange)="newDecimals.set($event)" />
+              </div>
+              <button type="button" class="btn-primary btn-sm" [disabled]="busy()" (click)="saveCurrency()">Save</button>
+              <button type="button" class="btn-secondary btn-sm" (click)="addingCurrency.set(false)">Cancel</button>
+              @if (currencies().length === 0) {
+                <p class="w-full text-xs text-gray-500 dark:text-gray-400">The first currency becomes the base currency.</p>
+              }
+            </div>
+          }
+
+          @if (currencies().length === 0 && !addingCurrency()) {
+            <div class="flex flex-col items-center gap-2 py-10 text-center">
+              <mat-icon class="text-[36px] text-gray-300">payments</mat-icon>
+              <p class="text-sm text-gray-500 dark:text-gray-400">No currencies yet.</p>
+            </div>
+          }
+
+          <div class="flex flex-col gap-1">
+            @for (currency of currencies(); track currency.id) {
+              <div class="group flex items-center gap-2 rounded-md px-2 py-2 hover:bg-gray-50 dark:hover:bg-gray-800/60">
+                <span class="w-10 font-mono text-sm font-medium text-gray-900 dark:text-gray-100">{{ currency.code }}</span>
+                <span class="w-6 text-sm text-gray-500 dark:text-gray-400">{{ currency.symbol ?? '' }}</span>
+                <span class="flex-1 truncate text-sm text-gray-600 dark:text-gray-300">{{ currency.name }}</span>
+
+                @if (currency.isBaseCurrency) {
+                  <span class="rounded-full bg-purple-50 px-2 py-0.5 text-[11px] font-medium text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">
+                    BASE
+                  </span>
+                }
+                @if (!currency.isActive) {
+                  <span class="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+                    INACTIVE
+                  </span>
+                }
+
+                <span class="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                  @if (!currency.isBaseCurrency) {
+                    <button type="button" class="text-gray-400 hover:text-purple-600" [attr.aria-label]="'Make ' + currency.code + ' the base currency'" (click)="promote(currency)">
+                      <mat-icon class="text-[16px]">star_outline</mat-icon>
+                    </button>
+                  }
+                  <button type="button" class="text-gray-400 hover:text-[var(--app-accent)]" [attr.aria-label]="'Toggle ' + currency.code" (click)="toggleActive(currency)">
+                    <mat-icon class="text-[16px]">{{ currency.isActive ? 'toggle_on' : 'toggle_off' }}</mat-icon>
+                  </button>
+                  @if (!currency.isBaseCurrency) {
+                    <button type="button" class="text-gray-400 hover:text-red-600" [attr.aria-label]="'Delete ' + currency.code" (click)="removeCurrency(currency)">
+                      <mat-icon class="text-[16px]">delete_outline</mat-icon>
+                    </button>
+                  }
+                </span>
+              </div>
+            }
+          </div>
+
+          <!-- Rate lookup -->
+          @if (currencies().length > 1) {
+            <div class="mt-4 rounded-md border border-gray-200 p-3 dark:border-gray-700">
+              <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                What rate applied on a date?
+              </h3>
+              <div class="flex flex-wrap items-end gap-2">
+                <div class="w-24">
+                  <label class="form-label" for="lkFrom">From</label>
+                  <select id="lkFrom" class="form-select form-select-sm" [ngModel]="lookupFrom()" (ngModelChange)="lookupFrom.set($event)">
+                    <option value="">—</option>
+                    @for (currency of currencies(); track currency.id) {
+                      <option [value]="currency.id">{{ currency.code }}</option>
+                    }
+                  </select>
+                </div>
+                <div class="w-24">
+                  <label class="form-label" for="lkTo">To</label>
+                  <select id="lkTo" class="form-select form-select-sm" [ngModel]="lookupTo()" (ngModelChange)="lookupTo.set($event)">
+                    <option value="">—</option>
+                    @for (currency of currencies(); track currency.id) {
+                      <option [value]="currency.id">{{ currency.code }}</option>
+                    }
+                  </select>
+                </div>
+                <div class="w-36">
+                  <label class="form-label" for="lkDate">On date</label>
+                  <input id="lkDate" type="date" class="form-input form-input-sm" [ngModel]="lookupDate()" (ngModelChange)="lookupDate.set($event)" />
+                </div>
+                <button type="button" class="btn-secondary btn-sm" (click)="lookup()">Look up</button>
+              </div>
+
+              @if (lookupResult(); as result) {
+                <div class="mt-2 rounded-md bg-gray-50 px-3 py-2 text-sm dark:bg-gray-800">
+                  <span class="font-mono font-medium text-gray-900 dark:text-gray-100">
+                    1 {{ codeOf(lookupFrom()) }} = {{ result.rate }} {{ codeOf(lookupTo()) }}
+                  </span>
+                  <span class="ml-2 text-xs text-gray-500 dark:text-gray-400">
+                    @if (result.identity) {
+                      same currency
+                    } @else {
+                      effective {{ result.effectiveDate | date: 'mediumDate' }}
+                      @if (result.inverted) {
+                        · derived as the reciprocal
+                      }
+                    }
+                  </span>
+                </div>
+              }
+              @if (lookupError(); as message) {
+                <p class="mt-2 text-sm text-red-600 dark:text-red-400">{{ message }}</p>
+              }
+            </div>
+          }
+        </div>
+
+        <!-- Rates -->
+        <div class="theme-card bg-white p-4 dark:bg-gray-900 lg:col-span-3">
+          <div class="mb-3 flex items-center justify-between border-b border-gray-100 pb-2 dark:border-gray-800">
+            <div>
+              <h2 class="text-section-heading">Exchange Rates</h2>
+              <p class="text-xs text-gray-500 dark:text-gray-400">{{ rates().length }} published rate(s)</p>
+            </div>
+            <button type="button" class="btn-secondary btn-sm" [disabled]="currencies().length < 2" (click)="startAddRate()">
+              <mat-icon>add</mat-icon>
+              Rate
+            </button>
+          </div>
+
+          @if (addingRate()) {
+            <div class="mb-3 flex flex-wrap items-end gap-2 rounded-md border border-dashed border-gray-300 p-3 dark:border-gray-700">
+              <div class="w-24">
+                <label class="form-label" for="rtFrom">From</label>
+                <select id="rtFrom" class="form-select form-select-sm" [ngModel]="rateFrom()" (ngModelChange)="rateFrom.set($event)">
+                  @for (currency of currencies(); track currency.id) {
+                    <option [value]="currency.id">{{ currency.code }}</option>
+                  }
+                </select>
+              </div>
+              <div class="w-24">
+                <label class="form-label" for="rtTo">To</label>
+                <select id="rtTo" class="form-select form-select-sm" [ngModel]="rateTo()" (ngModelChange)="rateTo.set($event)">
+                  @for (currency of currencies(); track currency.id) {
+                    <option [value]="currency.id">{{ currency.code }}</option>
+                  }
+                </select>
+              </div>
+              <div class="w-32">
+                <label class="form-label" for="rtValue">Rate</label>
+                <input id="rtValue" type="number" step="0.00000001" min="0" class="form-input form-input-sm" [ngModel]="rateValue()" (ngModelChange)="rateValue.set($event)" />
+              </div>
+              <div class="w-36">
+                <label class="form-label" for="rtDate">Effective from</label>
+                <input id="rtDate" type="date" class="form-input form-input-sm" [ngModel]="rateDate()" (ngModelChange)="rateDate.set($event)" />
+              </div>
+              <div class="w-28">
+                <label class="form-label" for="rtSource">Source</label>
+                <input id="rtSource" class="form-input form-input-sm" placeholder="RBI" [ngModel]="rateSource()" (ngModelChange)="rateSource.set($event)" />
+              </div>
+              <button type="button" class="btn-primary btn-sm" [disabled]="busy()" (click)="saveRate()">Save</button>
+              <button type="button" class="btn-secondary btn-sm" (click)="addingRate.set(false)">Cancel</button>
+            </div>
+          }
+
+          @if (ratesLoading()) {
+            <div class="flex items-center justify-center gap-3 py-10">
+              <mat-spinner diameter="24" />
+              <span class="text-sm">Loading rates...</span>
+            </div>
+          } @else if (rates().length === 0) {
+            <div class="flex flex-col items-center gap-2 py-10 text-center">
+              <mat-icon class="text-[36px] text-gray-300">currency_exchange</mat-icon>
+              <p class="text-sm text-gray-500 dark:text-gray-400">No exchange rates published yet.</p>
+            </div>
+          } @else {
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm">
+                <thead class="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-800 dark:text-gray-400">
+                  <tr>
+                    <th class="px-3 py-2 font-medium">Pair</th>
+                    <th class="px-3 py-2 text-right font-medium">Rate</th>
+                    <th class="px-3 py-2 font-medium">Effective from</th>
+                    <th class="px-3 py-2 font-medium">Source</th>
+                    <th class="px-3 py-2"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (rate of rates(); track rate.id) {
+                    <tr class="border-t border-gray-100 dark:border-gray-800">
+                      <td class="px-3 py-2 font-mono text-xs text-gray-900 dark:text-gray-100">
+                        {{ rate.fromCode }} &rarr; {{ rate.toCode }}
+                      </td>
+                      <td class="px-3 py-2 text-right tabular-nums">{{ rate.rate }}</td>
+                      <td class="px-3 py-2">{{ rate.effectiveDate | date: 'mediumDate' }}</td>
+                      <td class="px-3 py-2 text-xs text-gray-500 dark:text-gray-400">{{ rate.source ?? '—' }}</td>
+                      <td class="px-3 py-2 text-right">
+                        <button type="button" class="text-gray-400 hover:text-red-600" aria-label="Delete rate" (click)="removeRate(rate)">
+                          <mat-icon class="text-[16px]">delete_outline</mat-icon>
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </div>
+      </div>
+    }
+  }
+</div>

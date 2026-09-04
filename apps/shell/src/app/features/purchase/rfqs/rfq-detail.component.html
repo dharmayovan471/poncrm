@@ -1,0 +1,170 @@
+@switch (state()) {
+  @case ('loading') {
+    <div class="flex items-center justify-center gap-3 py-16">
+      <mat-spinner diameter="32" />
+      <span>Loading RFQ...</span>
+    </div>
+  }
+  @case ('error') {
+    <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+      <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+        <mat-icon>error_outline</mat-icon>
+        <span>{{ errorMessage() }}</span>
+      </div>
+      <button type="button" class="btn-secondary" (click)="load()">Retry</button>
+    </div>
+  }
+  @case ('ready') {
+    @if (rfq(); as data) {
+      <div class="flex flex-col gap-4">
+        <app-breadcrumb
+          [items]="[
+            { label: 'Dashboard', route: '/dashboard' },
+            { label: 'Purchase' },
+            { label: 'RFQs', route: '/purchase/rfqs' },
+            { label: data.rfqNumber },
+          ]"
+        />
+
+        <div class="theme-card flex flex-wrap items-center justify-between gap-4 bg-white p-4 dark:bg-gray-900">
+          <div class="flex flex-col gap-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="text-page-title">{{ data.rfqNumber }}</h1>
+              <span class="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
+                {{ label(data.status) }}
+              </span>
+            </div>
+            <p class="text-sm text-gray-500 dark:text-gray-400">
+              {{ data.rfqDate | date: 'mediumDate' }}
+              <span class="text-gray-300 dark:text-gray-700">&middot;</span>
+              {{ respondedCount() }} of {{ data.suppliers.length }} supplier(s) responded
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            @if (canSend()) {
+              <button type="button" class="btn-primary" [disabled]="busy()" (click)="send()">
+                <mat-icon>send</mat-icon>
+                Issue RFQ
+              </button>
+            }
+            <button type="button" class="btn-secondary" (click)="recordQuotation()">
+              <mat-icon>request_quote</mat-icon>
+              Record Quotation
+            </button>
+            @if (canCompare()) {
+              <button type="button" class="btn-primary" (click)="compare()">
+                <mat-icon>compare_arrows</mat-icon>
+                Compare ({{ data.quotations.length }})
+              </button>
+            }
+          </div>
+        </div>
+
+        @if (data.status === 'DRAFT') {
+          <div class="theme-card flex items-start gap-2 border-l-4 border-amber-500 bg-white p-4 text-sm dark:bg-gray-900">
+            <mat-icon class="text-[20px] text-amber-600">info</mat-icon>
+            <p class="text-gray-600 dark:text-gray-300">
+              This RFQ is still a draft. Issuing it records the date it went out so responses can be tracked against it —
+              email delivery is not built yet, so send it to suppliers through your usual channel.
+            </p>
+          </div>
+        }
+
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <div class="flex flex-col gap-4 lg:col-span-2">
+            <div class="theme-card bg-white p-5 dark:bg-gray-900">
+              <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Items requested</h2>
+              <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                  <thead>
+                    <tr class="border-b border-gray-100 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:text-gray-400">
+                      <th class="pb-2 pr-2 font-medium">#</th>
+                      <th class="pb-2 pr-2 font-medium">Product</th>
+                      <th class="pb-2 pr-2 font-medium">Description</th>
+                      <th class="pb-2 text-right font-medium">Quantity</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (item of data.items; track item.id) {
+                      <tr class="border-b border-gray-50 last:border-b-0 dark:border-gray-800/60">
+                        <td class="py-2.5 pr-2 text-gray-400">{{ item.lineNumber }}</td>
+                        <td class="py-2.5 pr-2">
+                          <div class="flex flex-col">
+                            <span class="font-medium text-gray-900 dark:text-gray-100">{{ item.productName }}</span>
+                            <span class="text-xs text-gray-500 dark:text-gray-400">{{ item.sku }}</span>
+                          </div>
+                        </td>
+                        <td class="py-2.5 pr-2 text-gray-600 dark:text-gray-300">{{ item.description || '—' }}</td>
+                        <td class="py-2.5 text-right font-medium">{{ item.requestedQuantity }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            @if (data.quotations.length > 0) {
+              <div class="theme-card bg-white p-5 dark:bg-gray-900">
+                <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Quotations received</h2>
+                <div class="flex flex-col gap-2">
+                  @for (quotation of data.quotations; track quotation.id) {
+                    <a
+                      class="flex items-center justify-between gap-3 rounded-theme border border-gray-100 p-3 transition-colors hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800/50"
+                      [routerLink]="['/purchase/quotations', quotation.id]"
+                    >
+                      <div class="flex flex-col">
+                        <span class="text-sm font-medium text-gray-900 dark:text-gray-100">{{ quotation.supplierName }}</span>
+                        <span class="text-xs text-gray-500 dark:text-gray-400">
+                          {{ quotation.quotationNumber }}
+                          @if (quotation.deliveryDays !== null) {
+                            &middot; {{ quotation.deliveryDays }} day delivery
+                          }
+                        </span>
+                      </div>
+                      <span class="font-semibold text-gray-900 dark:text-gray-100">{{ quotation.grandTotal }}</span>
+                    </a>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-3">Suppliers asked</h2>
+            <div class="flex flex-col gap-3">
+              @for (supplier of data.suppliers; track supplier.id) {
+                <div class="flex items-start gap-2.5 border-t border-gray-100 pt-3 first:border-t-0 first:pt-0 dark:border-gray-800">
+                  <mat-icon
+                    class="mt-0.5 text-[18px]"
+                    [class.text-green-600]="supplier.respondedAt"
+                    [class.text-gray-400]="!supplier.respondedAt"
+                  >
+                    {{ supplier.respondedAt ? 'check_circle' : 'schedule' }}
+                  </mat-icon>
+                  <div class="flex flex-1 flex-col">
+                    <span class="text-sm font-medium text-gray-900 dark:text-gray-100">{{ supplier.supplierName }}</span>
+                    <span class="text-xs text-gray-500 dark:text-gray-400">
+                      @if (supplier.respondedAt) {
+                        Responded {{ supplier.respondedAt | date: 'mediumDate' }}
+                      } @else if (supplier.sentAt) {
+                        Issued {{ supplier.sentAt | date: 'mediumDate' }} — awaiting reply
+                      } @else {
+                        Not issued yet
+                      }
+                    </span>
+                    @if (!supplier.respondedAt && supplier.sentAt) {
+                      <button type="button" class="mt-1 self-start text-xs font-medium text-accent hover:underline" (click)="recordQuotation(supplier.supplierId)">
+                        Record their quotation
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+      </div>
+    }
+  }
+}

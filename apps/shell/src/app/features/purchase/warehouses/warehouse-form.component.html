@@ -1,0 +1,154 @@
+@switch (state()) {
+  @case ('loading') {
+    <div class="flex items-center justify-center gap-3 py-16">
+      <mat-spinner diameter="32" />
+      <span>Loading warehouse...</span>
+    </div>
+  }
+  @case ('error') {
+    <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+      <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+        <mat-icon>error_outline</mat-icon>
+        <span>{{ errorMessage() }}</span>
+      </div>
+      <button type="button" class="btn-secondary" (click)="cancel()">Back to Warehouses</button>
+    </div>
+  }
+  @case ('ready') {
+    <div class="flex flex-col gap-4">
+      <app-breadcrumb
+        [items]="[
+          { label: 'Dashboard', route: '/dashboard' },
+          { label: 'Inventory' },
+          { label: 'Warehouses', route: '/purchase/warehouses' },
+          { label: isEdit ? 'Edit' : 'New Warehouse' },
+        ]"
+      />
+
+      <h1 class="text-page-title">{{ isEdit ? 'Edit Warehouse' : 'New Warehouse' }}</h1>
+
+      <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4 pb-20">
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Warehouse Details</h2>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <label class="form-label" for="code">Warehouse code<span class="form-required">*</span></label>
+              <input id="code" class="form-input" [class.has-error]="hasError('code')" formControlName="code" placeholder="e.g. WH-MAIN" />
+              @if (fieldError(form.get('code')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="name">Warehouse name<span class="form-required">*</span></label>
+              <input id="name" class="form-input" [class.has-error]="hasError('name')" formControlName="name" />
+              @if (fieldError(form.get('name')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="contactPerson">Contact person</label>
+              <input id="contactPerson" class="form-input" formControlName="contactPerson" />
+            </div>
+            <div>
+              <label class="form-label" for="contactNumber">Contact number</label>
+              <input id="contactNumber" class="form-input" formControlName="contactNumber" />
+            </div>
+            <div>
+              <label class="form-label" for="capacity">Capacity</label>
+              <input id="capacity" type="number" min="0" step="0.01" class="form-input" [class.has-error]="hasError('capacity')" formControlName="capacity" />
+              @if (fieldError(form.get('capacity')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div class="flex items-end">
+              <label class="flex items-center gap-2 pb-2 text-sm">
+                <input type="checkbox" formControlName="isActive" class="h-4 w-4 accent-[var(--app-accent)]" />
+                Active
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Warehouse Behaviour</h2>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <label class="form-label" for="warehouseType">Warehouse type</label>
+              <select id="warehouseType" class="form-input" formControlName="warehouseType">
+                @for (type of warehouseTypes; track type) {
+                  <option [value]="type">{{ type.replace('_', ' ') }}</option>
+                }
+              </select>
+              <p class="form-helper">Constrains which transactions can post against this warehouse.</p>
+            </div>
+            <div>
+              <label class="form-label" for="gstNumber">GST / tax registration</label>
+              <input id="gstNumber" class="form-input" formControlName="gstNumber" placeholder="Only if this warehouse has its own registration" />
+            </div>
+            <div class="flex items-end">
+              <label class="flex items-center gap-2 pb-2 text-sm">
+                <input type="checkbox" formControlName="binTrackingEnabled" class="h-4 w-4 accent-[var(--app-accent)]" />
+                Bin-level tracking enabled
+              </label>
+            </div>
+            <div></div>
+            @if (form.get('binTrackingEnabled')?.value) {
+              <div>
+                <label class="form-label" for="defaultPutawayStrategy">Default putaway strategy</label>
+                <select id="defaultPutawayStrategy" class="form-input" formControlName="defaultPutawayStrategy">
+                  @for (strategy of putawayStrategies; track strategy) {
+                    <option [value]="strategy">{{ strategy.replace('_', ' ') }}</option>
+                  }
+                </select>
+              </div>
+              <div>
+                <label class="form-label" for="defaultPickingStrategy">Default picking strategy</label>
+                <select id="defaultPickingStrategy" class="form-input" formControlName="defaultPickingStrategy">
+                  @for (strategy of pickingStrategies; track strategy) {
+                    <option [value]="strategy">{{ strategy }}</option>
+                  }
+                </select>
+              </div>
+            }
+          </div>
+        </div>
+
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Address</h2>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div class="md:col-span-2">
+              <label class="form-label" for="addressLine1">Address</label>
+              <input id="addressLine1" class="form-input" formControlName="addressLine1" />
+            </div>
+            <div>
+              <label class="form-label" for="city">City</label>
+              <input id="city" class="form-input" formControlName="city" />
+            </div>
+            <div>
+              <label class="form-label" for="state">State</label>
+              <input id="state" class="form-input" formControlName="state" />
+            </div>
+            <div>
+              <label class="form-label" for="country">Country</label>
+              <input id="country" class="form-input" formControlName="country" />
+            </div>
+            <div>
+              <label class="form-label" for="postalCode">Postal code</label>
+              <input id="postalCode" class="form-input" formControlName="postalCode" />
+            </div>
+          </div>
+        </div>
+
+        <div class="fixed bottom-0 left-0 right-0 z-20 flex flex-wrap items-center gap-3 border-t border-gray-200 bg-white px-6 py-3 dark:border-gray-800 dark:bg-gray-900">
+          <button type="submit" class="btn-primary" [disabled]="saving()">
+            @if (saving()) {
+              <mat-spinner diameter="16" />
+            }
+            {{ isEdit ? 'Save Changes' : 'Create Warehouse' }}
+          </button>
+          <button type="button" class="btn-tertiary" (click)="cancel()" [disabled]="saving()">Cancel</button>
+        </div>
+      </form>
+    </div>
+  }
+}

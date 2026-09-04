@@ -1,0 +1,95 @@
+<div class="flex flex-col gap-4">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h1 class="text-2xl font-semibold">Lead Reports</h1>
+    <a mat-flat-button color="primary" [href]="exportUrl()" target="_blank" rel="noopener">
+      <mat-icon>download</mat-icon>
+      Export CSV
+    </a>
+  </div>
+
+  <div class="theme-card flex flex-wrap items-end gap-3 bg-white p-4 dark:bg-gray-900">
+    <mat-form-field appearance="outline" class="w-64" subscriptSizing="dynamic">
+      <mat-label>Search</mat-label>
+      <input
+        matInput
+        placeholder="Name, company, email, mobile..."
+        [value]="searchTerm()"
+        (input)="onSearchInput($any($event.target).value)"
+      />
+      <mat-icon matSuffix>search</mat-icon>
+    </mat-form-field>
+
+    <!-- mat-select drives its value through [value]/(selectionChange); the
+         options are master rows now, so the value is the row id. -->
+    <mat-form-field appearance="outline" class="w-40" subscriptSizing="dynamic">
+      <mat-label>Status</mat-label>
+      <mat-select [value]="leadStatusId()" (selectionChange)="leadStatusId.set($event.value); onFilterChange()">
+        <mat-option value="">All</mat-option>
+        @for (option of leadStatuses(); track option.id) {
+          <mat-option [value]="option.id">{{ option.name }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="w-40" subscriptSizing="dynamic">
+      <mat-label>Temperature</mat-label>
+      <mat-select [value]="leadTemperatureId()" (selectionChange)="leadTemperatureId.set($event.value); onFilterChange()">
+        <mat-option value="">All</mat-option>
+        @for (option of leadTemperatures(); track option.id) {
+          <mat-option [value]="option.id">{{ option.name }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="w-40" subscriptSizing="dynamic">
+      <mat-label>Source</mat-label>
+      <mat-select [value]="leadSourceId()" (selectionChange)="leadSourceId.set($event.value); onFilterChange()">
+        <mat-option value="">All</mat-option>
+        @for (option of leadSources(); track option.id) {
+          <mat-option [value]="option.id">{{ option.name }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="w-40" subscriptSizing="dynamic">
+      <mat-label>From</mat-label>
+      <input matInput type="date" [value]="dateFrom()" (change)="dateFrom.set($any($event.target).value); onFilterChange()" />
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="w-40" subscriptSizing="dynamic">
+      <mat-label>To</mat-label>
+      <input matInput type="date" [value]="dateTo()" (change)="dateTo.set($any($event.target).value); onFilterChange()" />
+    </mat-form-field>
+  </div>
+
+  <app-data-table
+    [columns]="columns"
+    [rows]="rows()"
+    [loading]="loading()"
+    [total]="total()"
+    [page]="page()"
+    [pageSize]="pageSize()"
+    emptyMessage="No leads match these filters."
+    (pageChange)="onPageChange($event)"
+    (sortChange)="onSortChange($event)"
+  >
+    <ng-template appDataTableCell="statusName" let-row>
+      {{ row.statusName ?? "—" }}
+    </ng-template>
+    <ng-template appDataTableCell="temperatureName" let-row>
+      {{ row.temperatureName ?? "—" }}
+    </ng-template>
+    <ng-template appDataTableCell="expectedValue" let-row>
+      {{ row.expectedValue === null ? '—' : (row.expectedValue | currency: 'INR' : 'symbol' : '1.0-2') }}
+    </ng-template>
+    <ng-template appDataTableCell="expectedClosingDate" let-row>
+      {{ row.expectedClosingDate ? (row.expectedClosingDate | date: 'mediumDate') : '—' }}
+    </ng-template>
+    <ng-template appDataTableCell="companyName" let-row>
+      {{ row.companyName || '—' }}
+    </ng-template>
+    <ng-template appDataTableCell="sourceName" let-row>
+      {{ row.sourceName || '—' }}
+    </ng-template>
+  </app-data-table>
+</div>

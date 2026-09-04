@@ -1,0 +1,50 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'Inventory' }, { label: 'Opening Stock' }]" />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Opening Stock</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">
+        Seed balances for a new warehouse or financial year. Posting writes ledger entries, never a direct balance.
+      </p>
+    </div>
+    <button class="btn-primary" type="button" (click)="create()">
+      <mat-icon>add</mat-icon>
+      New Opening Stock
+    </button>
+  </div>
+
+  <div class="theme-card bg-white p-4 dark:bg-gray-900">
+    <select class="form-select form-select-sm w-auto" aria-label="Filter by status" [value]="status()" (change)="status.set($any($event.target).value); onFilterChange()">
+      <option value="">Status: All</option>
+      @for (option of statuses; track option) {
+        <option [value]="option">{{ label(option) }}</option>
+      }
+    </select>
+  </div>
+
+  <app-data-table
+    [columns]="columns"
+    [rows]="rows()"
+    [loading]="loading()"
+    [total]="total()"
+    [page]="page()"
+    [pageSize]="pageSize()"
+    [rowClickable]="true"
+    emptyIcon="first_page"
+    emptyMessage="No opening stock recorded yet."
+    (pageChange)="onPageChange($event)"
+    (rowClick)="onRowClick($event)"
+  >
+    <ng-template appDataTableCell="openingNumber" let-row>
+      <span class="font-medium text-gray-900 dark:text-gray-100">{{ row.openingNumber }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="openingDate" let-row>{{ row.openingDate | date: 'mediumDate' }}</ng-template>
+    <ng-template appDataTableCell="financialYear" let-row>{{ row.financialYear || '—' }}</ng-template>
+    <ng-template appDataTableCell="totalQuantity" let-row>{{ row.totalQuantity }}</ng-template>
+    <ng-template appDataTableCell="totalValue" let-row><span class="font-medium">{{ row.totalValue }}</span></ng-template>
+    <ng-template appDataTableCell="status" let-row>
+      <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [class]="statusClass(row.status)">{{ label(row.status) }}</span>
+    </ng-template>
+  </app-data-table>
+</div>

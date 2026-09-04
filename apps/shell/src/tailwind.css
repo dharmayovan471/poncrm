@@ -1,0 +1,735 @@
+@config "../tailwind.config.js";
+@import "tailwindcss";
+
+/* Dark mode is toggled via a `dark-mode` class on <html> (see styles.scss's
+   theme-*.dark-mode selectors) - same element, one source of truth for both
+   Material and Tailwind. */
+@custom-variant dark (&:where(.dark-mode, .dark-mode *));
+
+:root {
+  /* Runtime-settable, independent of which of the 12 Material theme classes
+     is active - see core/theme/theme.service.ts. */
+  --app-accent: #FF6B81;
+  --app-accent-foreground: #ffffff;
+  --app-radius: 0.5rem;
+  --app-card-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --app-card-border: transparent;
+
+  /* ==========================================================
+     Design tokens — the single source of color/surface truth
+     every utility class below reads from instead of a literal
+     hex. Two families:
+       - primary/*: derived from --app-accent, the app's existing
+         runtime-configurable call-to-action color (theme.service.ts
+         - already what every button/focus-ring/KPI-highlight in
+         this file actually uses; --mat-sys-primary is a *separate*
+         brand-identity axis Material's own components read
+         directly). --color-primary itself is a darkened (60%)
+         mix of the raw accent, NOT the raw accent value - every one
+         of the 8 selectable accents (packages/shared/src/constants/theme.ts)
+         fails 4.5:1 as white-on-fill (button text) or as text-on-white
+         (links) at full brightness; the 60% mix clears AA for all 8
+         with margin in both directions, verified numerically before
+         picking this factor. Never reintroduce the raw --app-accent
+         value into a text/fill contrast pairing.
+       - everything else: a fixed, true-neutral scale (Material
+         Design 3 / Workspace-admin-console tonal palette) that
+         does NOT tint toward the active brand hue — surfaces,
+         borders and body text must read the same regardless of
+         which brand preset or accent is selected (the existing
+         .theme-card override below already made this call for
+         card backgrounds; this extends the same principle
+         everywhere).
+     Every pairing here has been checked against WCAG AA (4.5:1
+     text, 3:1 UI-component boundaries) before being chosen.
+     ========================================================== */
+  /* The *-base alias exists only so @theme inline (below) can register this
+     as the Tailwind `primary` utility color without self-referencing
+     --color-primary inside its own declaring rule (circular, resolves to
+     nothing) - every hand-written rule in this file still just reads
+     var(--color-primary) directly, same as any other token. */
+  --color-primary-base: color-mix(in oklab, var(--app-accent) 60%, black);
+  --color-primary: var(--color-primary-base);
+  --color-primary-hover: color-mix(in oklab, var(--app-accent) 50%, black);
+  --color-primary-active: color-mix(in oklab, var(--app-accent) 42%, black);
+  --color-on-primary: var(--app-accent-foreground);
+  --color-primary-surface: color-mix(in oklab, var(--app-accent) 10%, white);
+
+  --color-secondary: #5F6368;
+  --color-on-secondary: #ffffff;
+
+  --color-background: #F8F9FA;
+  --color-surface: #FFFFFF;
+  --color-surface-alt: #F1F3F4;
+  --color-on-surface: #202124;
+  --color-on-surface-muted: #5F6368;
+  --color-border: #DADCE0;
+  --color-border-strong: #80868B;
+
+  --color-success: #137333;
+  --color-success-surface: #E6F4EA;
+  --color-warning: #946200;
+  --color-warning-surface: #FEF7E0;
+  --color-danger: #C5221F;
+  --color-danger-surface: #FCE8E6;
+  --color-info: #1967D2;
+  --color-info-surface: #E8F0FE;
+}
+
+/* Dark-mode token overrides — a corrected set in their own right (lighter
+   text on dark surfaces, desaturated semantic tints), never an inversion of
+   the light values. See tailwind.css header comment for how `.dark-mode` is
+   toggled. */
+.dark-mode {
+  /* The light-mode primary (darkened toward black for AA on light surfaces)
+     fails badly as text/icon color against a dark surface - 1.5-2.7:1 for
+     all 8 accents, verified numerically. Dark mode needs the opposite
+     correction: lighten toward white instead, then flip on-primary to dark
+     text (white text back on a now-light fill also fails, 1.8-2.5:1) -
+     exactly the M3 "dark-mode primary is lighter, with dark text" rule the
+     ticket calls out, applied at the token layer instead of copy-pasting
+     inverted light-mode values. */
+  --color-primary-base: color-mix(in oklab, var(--app-accent) 65%, white);
+  --color-primary-hover: color-mix(in oklab, var(--app-accent) 75%, white);
+  --color-primary-active: color-mix(in oklab, var(--app-accent) 85%, white);
+  --color-on-primary: #202124;
+  --color-primary-surface: color-mix(in oklab, var(--app-accent) 20%, transparent);
+
+  --color-background: #202124;
+  --color-surface: #292A2D;
+  --color-surface-alt: #35363A;
+  --color-on-surface: #E8EAED;
+  --color-on-surface-muted: #9AA0A6;
+  --color-border: #3C4043;
+  --color-border-strong: #80868B;
+
+  --color-success: #81C995;
+  --color-success-surface: color-mix(in oklab, #137333 24%, transparent);
+  --color-warning: #FDD663;
+  --color-warning-surface: color-mix(in oklab, #946200 24%, transparent);
+  --color-danger: #F28B82;
+  --color-danger-surface: color-mix(in oklab, #C5221F 24%, transparent);
+  --color-info: #8AB4F8;
+  --color-info-surface: color-mix(in oklab, #1967D2 24%, transparent);
+}
+
+@theme inline {
+  --color-accent: var(--app-accent);
+  --color-accent-foreground: var(--app-accent-foreground);
+  /* The nav/header brand color (one of 6 selectable presets, styles.scss) —
+     a distinct axis from --color-primary below (the CTA/button/link color,
+     derived from --app-accent instead). Two different, deliberate,
+     independently user-configurable colors; kept under different Tailwind
+     utility names (bg-brand/text-on-brand vs bg-primary/text-primary) so
+     registering both here can't collide on the same custom property. */
+  --color-brand: var(--mat-sys-primary);
+  --color-on-brand: var(--mat-sys-on-primary);
+  /* References the *-base alias (:root, above), never --color-primary
+     itself - self-referencing the same custom property name inside its own
+     declaring rule is circular and resolves to nothing. */
+  --color-primary: var(--color-primary-base);
+  --color-primary-foreground: var(--color-on-primary);
+  --radius-theme: var(--app-radius);
+}
+
+/*
+ * Angular Material's own mat-icon rule hardcodes a 24x24px box regardless of
+ * font-size, so every one of the ~200 `text-[16px]`/`!text-base`/etc. size
+ * overrides scattered across the app (each screen picking its own icon size
+ * inline) shrinks the *glyph* but leaves a 24px invisible box around it -
+ * flexbox centers that oversized box perfectly, but the smaller glyph
+ * inside it then reads as sitting off-center against the adjacent text.
+ * Sizing the box in `em` fixes every one of those overrides at once, with
+ * no per-template changes: the box always exactly matches whatever
+ * font-size is currently set, from any utility, anywhere. This is the
+ * actual root cause of "icons not centered" wherever it's been reported
+ * this pass - the fix belongs here, not in any individual button/tab.
+ */
+mat-icon.mat-icon {
+  height: 1em;
+  width: 1em;
+  line-height: 1em;
+}
+mat-icon.mat-icon svg {
+  height: 1em;
+  width: 1em;
+}
+
+/*
+ * Explicit neutral background rather than Material's own mat-card surface
+ * token - that token is tonally derived from each theme's structural M3
+ * palette (e.g. Navy's nearest-match palette is violet-based), which tints
+ * "neutral" surfaces slightly toward that hue. Cards should stay a true
+ * neutral regardless of which of the 12 theme variants is active.
+ */
+.theme-card {
+  /* Overrides the token mat-card itself reads (--mat-card-elevated-container-color,
+     defaulted from the violet-ish surface-container-low tone) - a plain
+     background-color declaration loses to Material's own encapsulated rule. */
+  --mat-card-elevated-container-color: var(--color-surface);
+  border-radius: var(--app-radius);
+  box-shadow: var(--app-card-shadow);
+  border: 1px solid var(--app-card-border);
+  color: var(--color-on-surface);
+}
+
+.theme-table-cell {
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+[data-density="compact"] .theme-table-cell {
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
+}
+
+/* ============================================================
+   CRM Design System — typography + form controls.
+   Kept in sync with apps/web/src/app/globals.css (same class
+   names/values) so both frontends read as one product.
+   ============================================================ */
+
+.text-page-title {
+  font-size: 1.375rem; /* 22px */
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--color-on-surface);
+}
+.text-page-subtitle {
+  font-size: 0.875rem; /* 14px */
+  font-weight: 400;
+  color: var(--color-on-surface-muted);
+}
+.text-section-heading {
+  font-size: 1.0625rem; /* 17px */
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-on-surface);
+}
+.form-label {
+  display: block;
+  font-size: 0.8125rem; /* 13px */
+  font-weight: 500;
+  color: var(--color-on-surface);
+  margin-bottom: 0.375rem;
+}
+.form-required {
+  color: var(--color-danger);
+  margin-left: 0.125rem;
+}
+.form-helper {
+  font-size: 0.75rem; /* 12px */
+  color: var(--color-on-surface-muted);
+  margin-top: 0.25rem;
+}
+.form-error-text {
+  font-size: 0.75rem; /* 12px */
+  color: var(--color-danger);
+  margin-top: 0.25rem;
+}
+
+.form-input,
+.form-select,
+.form-textarea {
+  width: 100%;
+  height: 2.5rem; /* 40px */
+  padding: 0 0.75rem; /* 12px */
+  font-size: 0.875rem; /* 14px */
+  font-family: inherit;
+  color: var(--color-on-surface);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--app-radius, 0.375rem);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.form-textarea {
+  height: auto;
+  padding: 0.5rem 0.75rem;
+  resize: vertical;
+  min-height: 5rem;
+}
+.form-input::placeholder,
+.form-textarea::placeholder {
+  color: var(--color-on-surface-muted);
+  font-size: 0.8125rem;
+}
+.form-input:hover,
+.form-select:hover,
+.form-textarea:hover {
+  border-color: var(--color-on-surface-muted);
+}
+.form-input:focus,
+.form-select:focus,
+.form-textarea:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  /* A visible 2px ring, not a subtle border-color shift alone (Part 8). */
+  box-shadow: 0 0 0 2px var(--color-primary);
+}
+.form-input:disabled,
+.form-select:disabled,
+.form-textarea:disabled {
+  background-color: var(--color-surface-alt);
+  color: var(--color-on-surface-muted);
+  cursor: not-allowed;
+  opacity: 0.75;
+}
+.form-input[readonly] {
+  background-color: var(--color-surface-alt);
+}
+.form-input.has-error,
+.form-select.has-error,
+.form-textarea.has-error {
+  border-color: var(--color-danger);
+}
+.form-input.has-error:focus,
+.form-select.has-error:focus,
+.form-textarea.has-error:focus {
+  box-shadow: 0 0 0 2px var(--color-danger);
+}
+
+/* Native select arrows differ per-platform and never match the rest of the
+   control set - suppress it and paint our own chevron. */
+.form-select {
+  appearance: none;
+  padding-right: 2rem;
+  cursor: pointer;
+  background-repeat: no-repeat;
+  background-position: right 0.625rem center;
+  background-size: 1rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235f6368' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+.dark-mode .form-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239aa0a6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+/* Compact variant for dense filter bars / toolbars. */
+.form-input-sm,
+.form-select-sm {
+  height: 2.25rem;
+  font-size: 0.8125rem;
+}
+/* These controls are unlayered, so they beat Tailwind's layered `w-auto`;
+   re-assert the utility at matching specificity for toolbar controls that
+   should size to their content rather than fill the row. */
+.form-input.w-auto,
+.form-select.w-auto {
+  width: auto;
+}
+.form-select-sm {
+  background-position: right 0.5rem center;
+  background-size: 0.9rem;
+  padding-right: 1.75rem;
+}
+
+/* Wrapper that insets a leading icon inside an input (search fields). */
+.form-field-icon {
+  position: relative;
+  display: block;
+}
+.form-field-icon > mat-icon {
+  position: absolute;
+  left: 0.625rem;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--color-on-surface-muted);
+  font-size: 1.125rem;
+  height: 1.125rem;
+  width: 1.125rem;
+}
+.form-field-icon > .form-input {
+  padding-left: 2.25rem;
+}
+
+/* Button hierarchy: primary (filled accent), secondary (outlined), tertiary (ghost/text), destructive (red).
+   width: auto + white-space: nowrap + flex-shrink: 0 together are what stop a
+   button's icon+label from wrapping onto two lines when it sits inside a
+   flex row that's tighter than the sum of its siblings' natural widths (e.g.
+   3 buttons in a drawer footer) - the row should wrap to a new line via
+   flex-wrap on the *container* instead of squeezing an individual button
+   until its text breaks. Never remove flex-shrink: 0 from this rule. */
+.btn-primary,
+.btn-secondary,
+.btn-tertiary,
+.btn-destructive {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: auto;
+  gap: 0.375rem;
+  height: 2.5rem;
+  padding: 0 1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  border-radius: var(--app-radius, 0.375rem);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+/* Compact variant — same nowrap/shrink discipline, smaller footprint. Placed
+   after the base rule so `class="btn-primary btn-sm"` resolves these
+   overrides (equal specificity, source order breaks the tie). */
+.btn-sm {
+  height: 2rem;
+  padding: 0 0.75rem;
+  font-size: 0.8125rem;
+  gap: 0.25rem;
+}
+.btn-primary {
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+}
+.btn-primary:hover {
+  background-color: var(--color-primary-hover);
+}
+.btn-primary:active {
+  background-color: var(--color-primary-active);
+}
+/* Neutral outline/ghost — Cancel/Back/toolbar-style secondary actions used
+   throughout this app several-per-screen; kept neutral rather than
+   primary-colored so "only one primary action per view" (Part 5) still
+   holds when a screen has more than one secondary button next to it. */
+.btn-secondary {
+  background-color: transparent;
+  border-color: var(--color-border-strong);
+  color: var(--color-on-surface);
+}
+.btn-secondary:hover {
+  background-color: var(--color-surface-alt);
+}
+.btn-tertiary {
+  background-color: transparent;
+  color: var(--color-on-surface-muted);
+}
+.btn-tertiary:hover {
+  background-color: var(--color-surface-alt);
+}
+.btn-destructive {
+  background-color: transparent;
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+.btn-destructive:hover {
+  background-color: var(--color-danger-surface);
+}
+.btn-primary:disabled,
+.btn-secondary:disabled,
+.btn-tertiary:disabled,
+.btn-destructive:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Keyboard-only focus ring (Part 8) - a visible 2px outline on every
+   button/toggle-style interactive control, not just form inputs. Uses
+   :focus-visible so a mouse click doesn't leave the ring lingering. */
+.btn-primary:focus-visible,
+.btn-secondary:focus-visible,
+.btn-tertiary:focus-visible,
+.btn-destructive:focus-visible,
+.page-btn:focus-visible,
+.segmented-btn:focus-visible,
+.quick-view-tab:focus-visible,
+.filter-chip button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* Segmented control - a small set of mutually-exclusive filters (e.g. All / Lost). */
+.segmented {
+  display: inline-flex;
+  padding: 0.1875rem;
+  gap: 0.1875rem;
+  border-radius: var(--app-radius, 0.375rem);
+  background-color: var(--color-surface-alt);
+  border: 1px solid var(--color-border);
+}
+.segmented-btn {
+  padding: 0 0.75rem;
+  height: 1.75rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-on-surface-muted);
+  background: transparent;
+  border: none;
+  border-radius: calc(var(--app-radius, 0.375rem) - 0.125rem);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.segmented-btn:hover {
+  color: var(--color-on-surface);
+}
+.segmented-btn-active,
+.segmented-btn-active:hover {
+  background-color: var(--color-surface);
+  color: var(--color-on-surface);
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.08);
+}
+
+/* KPI summary card — a clickable stat tile that narrows a list to that bucket. */
+.kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--app-radius, 0.375rem);
+  background-color: var(--color-surface);
+  border: 1px solid var(--app-card-border, var(--color-border));
+  box-shadow: var(--app-card-shadow);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.1s ease;
+}
+.kpi-card:hover {
+  border-color: var(--color-primary);
+  transform: translateY(-1px);
+}
+.kpi-value {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--color-on-surface);
+}
+.kpi-label {
+  font-size: 0.75rem;
+  color: var(--color-on-surface-muted);
+}
+.kpi-hot .kpi-value { color: var(--color-danger); }
+.kpi-warm .kpi-value { color: var(--color-warning); }
+.kpi-cold .kpi-value { color: var(--color-info); }
+.kpi-overdue .kpi-value { color: var(--color-danger); }
+.kpi-converted .kpi-value { color: var(--color-success); }
+
+/* Removable filter chip. */
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.375rem 0.125rem 0.625rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-on-surface);
+  background-color: var(--color-surface-alt);
+  border-radius: 9999px;
+}
+.filter-chip button {
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-on-surface-muted);
+  cursor: pointer;
+}
+.filter-chip button:hover {
+  color: var(--color-on-surface);
+}
+
+/* Quick View tab — a built-in, fixed filter preset (not a persisted/user-authored Saved View). */
+.quick-view-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.3125rem 0.625rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-on-surface-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.quick-view-tab:hover {
+  background-color: var(--color-surface-alt);
+  color: var(--color-on-surface);
+}
+.quick-view-tab-active,
+.quick-view-tab-active:hover {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-on-primary);
+}
+/* A dragged lead is currently hovering this tab as a drop target. */
+.quick-view-tab-drop-target {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary-surface);
+  color: var(--color-primary);
+}
+
+/* A toolbar toggle button (Filter/Columns) in its "open" state. */
+.btn-tertiary-active {
+  background-color: var(--color-surface-alt);
+  color: var(--color-on-surface);
+}
+
+/* Priority badge — restrained, semantic colour only (danger/warning/neutral), matching the rest of this pass's KPI icon palette. */
+.priority-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  border-radius: 9999px;
+}
+.priority-high {
+  color: var(--color-danger);
+  background-color: var(--color-danger-surface);
+}
+.priority-medium {
+  color: var(--color-warning);
+  background-color: var(--color-warning-surface);
+}
+.priority-low {
+  color: var(--color-on-surface-muted);
+  background-color: var(--color-surface-alt);
+}
+
+/* Mobile lead card — the card-list fallback for the desktop table. */
+.lead-card {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.875rem 1rem;
+  border-radius: var(--app-radius, 0.375rem);
+  background-color: var(--color-surface);
+  border: 1px solid var(--app-card-border, var(--color-border));
+  box-shadow: var(--app-card-shadow);
+  cursor: pointer;
+  color: var(--color-on-surface);
+}
+
+/* ============================================================
+   List / data-table chrome. Targets Material's own mat-table
+   cell classes, which own their borders and typography.
+   ============================================================ */
+/* mat-table paints its own surface from the active M3 palette, which tints
+   "neutral" rows toward the theme hue (same problem .theme-card solves).
+   Override the token the table itself reads so the card's white background
+   shows through - a plain background-color declaration loses to Material's
+   own rule. */
+.crm-table {
+  --mat-table-background-color: transparent;
+}
+.crm-table .mat-mdc-row {
+  background-color: transparent;
+}
+.crm-table .mat-mdc-header-row {
+  background-color: var(--color-surface-alt);
+  height: 2.75rem;
+}
+.crm-table .mat-mdc-header-cell {
+  font-size: 0.6875rem; /* 11px */
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  /* Full-strength, not muted - a table header must announce itself, not
+     blend toward the same gray as helper text (Part 7). */
+  color: var(--color-on-surface);
+  border-bottom-color: var(--color-border);
+  /* A header label must never wrap ("NEXT FOLLOW-UP" breaking into three
+     lines) - if there are more columns than fit, the table scrolls
+     horizontally (see the removed `w-full` on the <table> itself below),
+     it never squeezes a header until its words break. */
+  white-space: nowrap;
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+.crm-table .mat-mdc-cell {
+  font-size: 0.875rem;
+  color: var(--color-on-surface);
+  border-bottom-color: var(--color-border);
+  /* Same nowrap discipline for plain-text cells; a cell that deliberately
+     stacks multiple lines (e.g. the Lead column's number/name/created-date
+     summary) does so with real block-level child elements, which still
+     start a new line regardless of nowrap on this ancestor - nowrap here
+     only stops a single line's own text from breaking mid-word. */
+  white-space: nowrap;
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+.crm-table .mat-mdc-row:hover {
+  background-color: var(--color-surface-alt);
+}
+.crm-table .mat-mdc-row:last-of-type .mat-mdc-cell {
+  border-bottom: none;
+}
+
+/* Row action buttons stay quiet until the row is hovered or focused. */
+.crm-table .row-action {
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.crm-table .mat-mdc-row:hover .row-action,
+.crm-table .row-action:focus-within {
+  opacity: 1;
+}
+
+/* ============================================================
+   Print. App chrome never belongs on paper, so this is global
+   rather than per-screen — a component's own `:host-context`
+   cannot reach the shell header, which is a sibling subtree.
+   ============================================================ */
+@media print {
+  .app-header,
+  app-top-nav,
+  .mat-mdc-snack-bar-container,
+  .cdk-overlay-container {
+    display: none !important;
+  }
+
+  /* The document sets its own margins via @page; strip the app's. */
+  main {
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+    height: auto !important;
+  }
+
+  /* The shell is a fixed-height flex column on screen; let content flow when printing. */
+  body .flex.h-screen {
+    display: block !important;
+    height: auto !important;
+  }
+}
+
+/* Numbered pagination (data-table). */
+.page-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 2rem;
+  min-width: 2rem;
+  padding: 0 0.5rem;
+  border-radius: var(--app-radius, 0.375rem);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-on-surface);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.page-btn:hover:not(:disabled) {
+  background-color: var(--color-surface-alt);
+}
+.page-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.page-btn-active {
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+}
+.page-btn-active:hover {
+  background-color: var(--color-primary);
+}

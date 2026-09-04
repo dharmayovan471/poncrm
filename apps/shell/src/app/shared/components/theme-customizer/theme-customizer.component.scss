@@ -1,0 +1,129 @@
+.customizer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  justify-content: flex-end;
+  background: rgb(0 0 0 / 0.3);
+}
+
+.customizer-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  width: 100%;
+  max-width: 24rem;
+  height: 100%;
+  overflow-y: auto;
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  padding: 1.5rem;
+  box-shadow: -4px 0 16px rgb(0 0 0 / 0.15);
+}
+
+.customizer-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+
+  h3 {
+    margin: 0;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+.option-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.option-button {
+  border-radius: var(--app-radius, 0.5rem);
+  border: 1px solid var(--mat-sys-outline-variant);
+  background: transparent;
+  color: var(--mat-sys-on-surface);
+  padding: 0.375rem 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+
+  &:hover {
+    background: var(--mat-sys-surface-variant);
+  }
+
+  &.active {
+    border-color: var(--app-accent);
+    background: var(--app-accent);
+    color: var(--app-accent-foreground);
+  }
+}
+
+.swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+
+.swatch-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: var(--app-radius, 0.5rem);
+  border: 1px solid var(--mat-sys-outline-variant);
+  background: transparent;
+  padding: 0.5rem;
+  cursor: pointer;
+
+  &.active {
+    border-color: var(--mat-sys-primary);
+    box-shadow: 0 0 0 2px var(--mat-sys-primary);
+  }
+}
+
+.swatch-label {
+  font-size: 0.6875rem;
+  line-height: 1.1;
+  text-align: center;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.swatch-dot {
+  height: 2rem;
+  width: 2rem;
+  border-radius: 9999px;
+
+  &.small {
+    height: 1.5rem;
+    width: 1.5rem;
+  }
+}
+
+.accent-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+}
+
+.accent-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--app-radius, 0.5rem);
+  border: 1px solid var(--mat-sys-outline-variant);
+  background: transparent;
+  padding: 0.5rem;
+  cursor: pointer;
+
+  &.active {
+    border-color: var(--app-accent);
+    box-shadow: 0 0 0 2px var(--app-accent);
+  }
+}

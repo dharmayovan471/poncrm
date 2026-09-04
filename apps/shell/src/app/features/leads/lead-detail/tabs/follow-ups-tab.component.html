@@ -1,0 +1,148 @@
+<div class="flex flex-col gap-4">
+  <div class="flex items-center justify-between">
+    <h3 class="text-section-heading">Follow-ups</h3>
+    <button type="button" class="btn-secondary btn-sm" (click)="toggleForm()">
+      <mat-icon class="!text-base">{{ showForm() ? 'close' : 'add' }}</mat-icon>
+      {{ showForm() ? 'Cancel' : 'Schedule Follow-up' }}
+    </button>
+  </div>
+
+  @if (showForm()) {
+    <form [formGroup]="form" class="theme-card flex flex-col gap-3 p-4" (ngSubmit)="submit()">
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div>
+          <label class="form-label" for="fuDate">Date</label>
+          <input id="fuDate" type="date" class="form-input" [class.has-error]="!!error('followUpDate')" formControlName="followUpDate" [min]="today" />
+          @if (error('followUpDate'); as message) { <p class="form-error-text">{{ message }}</p> }
+        </div>
+        <div>
+          <label class="form-label" for="fuTime">Time</label>
+          <input id="fuTime" type="time" class="form-input" formControlName="followUpTime" />
+        </div>
+        <div>
+          <label class="form-label" for="fuType">Type</label>
+          <select id="fuType" class="form-select" [class.has-error]="!!error('followUpType')" formControlName="followUpType">
+            @for (type of followUpTypes; track type) { <option [value]="type">{{ typeLabel(type) }}</option> }
+          </select>
+          @if (error('followUpType'); as message) { <p class="form-error-text">{{ message }}</p> }
+        </div>
+        <div>
+          <label class="form-label" for="fuAssignedTo">Next follow-up by</label>
+          @if (users().length) {
+            <select id="fuAssignedTo" class="form-select" formControlName="assignedTo">
+              <option value="">Unassigned</option>
+              @for (user of users(); track user.id) { <option [value]="user.id">{{ user.firstName }} {{ user.lastName }}</option> }
+            </select>
+          } @else {
+            <input id="fuAssignedTo" class="form-input" formControlName="assignedTo" placeholder="uuid" />
+          }
+        </div>
+      </div>
+      <div>
+        <label class="form-label" for="fuRemarks">Remarks</label>
+        <textarea id="fuRemarks" class="form-textarea" rows="2" formControlName="remarks" maxlength="2000"></textarea>
+      </div>
+      <div>
+        <button type="submit" class="btn-primary btn-sm" [disabled]="saving()">
+          @if (saving()) { <mat-spinner diameter="14" class="mr-1 inline-block align-middle" /> }
+          Schedule
+        </button>
+      </div>
+    </form>
+  }
+
+  @if (loading()) {
+    <p class="text-sm text-gray-500 dark:text-gray-400">Loading follow-ups...</p>
+  } @else if (followUps().length === 0) {
+    <p class="text-sm text-gray-500 dark:text-gray-400">No follow-ups scheduled yet.</p>
+  } @else {
+    <ul class="flex flex-col gap-2">
+      @for (followUp of followUps(); track followUp.id) {
+        <li class="theme-card p-3">
+          @if (editingId() === followUp.id) {
+            <form [formGroup]="editForm" class="flex flex-col gap-3" (ngSubmit)="saveReschedule()">
+              <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div>
+                  <label class="form-label" for="editFuDate-{{ followUp.id }}">Date</label>
+                  <input id="editFuDate-{{ followUp.id }}" type="date" class="form-input" [class.has-error]="!!editError('followUpDate')" formControlName="followUpDate" [min]="today" />
+                  @if (editError('followUpDate'); as message) { <p class="form-error-text">{{ message }}</p> }
+                </div>
+                <div>
+                  <label class="form-label" for="editFuTime-{{ followUp.id }}">Time</label>
+                  <input id="editFuTime-{{ followUp.id }}" type="time" class="form-input" formControlName="followUpTime" />
+                </div>
+                <div>
+                  <label class="form-label" for="editFuType-{{ followUp.id }}">Type</label>
+                  <select id="editFuType-{{ followUp.id }}" class="form-select" [class.has-error]="!!editError('followUpType')" formControlName="followUpType">
+                    @for (type of followUpTypes; track type) { <option [value]="type">{{ typeLabel(type) }}</option> }
+                  </select>
+                  @if (editError('followUpType'); as message) { <p class="form-error-text">{{ message }}</p> }
+                </div>
+              </div>
+              <div>
+                <label class="form-label" for="editFuRemarks-{{ followUp.id }}">Remarks</label>
+                <textarea id="editFuRemarks-{{ followUp.id }}" class="form-textarea" rows="2" formControlName="remarks" maxlength="2000"></textarea>
+              </div>
+              <div class="flex gap-2">
+                <button type="submit" class="btn-primary btn-sm">Save</button>
+                <button type="button" class="btn-tertiary btn-sm" (click)="cancelReschedule()">Cancel</button>
+              </div>
+            </form>
+          } @else if (completingId() === followUp.id) {
+            <form [formGroup]="completeForm" class="flex flex-col gap-3" (ngSubmit)="confirmComplete()">
+              <div>
+                <label class="form-label" for="fuOutcome-{{ followUp.id }}">Outcome</label>
+                <textarea id="fuOutcome-{{ followUp.id }}" class="form-textarea" rows="2" formControlName="outcome" maxlength="2000" placeholder="What happened?"></textarea>
+              </div>
+              <div>
+                <label class="form-label" for="fuNextAction-{{ followUp.id }}">Next action</label>
+                <textarea id="fuNextAction-{{ followUp.id }}" class="form-textarea" rows="2" formControlName="nextAction" maxlength="1000" placeholder="What's next, if anything?"></textarea>
+              </div>
+              <div class="flex gap-2">
+                <button type="submit" class="btn-primary btn-sm">Mark Complete</button>
+                <button type="button" class="btn-tertiary btn-sm" (click)="cancelComplete()">Cancel</button>
+              </div>
+            </form>
+          } @else {
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex flex-col">
+                <span class="text-sm font-medium text-gray-900 dark:text-gray-100">
+                  {{ followUp.followUpDate | date: 'mediumDate' }}
+                  @if (followUp.followUpTime) {
+                    at {{ followUp.followUpTime }}
+                  }
+                  <span class="ml-1 rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+                    {{ typeLabel(followUp.followUpType) }}
+                  </span>
+                </span>
+                @if (followUp.assignedTo) {
+                  <span class="mt-1 text-xs text-gray-500 dark:text-gray-400">Assigned to {{ userName(followUp.assignedTo) }}</span>
+                }
+                @if (followUp.remarks) {
+                  <span class="mt-1 text-sm text-gray-600 dark:text-gray-400">{{ followUp.remarks }}</span>
+                }
+                @if (followUp.outcome) {
+                  <span class="mt-1 text-sm text-gray-600 dark:text-gray-400">Outcome: {{ followUp.outcome }}</span>
+                }
+                @if (followUp.nextAction) {
+                  <span class="mt-1 text-sm text-gray-600 dark:text-gray-400">Next action: {{ followUp.nextAction }}</span>
+                }
+                @if (followUp.cancelledReason) {
+                  <span class="mt-1 text-xs text-gray-400 dark:text-gray-500">Cancelled: {{ followUp.cancelledReason }}</span>
+                }
+              </div>
+              <app-status-chip [status]="followUp.status" variant="followup-status" />
+            </div>
+            @if (followUp.status === 'PENDING') {
+              <div class="mt-2 flex gap-2">
+                <button type="button" class="btn-tertiary btn-sm" (click)="startComplete(followUp)">Complete</button>
+                <button type="button" class="btn-tertiary btn-sm" (click)="startReschedule(followUp)">Reschedule</button>
+                <button type="button" class="btn-tertiary btn-sm !text-red-600" (click)="cancel(followUp)">Cancel</button>
+              </div>
+            }
+          }
+        </li>
+      }
+    </ul>
+  }
+</div>

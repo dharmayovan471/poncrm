@@ -1,0 +1,96 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'Purchase' }, { label: 'Suppliers' }]" />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Suppliers</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">Manage the vendors you buy from.</p>
+    </div>
+    <button class="btn-primary" type="button" (click)="createSupplier()">
+      <mat-icon>add</mat-icon>
+      New Supplier
+    </button>
+  </div>
+
+  <div class="theme-card flex flex-col gap-3 bg-white p-4 dark:bg-gray-900 lg:flex-row lg:items-center lg:justify-between">
+    <label class="form-field-icon w-full lg:w-80">
+      <mat-icon>search</mat-icon>
+      <input
+        type="search"
+        class="form-input"
+        placeholder="Search by name, code, contact, email or GST..."
+        [value]="searchTerm()"
+        (input)="onSearchInput($any($event.target).value)"
+      />
+    </label>
+
+    <select
+      class="form-select form-select-sm w-auto"
+      aria-label="Filter by status"
+      [value]="status()"
+      (change)="status.set($any($event.target).value); onFilterChange()"
+    >
+      <option value="">Status: All</option>
+      @for (option of supplierStatuses; track option) {
+        <option [value]="option">{{ option }}</option>
+      }
+    </select>
+  </div>
+
+  <app-data-table
+    [columns]="columns"
+    [rows]="rows()"
+    [loading]="loading()"
+    [total]="total()"
+    [page]="page()"
+    [pageSize]="pageSize()"
+    [rowClickable]="true"
+    emptyIcon="local_shipping"
+    emptyMessage="No suppliers yet. Create your first supplier to start raising purchase orders."
+    (pageChange)="onPageChange($event)"
+    (sortChange)="onSortChange($event)"
+    (rowClick)="onRowClick($event)"
+  >
+    <ng-template appDataTableCell="supplierName" let-row>
+      <div class="flex items-center gap-2.5">
+        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+          {{ initials(row.supplierName) }}
+        </span>
+        <div class="flex flex-col">
+          <span class="font-medium text-gray-900 dark:text-gray-100">{{ row.supplierName }}</span>
+          @if (row.email) {
+            <span class="text-xs text-gray-500 dark:text-gray-400">{{ row.email }}</span>
+          }
+        </div>
+      </div>
+    </ng-template>
+    <ng-template appDataTableCell="contactPerson" let-row>
+      <div class="flex flex-col">
+        <span>{{ row.contactPerson || '—' }}</span>
+        @if (row.mobile) {
+          <span class="text-xs text-gray-500 dark:text-gray-400">{{ row.mobile }}</span>
+        }
+      </div>
+    </ng-template>
+    <ng-template appDataTableCell="gstNumber" let-row>{{ row.gstNumber || '—' }}</ng-template>
+    <ng-template appDataTableCell="paymentTerms" let-row>{{ row.paymentTerms || '—' }}</ng-template>
+    <ng-template appDataTableCell="status" let-row>
+      <app-status-chip [status]="row.status" variant="supplier-status" />
+    </ng-template>
+    <ng-template appDataTableCell="actions" let-row>
+      <button mat-icon-button type="button" class="row-action" [matMenuTriggerFor]="rowMenu" (click)="$event.stopPropagation()" aria-label="Row actions">
+        <mat-icon>more_vert</mat-icon>
+      </button>
+      <mat-menu #rowMenu="matMenu">
+        <button mat-menu-item type="button" (click)="onRowClick(row)">
+          <mat-icon>edit</mat-icon>
+          <span>Edit</span>
+        </button>
+        <button mat-menu-item type="button" class="text-red-600!" (click)="deleteSupplier(row, $event)">
+          <mat-icon class="text-red-600!">delete</mat-icon>
+          <span>Delete</span>
+        </button>
+      </mat-menu>
+    </ng-template>
+  </app-data-table>
+</div>

@@ -1,0 +1,76 @@
+<div class="flex h-full min-h-0 flex-col">
+  <!-- Sticky header: title + overall completion bar -->
+  <div class="sticky top-0 z-10 border-b border-gray-200 bg-white px-6 py-4 dark:border-gray-800 dark:bg-gray-950">
+    <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'Setup Master' }]" />
+    <div class="mt-2 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-page-title">Setup Master</h1>
+        <p class="text-sm text-gray-500 dark:text-gray-400">The configuration center for every module — masters you set up here power CRM, Sales, Purchase, Inventory and more.</p>
+      </div>
+      <div class="flex min-w-[220px] flex-col items-end gap-1">
+        <span class="text-sm font-semibold text-gray-900 dark:text-gray-100">{{ overall() }}% complete</span>
+        <div class="h-2 w-56 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+          <div class="h-full rounded-full bg-[var(--app-accent)] transition-all" [style.width.%]="overall()"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="flex flex-1 min-h-0 gap-6 overflow-hidden px-6 py-4">
+    <!-- Left step rail -->
+    <nav class="w-64 shrink-0 overflow-y-auto">
+      <ol class="flex flex-col gap-1">
+        @for (module of modules; track module) {
+          <li>
+            <button
+              type="button"
+              class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors"
+              [class.bg-gray-900]="activeModule() === module"
+              [class.text-white]="activeModule() === module"
+              [class.hover:bg-gray-100]="activeModule() !== module"
+              [class.dark:hover:bg-gray-800]="activeModule() !== module"
+              (click)="goToStep(module)"
+            >
+              @switch (statusFor(module)) {
+                @case ('complete') {
+                  <mat-icon class="shrink-0 text-green-500" style="font-size: 20px; width: 20px; height: 20px;">check_circle</mat-icon>
+                }
+                @case ('in-progress') {
+                  <mat-icon class="shrink-0 text-amber-500" style="font-size: 20px; width: 20px; height: 20px;">radio_button_partial</mat-icon>
+                }
+                @default {
+                  <mat-icon class="shrink-0 text-gray-300 dark:text-gray-600" style="font-size: 20px; width: 20px; height: 20px;">radio_button_unchecked</mat-icon>
+                }
+              }
+              <span class="flex-1 truncate font-medium">{{ moduleLabels[module] }}</span>
+              <span class="shrink-0 text-xs opacity-70">{{ percentFor(module) }}%</span>
+            </button>
+          </li>
+        }
+      </ol>
+    </nav>
+
+    <!-- Right content panel -->
+    <div class="flex-1 overflow-y-auto pb-6">
+      @if (loading()) {
+        <div class="flex items-center justify-center py-20 text-gray-400">
+          <mat-icon class="animate-spin">progress_activity</mat-icon>
+        </div>
+      } @else {
+        <app-module-step [module]="activeModule()" />
+      }
+    </div>
+  </div>
+
+  <!-- Sticky footer -->
+  <div class="sticky bottom-0 z-10 flex items-center justify-between border-t border-gray-200 bg-white px-6 py-3 dark:border-gray-800 dark:bg-gray-950">
+    <button type="button" class="btn-tertiary" [disabled]="isFirst() || saving()" (click)="back()">Back</button>
+    <div class="flex items-center gap-3">
+      @if (!isLast()) {
+        <button type="button" class="btn-primary" [disabled]="saving()" (click)="saveAndContinue()">Save &amp; Continue</button>
+      } @else {
+        <button type="button" class="btn-primary" [disabled]="saving()" (click)="finish()">Finish</button>
+      }
+    </div>
+  </div>
+</div>

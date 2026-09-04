@@ -1,0 +1,215 @@
+<div class="flex flex-col gap-4">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="inline-flex flex-wrap rounded-lg border border-gray-200 p-1 dark:border-gray-800">
+      <button type="button" class="rounded-md px-3 py-1.5 text-sm font-medium" [class.bg-gray-900]="entity() === 'chart-of-accounts'" [class.text-white]="entity() === 'chart-of-accounts'" (click)="switchEntity('chart-of-accounts')">Chart of Accounts</button>
+      <button type="button" class="rounded-md px-3 py-1.5 text-sm font-medium" [class.bg-gray-900]="entity() === 'tds-rates'" [class.text-white]="entity() === 'tds-rates'" (click)="switchEntity('tds-rates')">TDS Rates</button>
+      <button type="button" class="rounded-md px-3 py-1.5 text-sm font-medium" [class.bg-gray-900]="entity() === 'banks'" [class.text-white]="entity() === 'banks'" (click)="switchEntity('banks')">Banks</button>
+      <button type="button" class="rounded-md px-3 py-1.5 text-sm font-medium" [class.bg-gray-900]="entity() === 'bank-accounts'" [class.text-white]="entity() === 'bank-accounts'" (click)="switchEntity('bank-accounts')">Bank Accounts</button>
+    </div>
+    <button class="btn-primary" type="button" (click)="startCreate()">
+      <mat-icon>add</mat-icon>
+      Add
+    </button>
+  </div>
+
+  @if (editing() !== undefined) {
+    <div class="theme-card bg-white p-5 dark:bg-gray-900">
+      @if (entity() === 'chart-of-accounts') {
+        <form [formGroup]="accountForm" (ngSubmit)="submit()" class="flex flex-col gap-4">
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div>
+              <label class="form-label" for="coaCode">Code<span class="form-required">*</span></label>
+              <input id="coaCode" class="form-input" formControlName="code" />
+              @if (fieldError(accountForm.get('code')); as message) { <p class="form-error-text">{{ message }}</p> }
+            </div>
+            <div>
+              <label class="form-label" for="coaName">Name<span class="form-required">*</span></label>
+              <input id="coaName" class="form-input" formControlName="name" />
+              @if (fieldError(accountForm.get('name')); as message) { <p class="form-error-text">{{ message }}</p> }
+            </div>
+            <div>
+              <label class="form-label" for="coaType">Type</label>
+              <select id="coaType" class="form-select" formControlName="accountType">
+                @for (t of accountTypes; track t) { <option [value]="t">{{ t }}</option> }
+              </select>
+            </div>
+            <div>
+              <label class="form-label" for="coaGroup">Account Group</label>
+              <select id="coaGroup" class="form-select" formControlName="accountGroupId">
+                <option value="">None</option>
+                @for (g of accountGroups(); track g.id) { <option [value]="g.id">{{ g.name }}</option> }
+              </select>
+            </div>
+            <div>
+              <label class="form-label" for="coaParent">Parent Account</label>
+              <select id="coaParent" class="form-select" formControlName="parentId">
+                <option value="">None (top level)</option>
+                @for (a of parentAccountOptions(); track a.id) { <option [value]="a.id">{{ a.code }} — {{ a.name }}</option> }
+              </select>
+            </div>
+            <div class="flex items-end">
+              <label class="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" formControlName="isActive" class="h-4 w-4 accent-[var(--app-accent)]" /> Active</label>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <button type="submit" class="btn-primary" [disabled]="saving()">{{ editing() ? 'Save Changes' : 'Create' }}</button>
+            <button type="button" class="btn-tertiary" (click)="cancelEdit()" [disabled]="saving()">Cancel</button>
+          </div>
+        </form>
+      }
+      @if (entity() === 'tds-rates') {
+        <form [formGroup]="tdsForm" (ngSubmit)="submit()" class="flex flex-col gap-4">
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div>
+              <label class="form-label" for="tdsCode">Code<span class="form-required">*</span></label>
+              <input id="tdsCode" class="form-input" formControlName="code" />
+              @if (fieldError(tdsForm.get('code')); as message) { <p class="form-error-text">{{ message }}</p> }
+            </div>
+            <div>
+              <label class="form-label" for="tdsName">Name<span class="form-required">*</span></label>
+              <input id="tdsName" class="form-input" formControlName="name" />
+              @if (fieldError(tdsForm.get('name')); as message) { <p class="form-error-text">{{ message }}</p> }
+            </div>
+            <div>
+              <label class="form-label" for="tdsSection">Section</label>
+              <input id="tdsSection" class="form-input" formControlName="section" />
+            </div>
+            <div>
+              <label class="form-label" for="tdsRate">Rate %</label>
+              <input id="tdsRate" type="number" min="0" max="100" step="0.01" class="form-input" formControlName="ratePercent" />
+              @if (fieldError(tdsForm.get('ratePercent')); as message) { <p class="form-error-text">{{ message }}</p> }
+            </div>
+            <div class="flex items-end">
+              <label class="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" formControlName="isActive" class="h-4 w-4 accent-[var(--app-accent)]" /> Active</label>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <button type="submit" class="btn-primary" [disabled]="saving()">{{ editing() ? 'Save Changes' : 'Create' }}</button>
+            <button type="button" class="btn-tertiary" (click)="cancelEdit()" [disabled]="saving()">Cancel</button>
+          </div>
+        </form>
+      }
+      @if (entity() === 'banks') {
+        <form [formGroup]="bankForm" (ngSubmit)="submit()" class="flex flex-col gap-4">
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div>
+              <label class="form-label" for="bankCode">Code<span class="form-required">*</span></label>
+              <input id="bankCode" class="form-input" formControlName="code" />
+              @if (fieldError(bankForm.get('code')); as message) { <p class="form-error-text">{{ message }}</p> }
+            </div>
+            <div>
+              <label class="form-label" for="bankName">Name<span class="form-required">*</span></label>
+              <input id="bankName" class="form-input" formControlName="name" />
+              @if (fieldError(bankForm.get('name')); as message) { <p class="form-error-text">{{ message }}</p> }
+            </div>
+            <div class="flex items-end">
+              <label class="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" formControlName="isActive" class="h-4 w-4 accent-[var(--app-accent)]" /> Active</label>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <button type="submit" class="btn-primary" [disabled]="saving()">{{ editing() ? 'Save Changes' : 'Create' }}</button>
+            <button type="button" class="btn-tertiary" (click)="cancelEdit()" [disabled]="saving()">Cancel</button>
+          </div>
+        </form>
+      }
+      @if (entity() === 'bank-accounts') {
+        <form [formGroup]="bankAccountForm" (ngSubmit)="submit()" class="flex flex-col gap-4">
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div>
+              <label class="form-label" for="baBank">Bank<span class="form-required">*</span></label>
+              <select id="baBank" class="form-select" formControlName="bankId">
+                <option value="">Select a bank</option>
+                @for (b of bankRows(); track b.id) { <option [value]="b.id">{{ b.name }}</option> }
+              </select>
+              @if (fieldError(bankAccountForm.get('bankId')); as message) { <p class="form-error-text">{{ message }}</p> }
+            </div>
+            <div>
+              <label class="form-label" for="baNumber">Account No.<span class="form-required">*</span></label>
+              <input id="baNumber" class="form-input" formControlName="accountNumber" />
+              @if (fieldError(bankAccountForm.get('accountNumber')); as message) { <p class="form-error-text">{{ message }}</p> }
+            </div>
+            <div>
+              <label class="form-label" for="baIfsc">IFSC</label>
+              <input id="baIfsc" class="form-input" formControlName="ifsc" />
+            </div>
+            <div>
+              <label class="form-label" for="baBranch">Branch</label>
+              <input id="baBranch" class="form-input" formControlName="branch" />
+            </div>
+            <div class="flex items-end">
+              <label class="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" formControlName="isActive" class="h-4 w-4 accent-[var(--app-accent)]" /> Active</label>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <button type="submit" class="btn-primary" [disabled]="saving()">{{ editing() ? 'Save Changes' : 'Create' }}</button>
+            <button type="button" class="btn-tertiary" (click)="cancelEdit()" [disabled]="saving()">Cancel</button>
+          </div>
+        </form>
+      }
+    </div>
+  }
+
+  @if (entity() === 'chart-of-accounts') {
+    <app-data-table [columns]="accountColumns" [rows]="accountRows()" [loading]="loading()" [total]="accountTotal()" [page]="page()" [pageSize]="10" [rowClickable]="true" emptyIcon="account_balance" emptyMessage="No accounts yet." (pageChange)="onPageChange($event)" (rowClick)="startEdit($event)">
+      <ng-template appDataTableCell="accountGroupName" let-row>{{ row.accountGroupName || '—' }}</ng-template>
+      <ng-template appDataTableCell="isActive" let-row>
+        @if (row.isActive) { <span class="rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-700 dark:bg-green-900/40 dark:text-green-300">Active</span> }
+        @else { <span class="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">Inactive</span> }
+      </ng-template>
+      <ng-template appDataTableCell="actions" let-row>
+        <button mat-icon-button type="button" class="row-action" [matMenuTriggerFor]="rowMenu" (click)="$event.stopPropagation()" aria-label="Row actions"><mat-icon>more_vert</mat-icon></button>
+        <mat-menu #rowMenu="matMenu">
+          <button mat-menu-item type="button" (click)="startEdit(row, $event)"><mat-icon>edit</mat-icon><span>Edit</span></button>
+          <button mat-menu-item type="button" class="text-red-600!" (click)="remove(row, $event)"><mat-icon class="text-red-600!">delete</mat-icon><span>Delete</span></button>
+        </mat-menu>
+      </ng-template>
+    </app-data-table>
+  }
+  @if (entity() === 'tds-rates') {
+    <app-data-table [columns]="tdsColumns" [rows]="tdsRows()" [loading]="loading()" [total]="tdsTotal()" [page]="page()" [pageSize]="10" [rowClickable]="true" emptyIcon="percent" emptyMessage="No TDS rates yet." (pageChange)="onPageChange($event)" (rowClick)="startEdit($event)">
+      <ng-template appDataTableCell="section" let-row>{{ row.section || '—' }}</ng-template>
+      <ng-template appDataTableCell="isActive" let-row>
+        @if (row.isActive) { <span class="rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-700 dark:bg-green-900/40 dark:text-green-300">Active</span> }
+        @else { <span class="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">Inactive</span> }
+      </ng-template>
+      <ng-template appDataTableCell="actions" let-row>
+        <button mat-icon-button type="button" class="row-action" [matMenuTriggerFor]="rowMenu" (click)="$event.stopPropagation()" aria-label="Row actions"><mat-icon>more_vert</mat-icon></button>
+        <mat-menu #rowMenu="matMenu">
+          <button mat-menu-item type="button" (click)="startEdit(row, $event)"><mat-icon>edit</mat-icon><span>Edit</span></button>
+          <button mat-menu-item type="button" class="text-red-600!" (click)="remove(row, $event)"><mat-icon class="text-red-600!">delete</mat-icon><span>Delete</span></button>
+        </mat-menu>
+      </ng-template>
+    </app-data-table>
+  }
+  @if (entity() === 'banks') {
+    <app-data-table [columns]="bankColumns" [rows]="bankRows()" [loading]="loading()" [total]="bankTotal()" [page]="page()" [pageSize]="10" [rowClickable]="true" emptyIcon="account_balance" emptyMessage="No banks yet." (pageChange)="onPageChange($event)" (rowClick)="startEdit($event)">
+      <ng-template appDataTableCell="isActive" let-row>
+        @if (row.isActive) { <span class="rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-700 dark:bg-green-900/40 dark:text-green-300">Active</span> }
+        @else { <span class="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">Inactive</span> }
+      </ng-template>
+      <ng-template appDataTableCell="actions" let-row>
+        <button mat-icon-button type="button" class="row-action" [matMenuTriggerFor]="rowMenu" (click)="$event.stopPropagation()" aria-label="Row actions"><mat-icon>more_vert</mat-icon></button>
+        <mat-menu #rowMenu="matMenu">
+          <button mat-menu-item type="button" (click)="startEdit(row, $event)"><mat-icon>edit</mat-icon><span>Edit</span></button>
+          <button mat-menu-item type="button" class="text-red-600!" (click)="remove(row, $event)"><mat-icon class="text-red-600!">delete</mat-icon><span>Delete</span></button>
+        </mat-menu>
+      </ng-template>
+    </app-data-table>
+  }
+  @if (entity() === 'bank-accounts') {
+    <app-data-table [columns]="bankAccountColumns" [rows]="bankAccountRows()" [loading]="loading()" [total]="bankAccountTotal()" [page]="page()" [pageSize]="10" [rowClickable]="true" emptyIcon="account_balance_wallet" emptyMessage="No bank accounts yet." (pageChange)="onPageChange($event)" (rowClick)="startEdit($event)">
+      <ng-template appDataTableCell="ifsc" let-row>{{ row.ifsc || '—' }}</ng-template>
+      <ng-template appDataTableCell="isActive" let-row>
+        @if (row.isActive) { <span class="rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-700 dark:bg-green-900/40 dark:text-green-300">Active</span> }
+        @else { <span class="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">Inactive</span> }
+      </ng-template>
+      <ng-template appDataTableCell="actions" let-row>
+        <button mat-icon-button type="button" class="row-action" [matMenuTriggerFor]="rowMenu" (click)="$event.stopPropagation()" aria-label="Row actions"><mat-icon>more_vert</mat-icon></button>
+        <mat-menu #rowMenu="matMenu">
+          <button mat-menu-item type="button" (click)="startEdit(row, $event)"><mat-icon>edit</mat-icon><span>Edit</span></button>
+          <button mat-menu-item type="button" class="text-red-600!" (click)="remove(row, $event)"><mat-icon class="text-red-600!">delete</mat-icon><span>Delete</span></button>
+        </mat-menu>
+      </ng-template>
+    </app-data-table>
+  }
+</div>

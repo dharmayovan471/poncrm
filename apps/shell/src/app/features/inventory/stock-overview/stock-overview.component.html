@@ -1,0 +1,91 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'Inventory' }, { label: 'Stock Overview' }]" />
+
+  <div>
+    <h1 class="text-page-title">Stock Overview</h1>
+    <p class="text-sm text-gray-500 dark:text-gray-400">
+      Current quantity on hand per product and warehouse, valued at weighted-average cost.
+    </p>
+  </div>
+
+  <div class="theme-card flex flex-col gap-3 bg-white p-4 dark:bg-gray-900 lg:flex-row lg:items-center lg:justify-between">
+    <label class="form-field-icon w-full lg:w-80">
+      <mat-icon>search</mat-icon>
+      <input
+        type="search"
+        class="form-input"
+        placeholder="Search by product name or SKU..."
+        [value]="searchTerm()"
+        (input)="onSearchInput($any($event.target).value)"
+      />
+    </label>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <select
+        class="form-select form-select-sm w-auto"
+        aria-label="Filter by warehouse"
+        [value]="warehouseId()"
+        (change)="warehouseId.set($any($event.target).value); onFilterChange()"
+      >
+        <option value="">Warehouse: All</option>
+        @for (warehouse of warehouses(); track warehouse.id) {
+          <option [value]="warehouse.id">{{ warehouse.name }}</option>
+        }
+      </select>
+
+      <div class="segmented">
+        <button type="button" class="segmented-btn" [class.segmented-btn-active]="!lowStockOnly()" (click)="lowStockOnly() && toggleLowStock()">
+          All stock
+        </button>
+        <button type="button" class="segmented-btn" [class.segmented-btn-active]="lowStockOnly()" (click)="!lowStockOnly() && toggleLowStock()">
+          At or below reorder
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <app-data-table
+    [columns]="columns"
+    [rows]="rows()"
+    [loading]="loading()"
+    [total]="total()"
+    [page]="page()"
+    [pageSize]="pageSize()"
+    [rowClickable]="true"
+    emptyIcon="inventory_2"
+    emptyMessage="No stock on hand yet. Post a goods receipt to bring inventory in."
+    (pageChange)="onPageChange($event)"
+    (sortChange)="onSortChange($event)"
+    (rowClick)="viewLedger($event)"
+  >
+    <ng-template appDataTableCell="productName" let-row>
+      <div class="flex flex-col">
+        <span class="font-medium text-gray-900 dark:text-gray-100">{{ row.productName }}</span>
+        <span class="text-xs text-gray-500 dark:text-gray-400">{{ row.sku }}</span>
+      </div>
+    </ng-template>
+    <ng-template appDataTableCell="quantity" let-row>
+      <div class="flex items-center gap-1.5">
+        <span class="font-medium" [class.text-amber-600]="isLow(row)">{{ row.quantity }}</span>
+        @if (isLow(row)) {
+          <mat-icon class="text-[16px] text-amber-600" aria-label="At or below reorder level">warning</mat-icon>
+        }
+      </div>
+    </ng-template>
+    <ng-template appDataTableCell="reorderLevel" let-row>{{ row.reorderLevel }}</ng-template>
+    <ng-template appDataTableCell="avgUnitCost" let-row>{{ row.avgUnitCost }}</ng-template>
+    <ng-template appDataTableCell="stockValue" let-row>
+      <span class="font-medium">{{ row.stockValue }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="lastMovementAt" let-row>
+      {{ row.lastMovementAt ? (row.lastMovementAt | date: 'mediumDate') : '—' }}
+    </ng-template>
+  </app-data-table>
+
+  @if (rows().length > 0) {
+    <p class="text-sm text-gray-500 dark:text-gray-400">
+      Value of the {{ rows().length }} row(s) shown on this page: <span class="font-medium text-gray-900 dark:text-gray-100">{{ pageValue() }}</span>
+      <span class="block text-xs">Not a company-wide total — change the page size or filters to widen the selection.</span>
+    </p>
+  }
+</div>

@@ -1,0 +1,59 @@
+:host {
+  display: block;
+}
+
+.stat-card {
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+
+  &:hover {
+    transform: translateY(-2px);
+  }
+}
+
+.stat-icon {
+  display: flex;
+  height: 2rem;
+  width: 2rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--app-radius, 0.5rem);
+
+  /*
+   * `mat-icon` defaults its own box to 24x24 regardless of the font-size
+   * Tailwind's `!text-[16px]` sets on it, so the glyph renders undersized
+   * inside an oversized box and drifts off-centre. Forcing height/width/
+   * line-height to match the font-size (Material's own recommended pattern
+   * for a resized icon) makes the glyph's box the same size as the glyph,
+   * so the parent's flex centering actually centers it.
+   */
+  ::ng-deep .mat-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 1em;
+    width: 1em;
+    line-height: 1em;
+  }
+}
+
+/** Compact KPI card — deliberately tighter than the general `theme-card` padding, so an 8-card strip stays dense rather than tall. */
+.kpi-card {
+  padding: 0.75rem 0.875rem;
+}
+
+.chart-bar {
+  height: 100%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, var(--app-accent), color-mix(in oklab, var(--app-accent) 70%, white 30%));
+  transition: width 0.4s ease;
+}
+
+.chart-bar-vertical {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--app-accent) 70%, white 30%), var(--app-accent));
+  transition: height 0.4s ease;
+  min-height: 4px;
+}
+

@@ -1,0 +1,160 @@
+<div class="flex flex-col gap-4">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="inline-flex rounded-lg border border-gray-200 p-1 dark:border-gray-800">
+      <button type="button" class="rounded-md px-3 py-1.5 text-sm font-medium" [class.bg-gray-900]="entity() === 'drivers'" [class.text-white]="entity() === 'drivers'" (click)="switchEntity('drivers')">Drivers</button>
+      <button type="button" class="rounded-md px-3 py-1.5 text-sm font-medium" [class.bg-gray-900]="entity() === 'vehicles'" [class.text-white]="entity() === 'vehicles'" (click)="switchEntity('vehicles')">Vehicles</button>
+      <button type="button" class="rounded-md px-3 py-1.5 text-sm font-medium" [class.bg-gray-900]="entity() === 'transporters'" [class.text-white]="entity() === 'transporters'" (click)="switchEntity('transporters')">Transporters</button>
+    </div>
+    <button class="btn-primary" type="button" (click)="startCreate()">
+      <mat-icon>add</mat-icon>
+      Add {{ entity() === 'drivers' ? 'Driver' : entity() === 'vehicles' ? 'Vehicle' : 'Transporter' }}
+    </button>
+  </div>
+
+  @if (editing() !== undefined) {
+    <div class="theme-card bg-white p-5 dark:bg-gray-900">
+      @if (entity() === 'drivers') {
+        <form [formGroup]="driverForm" (ngSubmit)="submit()" class="flex flex-col gap-4">
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div>
+              <label class="form-label" for="driverName">Name<span class="form-required">*</span></label>
+              <input id="driverName" class="form-input" formControlName="name" />
+              @if (fieldError(driverForm.get('name')); as message) { <p class="form-error-text">{{ message }}</p> }
+            </div>
+            <div>
+              <label class="form-label" for="driverLicense">License No.</label>
+              <input id="driverLicense" class="form-input" formControlName="licenseNumber" />
+            </div>
+            <div>
+              <label class="form-label" for="driverPhone">Phone</label>
+              <input id="driverPhone" class="form-input" formControlName="phone" />
+            </div>
+            <div class="flex items-end">
+              <label class="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" formControlName="isActive" class="h-4 w-4 accent-[var(--app-accent)]" /> Active</label>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <button type="submit" class="btn-primary" [disabled]="saving()">{{ editing() ? 'Save Changes' : 'Create' }}</button>
+            <button type="button" class="btn-tertiary" (click)="cancelEdit()" [disabled]="saving()">Cancel</button>
+          </div>
+        </form>
+      }
+      @if (entity() === 'vehicles') {
+        <form [formGroup]="vehicleForm" (ngSubmit)="submit()" class="flex flex-col gap-4">
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div>
+              <label class="form-label" for="vehicleNumber">Vehicle No.<span class="form-required">*</span></label>
+              <input id="vehicleNumber" class="form-input" formControlName="vehicleNumber" />
+              @if (fieldError(vehicleForm.get('vehicleNumber')); as message) { <p class="form-error-text">{{ message }}</p> }
+            </div>
+            <div>
+              <label class="form-label" for="vehicleCapacity">Capacity</label>
+              <input id="vehicleCapacity" type="number" min="0" class="form-input" formControlName="capacity" />
+            </div>
+            <div>
+              <label class="form-label" for="vehicleDriver">Driver</label>
+              <select id="vehicleDriver" class="form-select" formControlName="driverId">
+                <option value="">Unassigned</option>
+                @for (d of driverRows(); track d.id) { <option [value]="d.id">{{ d.name }}</option> }
+              </select>
+            </div>
+            <div class="flex items-end">
+              <label class="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" formControlName="isActive" class="h-4 w-4 accent-[var(--app-accent)]" /> Active</label>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <button type="submit" class="btn-primary" [disabled]="saving()">{{ editing() ? 'Save Changes' : 'Create' }}</button>
+            <button type="button" class="btn-tertiary" (click)="cancelEdit()" [disabled]="saving()">Cancel</button>
+          </div>
+        </form>
+      }
+      @if (entity() === 'transporters') {
+        <form [formGroup]="transporterForm" (ngSubmit)="submit()" class="flex flex-col gap-4">
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div>
+              <label class="form-label" for="transporterCode">Code<span class="form-required">*</span></label>
+              <input id="transporterCode" class="form-input" formControlName="code" />
+              @if (fieldError(transporterForm.get('code')); as message) { <p class="form-error-text">{{ message }}</p> }
+            </div>
+            <div>
+              <label class="form-label" for="transporterName">Name<span class="form-required">*</span></label>
+              <input id="transporterName" class="form-input" formControlName="name" />
+              @if (fieldError(transporterForm.get('name')); as message) { <p class="form-error-text">{{ message }}</p> }
+            </div>
+            <div>
+              <label class="form-label" for="transporterContact">Contact Person</label>
+              <input id="transporterContact" class="form-input" formControlName="contactPerson" />
+            </div>
+            <div>
+              <label class="form-label" for="transporterPhone">Phone</label>
+              <input id="transporterPhone" class="form-input" formControlName="phone" />
+            </div>
+            <div>
+              <label class="form-label" for="transporterEmail">Email</label>
+              <input id="transporterEmail" class="form-input" formControlName="email" />
+              @if (fieldError(transporterForm.get('email')); as message) { <p class="form-error-text">{{ message }}</p> }
+            </div>
+            <div class="flex items-end">
+              <label class="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" formControlName="isActive" class="h-4 w-4 accent-[var(--app-accent)]" /> Active</label>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <button type="submit" class="btn-primary" [disabled]="saving()">{{ editing() ? 'Save Changes' : 'Create' }}</button>
+            <button type="button" class="btn-tertiary" (click)="cancelEdit()" [disabled]="saving()">Cancel</button>
+          </div>
+        </form>
+      }
+    </div>
+  }
+
+  @if (entity() === 'drivers') {
+    <app-data-table [columns]="driverColumns" [rows]="driverRows()" [loading]="loading()" [total]="driverTotal()" [page]="page()" [pageSize]="10" [rowClickable]="true" emptyIcon="badge" emptyMessage="No drivers yet." (pageChange)="onPageChange($event)" (rowClick)="startEdit($event)">
+      <ng-template appDataTableCell="phone" let-row>{{ row.phone || '—' }}</ng-template>
+      <ng-template appDataTableCell="licenseNumber" let-row>{{ row.licenseNumber || '—' }}</ng-template>
+      <ng-template appDataTableCell="isActive" let-row>
+        @if (row.isActive) { <span class="rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-700 dark:bg-green-900/40 dark:text-green-300">Active</span> }
+        @else { <span class="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">Inactive</span> }
+      </ng-template>
+      <ng-template appDataTableCell="actions" let-row>
+        <button mat-icon-button type="button" class="row-action" [matMenuTriggerFor]="rowMenu" (click)="$event.stopPropagation()" aria-label="Row actions"><mat-icon>more_vert</mat-icon></button>
+        <mat-menu #rowMenu="matMenu">
+          <button mat-menu-item type="button" (click)="startEdit(row, $event)"><mat-icon>edit</mat-icon><span>Edit</span></button>
+          <button mat-menu-item type="button" class="text-red-600!" (click)="remove(row, $event)"><mat-icon class="text-red-600!">delete</mat-icon><span>Delete</span></button>
+        </mat-menu>
+      </ng-template>
+    </app-data-table>
+  }
+  @if (entity() === 'vehicles') {
+    <app-data-table [columns]="vehicleColumns" [rows]="vehicleRows()" [loading]="loading()" [total]="vehicleTotal()" [page]="page()" [pageSize]="10" [rowClickable]="true" emptyIcon="local_shipping" emptyMessage="No vehicles yet." (pageChange)="onPageChange($event)" (rowClick)="startEdit($event)">
+      <ng-template appDataTableCell="driverName" let-row>{{ row.driverName || driverName(row.driverId) }}</ng-template>
+      <ng-template appDataTableCell="capacity" let-row>{{ row.capacity ?? '—' }}</ng-template>
+      <ng-template appDataTableCell="isActive" let-row>
+        @if (row.isActive) { <span class="rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-700 dark:bg-green-900/40 dark:text-green-300">Active</span> }
+        @else { <span class="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">Inactive</span> }
+      </ng-template>
+      <ng-template appDataTableCell="actions" let-row>
+        <button mat-icon-button type="button" class="row-action" [matMenuTriggerFor]="rowMenu" (click)="$event.stopPropagation()" aria-label="Row actions"><mat-icon>more_vert</mat-icon></button>
+        <mat-menu #rowMenu="matMenu">
+          <button mat-menu-item type="button" (click)="startEdit(row, $event)"><mat-icon>edit</mat-icon><span>Edit</span></button>
+          <button mat-menu-item type="button" class="text-red-600!" (click)="remove(row, $event)"><mat-icon class="text-red-600!">delete</mat-icon><span>Delete</span></button>
+        </mat-menu>
+      </ng-template>
+    </app-data-table>
+  }
+  @if (entity() === 'transporters') {
+    <app-data-table [columns]="transporterColumns" [rows]="transporterRows()" [loading]="loading()" [total]="transporterTotal()" [page]="page()" [pageSize]="10" [rowClickable]="true" emptyIcon="local_shipping" emptyMessage="No transporters yet." (pageChange)="onPageChange($event)" (rowClick)="startEdit($event)">
+      <ng-template appDataTableCell="phone" let-row>{{ row.phone || '—' }}</ng-template>
+      <ng-template appDataTableCell="isActive" let-row>
+        @if (row.isActive) { <span class="rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-700 dark:bg-green-900/40 dark:text-green-300">Active</span> }
+        @else { <span class="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">Inactive</span> }
+      </ng-template>
+      <ng-template appDataTableCell="actions" let-row>
+        <button mat-icon-button type="button" class="row-action" [matMenuTriggerFor]="rowMenu" (click)="$event.stopPropagation()" aria-label="Row actions"><mat-icon>more_vert</mat-icon></button>
+        <mat-menu #rowMenu="matMenu">
+          <button mat-menu-item type="button" (click)="startEdit(row, $event)"><mat-icon>edit</mat-icon><span>Edit</span></button>
+          <button mat-menu-item type="button" class="text-red-600!" (click)="remove(row, $event)"><mat-icon class="text-red-600!">delete</mat-icon><span>Delete</span></button>
+        </mat-menu>
+      </ng-template>
+    </app-data-table>
+  }
+</div>

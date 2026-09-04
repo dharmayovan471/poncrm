@@ -1,0 +1,130 @@
+<div class="flex flex-col gap-4">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="inline-flex rounded-lg border border-gray-200 p-1 dark:border-gray-800">
+      <button type="button" class="rounded-md px-3 py-1.5 text-sm font-medium" [class.bg-gray-900]="entity() === 'approval-workflow-rules'" [class.text-white]="entity() === 'approval-workflow-rules'" (click)="switchEntity('approval-workflow-rules')">Approval Workflow Rules</button>
+      <button type="button" class="rounded-md px-3 py-1.5 text-sm font-medium" [class.bg-gray-900]="entity() === 'templates'" [class.text-white]="entity() === 'templates'" (click)="switchEntity('templates')">Templates</button>
+    </div>
+    <button class="btn-primary" type="button" (click)="startCreate()">
+      <mat-icon>add</mat-icon>
+      Add
+    </button>
+  </div>
+
+  @if (editing() !== undefined) {
+    <div class="theme-card bg-white p-5 dark:bg-gray-900">
+      @if (entity() === 'approval-workflow-rules') {
+        <form [formGroup]="ruleForm" (ngSubmit)="submit()" class="flex flex-col gap-4">
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div>
+              <label class="form-label" for="ruleModule">Module<span class="form-required">*</span></label>
+              <input id="ruleModule" class="form-input" formControlName="module" placeholder="e.g. SALES" />
+              @if (fieldError(ruleForm.get('module')); as message) { <p class="form-error-text">{{ message }}</p> }
+            </div>
+            <div>
+              <label class="form-label" for="ruleDocType">Document Type<span class="form-required">*</span></label>
+              <input id="ruleDocType" class="form-input" formControlName="documentType" placeholder="e.g. SALE_ORDER" />
+              @if (fieldError(ruleForm.get('documentType')); as message) { <p class="form-error-text">{{ message }}</p> }
+            </div>
+            <div>
+              <label class="form-label" for="ruleLevel">Level<span class="form-required">*</span></label>
+              <input id="ruleLevel" type="number" min="1" class="form-input" formControlName="level" />
+              @if (fieldError(ruleForm.get('level')); as message) { <p class="form-error-text">{{ message }}</p> }
+            </div>
+            <div>
+              <label class="form-label" for="ruleApprover">Approver Role</label>
+              <select id="ruleApprover" class="form-select" formControlName="approverRoleId">
+                <option value="">None</option>
+                @for (r of roles(); track r.id) { <option [value]="r.id">{{ r.name }}</option> }
+              </select>
+            </div>
+            <div>
+              <label class="form-label" for="ruleMin">Min Amount</label>
+              <input id="ruleMin" type="number" min="0" class="form-input" formControlName="minAmount" />
+            </div>
+            <div>
+              <label class="form-label" for="ruleMax">Max Amount</label>
+              <input id="ruleMax" type="number" min="0" class="form-input" formControlName="maxAmount" />
+            </div>
+            <div class="md:col-span-2">
+              <label class="form-label" for="ruleCondition">Condition</label>
+              <input id="ruleCondition" class="form-input" formControlName="condition" placeholder="Optional free-text condition" />
+            </div>
+            <div class="flex items-end">
+              <label class="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" formControlName="isActive" class="h-4 w-4 accent-[var(--app-accent)]" /> Active</label>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <button type="submit" class="btn-primary" [disabled]="saving()">{{ editing() ? 'Save Changes' : 'Create' }}</button>
+            <button type="button" class="btn-tertiary" (click)="cancelEdit()" [disabled]="saving()">Cancel</button>
+          </div>
+        </form>
+      }
+      @if (entity() === 'templates') {
+        <form [formGroup]="templateForm" (ngSubmit)="submit()" class="flex flex-col gap-4">
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div>
+              <label class="form-label" for="tplType">Type</label>
+              <select id="tplType" class="form-select" formControlName="type">
+                @for (t of templateTypes; track t) { <option [value]="t">{{ t }}</option> }
+              </select>
+            </div>
+            <div class="md:col-span-2">
+              <label class="form-label" for="tplName">Name<span class="form-required">*</span></label>
+              <input id="tplName" class="form-input" formControlName="name" />
+              @if (fieldError(templateForm.get('name')); as message) { <p class="form-error-text">{{ message }}</p> }
+            </div>
+            <div class="md:col-span-3">
+              <label class="form-label" for="tplSubject">Subject</label>
+              <input id="tplSubject" class="form-input" formControlName="subject" />
+            </div>
+            <div class="md:col-span-3">
+              <label class="form-label" for="tplBody">Body<span class="form-required">*</span></label>
+              <textarea id="tplBody" rows="4" class="form-input" formControlName="body"></textarea>
+              @if (fieldError(templateForm.get('body')); as message) { <p class="form-error-text">{{ message }}</p> }
+            </div>
+            <div class="flex items-end">
+              <label class="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" formControlName="isActive" class="h-4 w-4 accent-[var(--app-accent)]" /> Active</label>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <button type="submit" class="btn-primary" [disabled]="saving()">{{ editing() ? 'Save Changes' : 'Create' }}</button>
+            <button type="button" class="btn-tertiary" (click)="cancelEdit()" [disabled]="saving()">Cancel</button>
+          </div>
+        </form>
+      }
+    </div>
+  }
+
+  @if (entity() === 'approval-workflow-rules') {
+    <app-data-table [columns]="ruleColumns" [rows]="ruleRows()" [loading]="loading()" [total]="ruleTotal()" [page]="page()" [pageSize]="10" [rowClickable]="true" emptyIcon="rule" emptyMessage="No approval rules yet." (pageChange)="onPageChange($event)" (rowClick)="startEdit($event)">
+      <ng-template appDataTableCell="approverRoleName" let-row>{{ row.approverRoleName || '—' }}</ng-template>
+      <ng-template appDataTableCell="amountRange" let-row>{{ amountRange(row) }}</ng-template>
+      <ng-template appDataTableCell="isActive" let-row>
+        @if (row.isActive) { <span class="rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-700 dark:bg-green-900/40 dark:text-green-300">Active</span> }
+        @else { <span class="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">Inactive</span> }
+      </ng-template>
+      <ng-template appDataTableCell="actions" let-row>
+        <button mat-icon-button type="button" class="row-action" [matMenuTriggerFor]="rowMenu" (click)="$event.stopPropagation()" aria-label="Row actions"><mat-icon>more_vert</mat-icon></button>
+        <mat-menu #rowMenu="matMenu">
+          <button mat-menu-item type="button" (click)="startEdit(row, $event)"><mat-icon>edit</mat-icon><span>Edit</span></button>
+          <button mat-menu-item type="button" class="text-red-600!" (click)="remove(row, $event)"><mat-icon class="text-red-600!">delete</mat-icon><span>Delete</span></button>
+        </mat-menu>
+      </ng-template>
+    </app-data-table>
+  }
+  @if (entity() === 'templates') {
+    <app-data-table [columns]="templateColumns" [rows]="templateRows()" [loading]="loading()" [total]="templateTotal()" [page]="page()" [pageSize]="10" [rowClickable]="true" emptyIcon="mail" emptyMessage="No templates yet." (pageChange)="onPageChange($event)" (rowClick)="startEdit($event)">
+      <ng-template appDataTableCell="isActive" let-row>
+        @if (row.isActive) { <span class="rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-700 dark:bg-green-900/40 dark:text-green-300">Active</span> }
+        @else { <span class="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">Inactive</span> }
+      </ng-template>
+      <ng-template appDataTableCell="actions" let-row>
+        <button mat-icon-button type="button" class="row-action" [matMenuTriggerFor]="rowMenu" (click)="$event.stopPropagation()" aria-label="Row actions"><mat-icon>more_vert</mat-icon></button>
+        <mat-menu #rowMenu="matMenu">
+          <button mat-menu-item type="button" (click)="startEdit(row, $event)"><mat-icon>edit</mat-icon><span>Edit</span></button>
+          <button mat-menu-item type="button" class="text-red-600!" (click)="remove(row, $event)"><mat-icon class="text-red-600!">delete</mat-icon><span>Delete</span></button>
+        </mat-menu>
+      </ng-template>
+    </app-data-table>
+  }
+</div>

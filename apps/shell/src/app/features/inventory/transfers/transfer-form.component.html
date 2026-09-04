@@ -1,0 +1,136 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb
+    [items]="[
+      { label: 'Dashboard', route: '/dashboard' },
+      { label: 'Inventory' },
+      { label: 'Stock Transfers', route: '/inventory/transfers' },
+      { label: 'New Transfer' },
+    ]"
+  />
+
+  <h1 class="text-page-title">New Stock Transfer</h1>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading...</span>
+      </div>
+    }
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn-secondary" (click)="cancel()">Back to Transfers</button>
+      </div>
+    }
+    @case ('ready') {
+      <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4 pb-20">
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Route</h2>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div>
+              <label class="form-label" for="transferDate">Transfer date<span class="form-required">*</span></label>
+              <input id="transferDate" type="date" class="form-input" formControlName="transferDate" />
+            </div>
+            <div>
+              <label class="form-label" for="sourceWarehouseId">From<span class="form-required">*</span></label>
+              <select id="sourceWarehouseId" class="form-select" formControlName="sourceWarehouseId" (change)="onSourceChanged()">
+                <option value="">Select a source</option>
+                @for (warehouse of warehouses(); track warehouse.id) {
+                  <option [value]="warehouse.id">{{ warehouse.name }}</option>
+                }
+              </select>
+              @if (fieldError(form.get('sourceWarehouseId')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="destinationWarehouseId">To<span class="form-required">*</span></label>
+              <select id="destinationWarehouseId" class="form-select" formControlName="destinationWarehouseId">
+                <option value="">Select a destination</option>
+                @for (warehouse of destinationOptions(); track warehouse.id) {
+                  <option [value]="warehouse.id">{{ warehouse.name }}</option>
+                }
+              </select>
+              @if (fieldError(form.get('destinationWarehouseId')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div class="md:col-span-3">
+              <label class="form-label" for="remarks">Remarks</label>
+              <input id="remarks" class="form-input" formControlName="remarks" />
+            </div>
+          </div>
+        </div>
+
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <div class="mb-4 flex items-center justify-between border-b border-gray-100 pb-2 dark:border-gray-800">
+            <h2 class="text-section-heading">Items</h2>
+            <button type="button" class="btn-secondary" (click)="addLine()">
+              <mat-icon>add</mat-icon>
+              Add line
+            </button>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-[700px] text-sm">
+              <thead>
+                <tr class="border-b border-gray-100 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:text-gray-400">
+                  <th class="w-8 pb-2 pr-2 font-medium">#</th>
+                  <th class="pb-2 pr-2 font-medium">Product</th>
+                  <th class="w-32 pb-2 pr-2 font-medium">Quantity</th>
+                  <th class="pb-2 pr-2 font-medium">Remarks</th>
+                  <th class="w-10 pb-2"></th>
+                </tr>
+              </thead>
+              <tbody formArrayName="items">
+                @for (line of items.controls; track $index; let i = $index) {
+                  <tr [formGroupName]="i" class="border-b border-gray-50 dark:border-gray-800/60">
+                    <td class="py-2 pr-2 text-gray-400">{{ i + 1 }}</td>
+                    <td class="py-2 pr-2">
+                      <select class="form-select form-select-sm" aria-label="Product" formControlName="productId">
+                        <option value="">Select a product</option>
+                        @for (product of products(); track product.id) {
+                          <option [value]="product.id">{{ product.productName }} ({{ product.sku }})</option>
+                        }
+                      </select>
+                    </td>
+                    <td class="py-2 pr-2">
+                      <input type="number" min="0.0001" step="0.0001" class="form-input form-input-sm" aria-label="Quantity" formControlName="quantity" />
+                    </td>
+                    <td class="py-2 pr-2">
+                      <input class="form-input form-input-sm" aria-label="Line remarks" formControlName="remarks" placeholder="Optional" />
+                    </td>
+                    <td class="py-2">
+                      <button type="button" class="text-gray-400 hover:text-red-600" (click)="removeLine(i)" [disabled]="items.length === 1" aria-label="Remove line">
+                        <mat-icon class="text-[20px]">delete_outline</mat-icon>
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <p class="form-helper mt-4">
+            Creating a transfer moves nothing yet. It must be approved, then dispatched — only receipt at the destination raises
+            its stock.
+          </p>
+        </div>
+
+        <div class="fixed bottom-0 left-0 right-0 z-20 flex flex-wrap items-center gap-3 border-t border-gray-200 bg-white px-6 py-3 dark:border-gray-800 dark:bg-gray-900">
+          <button type="submit" class="btn-primary" [disabled]="saving()">
+            @if (saving()) {
+              <mat-spinner diameter="16" />
+            }
+            Create Transfer
+          </button>
+          <button type="button" class="btn-tertiary" (click)="cancel()" [disabled]="saving()">Cancel</button>
+        </div>
+      </form>
+    }
+  }
+</div>

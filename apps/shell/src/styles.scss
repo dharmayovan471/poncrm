@@ -1,0 +1,112 @@
+// Theming for Angular Material with `mat.theme()`, producing CSS variables
+// (`--mat-sys-*`) that every Material component reads live — see
+// https://material.angular.dev/guide/theming
+//
+// Angular Material's Sass API only ships a fixed set of predefined palettes
+// (no arbitrary-hex generator), so each of the 6 brand presets below picks
+// the closest predefined palette for structural/derived tones (containers,
+// hover states, ...), then overrides `--mat-sys-primary`/`--mat-sys-on-primary`
+// directly with the exact brand hex — the token actually used by buttons,
+// FABs, and active states. Dark-mode primary is a lightened tint of the
+// brand color (M3 convention: dark-mode primary is lighter, for contrast
+// against dark surfaces), computed with Sass's color functions rather than
+// hand-picked per theme.
+@use 'sass:color';
+@use 'sass:map';
+@use '@angular/material' as mat;
+
+$themes: (
+  "navy": (
+    palette: mat.$violet-palette,
+    primary: #1E1B3A,
+  ),
+  "royal-blue": (
+    palette: mat.$blue-palette,
+    primary: #1E40AF,
+  ),
+  "emerald": (
+    palette: mat.$green-palette,
+    primary: #065F46,
+  ),
+  "purple": (
+    palette: mat.$violet-palette,
+    primary: #5B21B6,
+  ),
+  "orange": (
+    palette: mat.$orange-palette,
+    primary: #C2410C,
+  ),
+  "gray": (
+    palette: mat.$azure-palette,
+    primary: #374151,
+  ),
+);
+
+html {
+  height: 100%;
+}
+
+body {
+  color-scheme: light;
+  // A true neutral (--color-background, tailwind.css), not Material's own
+  // surface token — that token tints toward each brand preset's hue (e.g.
+  // Navy's nearest M3 palette is violet-based), which is exactly the
+  // "everything blends together" flatness this pass fixes. The page
+  // background must read as a distinct, neutral layer beneath surface
+  // cards/panels regardless of which of the 6 brand presets is active.
+  background-color: var(--color-background, var(--mat-sys-surface));
+  color: var(--color-on-surface, var(--mat-sys-on-surface));
+  font: var(--mat-sys-body-medium);
+  // Full fallback stack - the `font` shorthand above only sets the size/weight/line-height
+  // Material derives from the theme's `typography: Inter` seed; this refines the family.
+  // The single font-family token for the whole app - Inter is loaded via the
+  // Google Fonts <link> in index.html (weights 400/500/600/700); every other
+  // name here is a same-metrics OS fallback for the moment before/if that
+  // link fails, never a second font choice.
+  font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  margin: 0;
+  height: 100%;
+}
+
+@each $name, $config in $themes {
+  $palette: map.get($config, palette);
+  $primary: map.get($config, primary);
+  $primary-dark-tint: color.mix($primary, white, 55%);
+
+  html.theme-#{$name} {
+    @include mat.theme(
+      (
+        color: (
+          theme-type: light,
+          primary: $palette,
+          tertiary: $palette,
+        ),
+        typography: Inter,
+        density: 0,
+      )
+    );
+    --mat-sys-primary: #{$primary};
+    --mat-sys-on-primary: #ffffff;
+  }
+
+  html.theme-#{$name}.dark-mode {
+    @include mat.theme(
+      (
+        color: (
+          theme-type: dark,
+          primary: $palette,
+          tertiary: $palette,
+        ),
+        typography: Inter,
+        density: 0,
+      )
+    );
+    --mat-sys-primary: #{$primary-dark-tint};
+    --mat-sys-on-primary: #{$primary};
+  }
+}
+
+/* You can add global styles to this file, and also import other style files */

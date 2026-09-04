@@ -1,0 +1,342 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'Inventory' }, { label: 'Zones, Racks & Bins' }]" />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Zones, Racks &amp; Bins</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">
+        The addressing scheme inside a warehouse. Each bin resolves to one scannable code.
+      </p>
+    </div>
+    <label class="flex items-center gap-2">
+      <span class="text-sm text-gray-500 dark:text-gray-400">Warehouse</span>
+      <select
+        class="form-select form-select-sm w-auto"
+        aria-label="Select warehouse"
+        [ngModel]="warehouseId()"
+        (ngModelChange)="onWarehouseChange($event)"
+      >
+        @for (warehouse of warehouses(); track warehouse.id) {
+          <option [value]="warehouse.id">{{ warehouse.name }}</option>
+        }
+      </select>
+    </label>
+  </div>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading...</span>
+      </div>
+    }
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn-secondary" (click)="loadTree()">Retry</button>
+      </div>
+    }
+    @case ('ready') {
+      @if (warehouses().length === 0) {
+        <div class="theme-card flex flex-col items-center gap-2 bg-white p-12 text-center dark:bg-gray-900">
+          <mat-icon class="text-[40px] text-gray-300">warehouse</mat-icon>
+          <p class="text-gray-500 dark:text-gray-400">No warehouses yet — create one before mapping locations.</p>
+        </div>
+      } @else {
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-5">
+          <!-- Tree -->
+          <div class="theme-card flex flex-col bg-white p-4 dark:bg-gray-900 lg:col-span-2">
+            <div class="mb-3 flex items-center justify-between border-b border-gray-100 pb-2 dark:border-gray-800">
+              <div>
+                <h2 class="text-section-heading">Location Tree</h2>
+                <p class="text-xs text-gray-500 dark:text-gray-400">
+                  {{ tree()?.zones?.length ?? 0 }} zone(s) · {{ totalRacks() }} rack(s) · {{ totalBins() }} bin(s)
+                </p>
+              </div>
+              <button type="button" class="btn-secondary btn-sm" (click)="startAddZone()">
+                <mat-icon>add</mat-icon>
+                Zone
+              </button>
+            </div>
+
+            @if (addingZone()) {
+              <div class="mb-3 flex flex-wrap items-end gap-2 rounded-md border border-dashed border-gray-300 p-3 dark:border-gray-700">
+                <div class="w-24">
+                  <label class="form-label" for="zoneCode">Code</label>
+                  <input id="zoneCode" class="form-input form-input-sm" placeholder="A" [ngModel]="newZoneCode()" (ngModelChange)="newZoneCode.set($event)" />
+                </div>
+                <div class="min-w-40 flex-1">
+                  <label class="form-label" for="zoneName">Name</label>
+                  <input id="zoneName" class="form-input form-input-sm" placeholder="Ambient storage" [ngModel]="newZoneName()" (ngModelChange)="newZoneName.set($event)" />
+                </div>
+                <div class="w-40">
+                  <label class="form-label" for="zoneType">Type</label>
+                  <select id="zoneType" class="form-select form-select-sm" [ngModel]="newZoneType()" (ngModelChange)="newZoneType.set($event)">
+                    @for (type of zoneTypes; track type) {
+                      <option [value]="type">{{ label(type) }}</option>
+                    }
+                  </select>
+                </div>
+                <button type="button" class="btn-primary btn-sm" [disabled]="busy()" (click)="saveZone()">Save</button>
+                <button type="button" class="btn-secondary btn-sm" (click)="addingZone.set(false)">Cancel</button>
+              </div>
+            }
+
+            @if ((tree()?.zones ?? []).length === 0 && !addingZone()) {
+              <div class="flex flex-col items-center gap-2 py-10 text-center">
+                <mat-icon class="text-[36px] text-gray-300">account_tree</mat-icon>
+                <p class="text-sm text-gray-500 dark:text-gray-400">No zones in this warehouse yet.</p>
+              </div>
+            }
+
+            <div class="flex flex-col gap-1">
+              @for (zone of tree()?.zones ?? []; track zone.id) {
+                <div>
+                  <div class="group flex items-center gap-1 rounded-md px-1.5 py-1.5 hover:bg-gray-50 dark:hover:bg-gray-800/60">
+                    <button type="button" class="text-gray-400 hover:text-gray-700" [attr.aria-label]="'Toggle ' + zone.code" (click)="toggleZone(zone.id)">
+                      <mat-icon class="text-[18px]">{{ isExpanded(zone.id) ? 'expand_more' : 'chevron_right' }}</mat-icon>
+                    </button>
+                    <mat-icon class="text-[18px] text-[var(--app-accent)]">layers</mat-icon>
+                    <span class="font-medium text-gray-900 dark:text-gray-100">{{ zone.code }}</span>
+                    <span class="truncate text-sm text-gray-500 dark:text-gray-400">{{ zone.name }}</span>
+                    <span class="ml-auto flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                      <button type="button" class="text-gray-400 hover:text-[var(--app-accent)]" aria-label="Add rack" (click)="startAddRack(zone.id)">
+                        <mat-icon class="text-[16px]">add</mat-icon>
+                      </button>
+                      <button type="button" class="text-gray-400 hover:text-red-600" aria-label="Delete zone" (click)="removeZone(zone)">
+                        <mat-icon class="text-[16px]">delete_outline</mat-icon>
+                      </button>
+                    </span>
+                  </div>
+
+                  @if (isExpanded(zone.id)) {
+                    <div class="ml-6 border-l border-gray-200 pl-2 dark:border-gray-700">
+                      @if (addingRackIn() === zone.id) {
+                        <div class="my-1 flex flex-wrap items-end gap-2 rounded-md border border-dashed border-gray-300 p-2 dark:border-gray-700">
+                          <div class="w-20">
+                            <label class="form-label" for="rackCode">Code</label>
+                            <input id="rackCode" class="form-input form-input-sm" placeholder="R01" [ngModel]="newRackCode()" (ngModelChange)="newRackCode.set($event)" />
+                          </div>
+                          <div class="min-w-32 flex-1">
+                            <label class="form-label" for="rackName">Name</label>
+                            <input id="rackName" class="form-input form-input-sm" placeholder="Rack 01" [ngModel]="newRackName()" (ngModelChange)="newRackName.set($event)" />
+                          </div>
+                          <button type="button" class="btn-primary btn-sm" [disabled]="busy()" (click)="saveRack()">Save</button>
+                          <button type="button" class="btn-secondary btn-sm" (click)="addingRackIn.set(null)">Cancel</button>
+                        </div>
+                      }
+
+                      @for (rack of zone.racks; track rack.id) {
+                        <div
+                          class="group flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-1.5 hover:bg-gray-50 dark:hover:bg-gray-800/60"
+                          [class.bg-gray-100]="selectedRack()?.id === rack.id"
+                          [class.dark:bg-gray-800]="selectedRack()?.id === rack.id"
+                          (click)="selectRack(rack)"
+                        >
+                          <mat-icon class="text-[16px] text-gray-400">shelves</mat-icon>
+                          <span class="text-sm font-medium text-gray-900 dark:text-gray-100">{{ rack.code }}</span>
+                          <span class="truncate text-xs text-gray-500 dark:text-gray-400">{{ rack.name }}</span>
+                          @if (rack.shelves.length > 0) {
+                            <span class="whitespace-nowrap text-[11px] text-gray-400">{{ rack.shelves.length }} shelf(ves)</span>
+                          }
+                          <span class="ml-auto flex items-center gap-2">
+                            <span class="whitespace-nowrap text-[11px] text-gray-400">
+                              {{ rack.availableBinCount }}/{{ rack.binCount }} free
+                            </span>
+                            <button
+                              type="button"
+                              class="text-gray-400 opacity-0 transition-opacity hover:text-[var(--app-accent)] group-hover:opacity-100"
+                              aria-label="Add shelf"
+                              (click)="$event.stopPropagation(); startAddShelf(rack.id)"
+                            >
+                              <mat-icon class="text-[16px]">add</mat-icon>
+                            </button>
+                            <button
+                              type="button"
+                              class="text-gray-400 opacity-0 transition-opacity hover:text-red-600 group-hover:opacity-100"
+                              aria-label="Delete rack"
+                              (click)="$event.stopPropagation(); removeRack(rack)"
+                            >
+                              <mat-icon class="text-[16px]">delete_outline</mat-icon>
+                            </button>
+                          </span>
+                        </div>
+                        @if (addingShelfIn() === rack.id) {
+                          <div class="ml-6 my-1 flex flex-wrap items-end gap-2 rounded-md border border-dashed border-gray-300 p-2 dark:border-gray-700">
+                            <div class="w-20">
+                              <label class="form-label" for="shelfCode">Code</label>
+                              <input id="shelfCode" class="form-input form-input-sm" placeholder="S1" [ngModel]="newShelfCode()" (ngModelChange)="newShelfCode.set($event)" />
+                            </div>
+                            <div class="min-w-32 flex-1">
+                              <label class="form-label" for="shelfName">Name</label>
+                              <input id="shelfName" class="form-input form-input-sm" placeholder="Shelf 1" [ngModel]="newShelfName()" (ngModelChange)="newShelfName.set($event)" />
+                            </div>
+                            <button type="button" class="btn-primary btn-sm" [disabled]="busy()" (click)="saveShelf()">Save</button>
+                            <button type="button" class="btn-secondary btn-sm" (click)="addingShelfIn.set(null)">Cancel</button>
+                          </div>
+                        }
+                        @if (rack.shelves.length > 0) {
+                          <div class="ml-9 flex flex-wrap gap-1 pb-1">
+                            @for (shelf of rack.shelves; track shelf.id) {
+                              <span class="group/shelf flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+                                {{ shelf.code }} · {{ shelf.binCount }} bin(s)
+                                <button type="button" class="text-gray-400 opacity-0 group-hover/shelf:opacity-100 hover:text-red-600" aria-label="Delete shelf" (click)="removeShelf(shelf)">
+                                  <mat-icon class="text-[12px]" style="width: 12px; height: 12px; font-size: 12px">close</mat-icon>
+                                </button>
+                              </span>
+                            }
+                          </div>
+                        }
+                      }
+
+                      @if (zone.racks.length === 0 && addingRackIn() !== zone.id) {
+                        <p class="px-2 py-1.5 text-xs text-gray-400">No racks — use + to add one.</p>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+
+          <!-- Bins -->
+          <div class="theme-card bg-white p-4 dark:bg-gray-900 lg:col-span-3">
+            @if (selectedRack(); as rack) {
+              <div class="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-2 dark:border-gray-800">
+                <div>
+                  <h2 class="text-section-heading">Bins in {{ rack.code }}</h2>
+                  <p class="text-xs text-gray-500 dark:text-gray-400">
+                    {{ rack.name }}
+                    @if (rack.rows && rack.columns) {
+                      · {{ rack.rows }}×{{ rack.columns }} grid
+                    }
+                  </p>
+                </div>
+                <button type="button" class="btn-secondary btn-sm" (click)="startGenerate()">
+                  <mat-icon>grid_on</mat-icon>
+                  Generate Grid
+                </button>
+              </div>
+
+              @if (generating()) {
+                <div class="mb-3 flex flex-wrap items-end gap-2 rounded-md border border-dashed border-gray-300 p-3 dark:border-gray-700">
+                  <div class="w-20">
+                    <label class="form-label" for="genRows">Rows</label>
+                    <input id="genRows" type="number" min="1" max="100" class="form-input form-input-sm" [ngModel]="genRows()" (ngModelChange)="genRows.set($event)" />
+                  </div>
+                  <div class="w-20">
+                    <label class="form-label" for="genColumns">Columns</label>
+                    <input id="genColumns" type="number" min="1" max="100" class="form-input form-input-sm" [ngModel]="genColumns()" (ngModelChange)="genColumns.set($event)" />
+                  </div>
+                  <div class="w-20">
+                    <label class="form-label" for="genPrefix">Prefix</label>
+                    <input id="genPrefix" class="form-input form-input-sm" [ngModel]="genPrefix()" (ngModelChange)="genPrefix.set($event)" />
+                  </div>
+                  <div class="w-36">
+                    <label class="form-label" for="genType">Bin type</label>
+                    <select id="genType" class="form-select form-select-sm" [ngModel]="genType()" (ngModelChange)="genType.set($event)">
+                      @for (type of binTypes; track type) {
+                        <option [value]="type">{{ label(type) }}</option>
+                      }
+                    </select>
+                  </div>
+                  @if (selectedRack()?.shelves?.length) {
+                    <div class="w-40">
+                      <label class="form-label" for="genShelf">Shelf</label>
+                      <select id="genShelf" class="form-select form-select-sm" [ngModel]="genShelfId()" (ngModelChange)="genShelfId.set($event)">
+                        <option value="">Direct in rack</option>
+                        @for (shelf of selectedRack()!.shelves; track shelf.id) {
+                          <option [value]="shelf.id">{{ shelf.code }}</option>
+                        }
+                      </select>
+                    </div>
+                  }
+                  <button type="button" class="btn-primary btn-sm" [disabled]="busy()" (click)="generate()">Generate</button>
+                  <button type="button" class="btn-secondary btn-sm" (click)="generating.set(false)">Cancel</button>
+                  <p class="w-full text-xs text-gray-500 dark:text-gray-400">
+                    Bins that already exist are kept — generating again only fills the gaps.
+                  </p>
+                </div>
+              }
+
+              @if (binsLoading()) {
+                <div class="flex items-center justify-center gap-3 py-10">
+                  <mat-spinner diameter="24" />
+                  <span class="text-sm">Loading bins...</span>
+                </div>
+              } @else if (bins().length === 0) {
+                <div class="flex flex-col items-center gap-2 py-10 text-center">
+                  <mat-icon class="text-[36px] text-gray-300">inbox</mat-icon>
+                  <p class="text-sm text-gray-500 dark:text-gray-400">This rack has no bins yet.</p>
+                </div>
+              } @else {
+                <div class="overflow-x-auto">
+                  <table class="w-full text-sm">
+                    <thead class="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-800 dark:text-gray-400">
+                      <tr>
+                        <th class="px-3 py-2 font-medium">Address</th>
+                        <th class="px-3 py-2 font-medium">Type</th>
+                        <th class="px-3 py-2 text-right font-medium">Capacity</th>
+                        <th class="px-3 py-2 font-medium">Status</th>
+                        <th class="px-3 py-2"></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (bin of bins(); track bin.id) {
+                        <tr class="border-t border-gray-100 dark:border-gray-800">
+                          <td class="px-3 py-2">
+                            <span class="font-mono text-xs text-gray-900 dark:text-gray-100">{{ bin.locationCode }}</span>
+                          </td>
+                          <td class="px-3 py-2 text-xs text-gray-500 dark:text-gray-400">{{ label(bin.binType) }}</td>
+                          <td class="px-3 py-2 text-right tabular-nums text-gray-500 dark:text-gray-400">
+                            {{ bin.capacity ? bin.capacity + ' ' + (bin.capacityUom ?? '') : '—' }}
+                          </td>
+                          <td class="px-3 py-2">
+                            <!-- ngModel, not [value]: binding `value` on a native
+                                 select sets the DOM property before the options
+                                 exist, so it silently falls back to the first one. -->
+                            <select
+                              class="form-select form-select-sm w-auto"
+                              [attr.aria-label]="'Status for ' + bin.locationCode"
+                              [ngModel]="bin.status"
+                              (ngModelChange)="setBinStatus(bin, $event)"
+                            >
+                              @for (status of binStatuses; track status) {
+                                <option [value]="status">{{ label(status) }}</option>
+                              }
+                            </select>
+                          </td>
+                          <td class="px-3 py-2 text-right">
+                            <button type="button" class="text-gray-400 hover:text-red-600" aria-label="Delete bin" (click)="removeBin(bin)">
+                              <mat-icon class="text-[16px]">delete_outline</mat-icon>
+                            </button>
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            } @else {
+              <div class="flex flex-col items-center gap-2 py-16 text-center">
+                <mat-icon class="text-[40px] text-gray-300">shelves</mat-icon>
+                <p class="text-gray-500 dark:text-gray-400">Select a rack to see its bins.</p>
+              </div>
+            }
+          </div>
+        </div>
+
+        <div class="theme-card flex items-start gap-2 border-l-4 border-blue-400 bg-blue-50 p-3 text-sm text-blue-800 dark:bg-blue-900/30 dark:text-blue-200">
+          <mat-icon class="text-[18px]">info</mat-icon>
+          <span>
+            Locations are the addressing scheme. Financial stock balances are tracked per warehouse; bin-level occupancy
+            shown here is a separate operational view, updated by putaway and picking.
+          </span>
+        </div>
+      }
+    }
+  }
+</div>

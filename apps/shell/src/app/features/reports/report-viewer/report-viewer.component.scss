@@ -1,0 +1,78 @@
+:host {
+  display: block;
+}
+
+/* The header block only appears on paper — on screen the app chrome already
+   says where you are. */
+.print-header {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 12mm 10mm 14mm;
+  }
+
+  .screen-only {
+    display: none !important;
+  }
+
+  .print-header {
+    display: block;
+    margin-bottom: 4mm;
+  }
+
+  .report-table {
+    font-size: 8pt;
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .report-table th,
+  .report-table td {
+    border: 0.3pt solid #999;
+    padding: 1mm 1.5mm;
+  }
+
+  .report-table th {
+    background: #f1f1f1 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Repeat headers and the totals row across pages, and never split a row. */
+  .report-table thead {
+    display: table-header-group;
+  }
+  .report-table tfoot {
+    display: table-footer-group;
+  }
+  .report-table tr {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  .report-page-footer {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    font-size: 7.5pt;
+    color: #444;
+    border-top: 0.3pt solid #999;
+    padding-top: 1.5mm;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .report-page-counter::after {
+    counter-increment: page;
+    content: 'Page ' counter(page);
+  }
+}
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

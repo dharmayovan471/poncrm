@@ -1,0 +1,726 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb
+    [items]="[
+      { label: 'Dashboard', route: '/dashboard' },
+      { label: 'CRM' },
+      { label: 'Customers', route: '/crm/customers' },
+      { label: customer()?.customerName ?? 'Customer' },
+    ]"
+  />
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading...</span>
+      </div>
+    }
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn-secondary" (click)="back()">Back to Customers</button>
+      </div>
+    }
+    @case ('ready') {
+      @if (customer(); as c) {
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div class="flex flex-wrap items-center gap-3">
+              <h1 class="text-page-title">{{ c.customerName }}</h1>
+              <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [class]="statusClass(c.status)">{{ c.status }}</span>
+              @if (c.convertedFromLeadId) {
+                <span class="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
+                  FROM LEAD
+                </span>
+              }
+            </div>
+            <p class="font-mono text-sm text-gray-500 dark:text-gray-400">{{ c.customerCode }}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" class="btn-secondary" (click)="edit()">
+              <mat-icon>edit</mat-icon>
+              Edit
+            </button>
+            <button type="button" class="btn-secondary" (click)="removeCustomer()">
+              <mat-icon>delete_outline</mat-icon>
+              Delete
+            </button>
+          </div>
+        </div>
+
+        <mat-tab-group animationDuration="0ms" (selectedIndexChange)="onTabChange($event)">
+          <mat-tab label="Overview">
+            <div class="flex flex-col gap-4 pt-4">
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <!-- Account -->
+          <div class="theme-card bg-white p-5 dark:bg-gray-900 lg:col-span-2">
+            <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Account</h2>
+            <dl class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div>
+                <dt class="text-xs uppercase tracking-wide text-gray-400">Type</dt>
+                <dd class="text-sm">{{ c.customerTypeName ?? '—' }}</dd>
+              </div>
+              <div>
+                <dt class="text-xs uppercase tracking-wide text-gray-400">Industry</dt>
+                <dd class="text-sm">{{ c.industryName ?? '—' }}</dd>
+              </div>
+              <div>
+                <dt class="text-xs uppercase tracking-wide text-gray-400">Territory</dt>
+                <dd class="text-sm">{{ c.territoryName ?? '—' }}</dd>
+              </div>
+              <div>
+                <dt class="text-xs uppercase tracking-wide text-gray-400">Email</dt>
+                <dd class="text-sm">{{ c.email ?? '—' }}</dd>
+              </div>
+              <div>
+                <dt class="text-xs uppercase tracking-wide text-gray-400">Mobile</dt>
+                <dd class="text-sm">{{ c.mobile ?? '—' }}</dd>
+              </div>
+              <div>
+                <dt class="text-xs uppercase tracking-wide text-gray-400">Legal name</dt>
+                <dd class="text-sm">{{ c.legalName ?? '—' }}</dd>
+              </div>
+              <div>
+                <dt class="text-xs uppercase tracking-wide text-gray-400">Trade name</dt>
+                <dd class="text-sm">{{ c.tradeName ?? '—' }}</dd>
+              </div>
+              <div>
+                <dt class="text-xs uppercase tracking-wide text-gray-400">Short code</dt>
+                <dd class="font-mono text-sm">{{ c.shortCode ?? '—' }}</dd>
+              </div>
+              <div>
+                <dt class="text-xs uppercase tracking-wide text-gray-400">GSTIN</dt>
+                <dd class="font-mono text-sm">{{ c.gstNumber ?? '—' }}</dd>
+              </div>
+              <div>
+                <dt class="text-xs uppercase tracking-wide text-gray-400">PAN</dt>
+                <dd class="font-mono text-sm">{{ c.panNumber ?? '—' }}</dd>
+              </div>
+              <div>
+                <dt class="text-xs uppercase tracking-wide text-gray-400">Tax number</dt>
+                <dd class="text-sm">{{ c.taxNumber ?? '—' }}</dd>
+              </div>
+              <div class="sm:col-span-2">
+                <dt class="text-xs uppercase tracking-wide text-gray-400">Contact Address</dt>
+                <dd class="text-sm">{{ formattedAddress() }}</dd>
+              </div>
+              <div>
+                @if (mapsUrl('contact'); as url) {
+                  <a [href]="url" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs text-[var(--app-accent)] hover:underline">
+                    <mat-icon class="!text-base">map</mat-icon>
+                    Open in Google Maps
+                  </a>
+                }
+              </div>
+              <div class="sm:col-span-2">
+                <dt class="text-xs uppercase tracking-wide text-gray-400">Factory Address</dt>
+                <dd class="text-sm">{{ formattedFactoryAddress() }}</dd>
+              </div>
+              <div>
+                @if (mapsUrl('factory'); as url) {
+                  <a [href]="url" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs text-[var(--app-accent)] hover:underline">
+                    <mat-icon class="!text-base">map</mat-icon>
+                    Open in Google Maps
+                  </a>
+                }
+              </div>
+            </dl>
+          </div>
+
+          <!-- Commercial terms -->
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Commercial</h2>
+            <dl class="flex flex-col gap-3">
+              <div>
+                <dt class="text-xs uppercase tracking-wide text-gray-400">Credit limit</dt>
+                <dd class="text-lg font-semibold tabular-nums">
+                  {{ c.creditLimit ? (c.currencyCode ?? '') + ' ' + c.creditLimit : '—' }}
+                </dd>
+              </div>
+              <div>
+                <dt class="text-xs uppercase tracking-wide text-gray-400">Payment terms</dt>
+                <dd class="text-sm">
+                  @if (c.paymentTermName) {
+                    {{ c.paymentTermName }}
+                    <span class="text-gray-400">· {{ c.paymentTermDays }} days</span>
+                  } @else {
+                    —
+                  }
+                </dd>
+              </div>
+              <div>
+                <dt class="text-xs uppercase tracking-wide text-gray-400">Created</dt>
+                <dd class="text-sm">{{ c.createdAt | date: 'mediumDate' }}</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+
+        <!-- Shared inline add/edit form, used by every contact section below -->
+        @if (addingContact()) {
+          <div class="theme-card flex flex-wrap items-end gap-2 border border-dashed border-gray-300 bg-white p-3 dark:border-gray-700 dark:bg-gray-900">
+            <div class="min-w-40 flex-1">
+              <label class="form-label" for="ctName">Name<span class="form-required">*</span></label>
+              <input id="ctName" class="form-input form-input-sm" [ngModel]="contactName()" (ngModelChange)="contactName.set($event)" />
+            </div>
+            <div class="min-w-32 flex-1">
+              <label class="form-label" for="ctDesig">Designation</label>
+              <input id="ctDesig" class="form-input form-input-sm" [ngModel]="designation()" (ngModelChange)="designation.set($event)" />
+            </div>
+            <div class="w-40">
+              <label class="form-label" for="ctRoleSel">Role</label>
+              <select id="ctRoleSel" class="form-select form-select-sm" [ngModel]="contactRole()" (ngModelChange)="contactRole.set($event)">
+                @for (r of contactRoles; track r) { <option [value]="r">{{ r }}</option> }
+              </select>
+            </div>
+            <div class="min-w-40 flex-1">
+              <label class="form-label" for="ctEmail">Email</label>
+              <input id="ctEmail" type="email" class="form-input form-input-sm" [ngModel]="contactEmail()" (ngModelChange)="contactEmail.set($event)" />
+            </div>
+            <div class="w-36">
+              <label class="form-label" for="ctMobile">Mobile</label>
+              <input id="ctMobile" class="form-input form-input-sm" [ngModel]="contactMobile()" (ngModelChange)="contactMobile.set($event)" />
+            </div>
+            <div class="w-36">
+              <label class="form-label" for="ctWhatsapp">WhatsApp</label>
+              <input id="ctWhatsapp" class="form-input form-input-sm" [ngModel]="contactWhatsapp()" (ngModelChange)="contactWhatsapp.set($event)" />
+            </div>
+            <button type="button" class="btn-primary btn-sm" [disabled]="busy()" (click)="saveContact()">Save</button>
+            <button type="button" class="btn-secondary btn-sm" (click)="addingContact.set(false)">Cancel</button>
+          </div>
+        }
+
+        <!-- Commercial Contact -->
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <div class="mb-3 flex items-center justify-between border-b border-gray-100 pb-2 dark:border-gray-800">
+            <h2 class="text-section-heading">Commercial Contact</h2>
+            <button type="button" class="btn-secondary btn-sm" (click)="startAddContact('COMMERCIAL')">
+              <mat-icon>person_add</mat-icon>
+              Add
+            </button>
+          </div>
+          @if (commercialContacts().length === 0) {
+            <p class="py-2 text-sm text-gray-500 dark:text-gray-400">No commercial contact on file.</p>
+          } @else {
+            <ul class="flex flex-col gap-2">
+              @for (contact of commercialContacts(); track contact.id) {
+                <li class="group flex items-center justify-between gap-3 rounded-md border border-gray-100 px-3 py-2 dark:border-gray-800">
+                  <div class="flex flex-col">
+                    <span class="flex items-center gap-2 font-medium">
+                      {{ contact.contactName }}
+                      @if (contact.isPrimary) { <span class="rounded-full bg-purple-50 px-2 py-0.5 text-[10px] font-medium text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">PRIMARY</span> }
+                    </span>
+                    <span class="text-xs text-gray-500 dark:text-gray-400">
+                      {{ contact.designation ?? '—' }} · {{ contact.email ?? '—' }} · {{ contact.mobile ?? '—' }}
+                      @if (contact.whatsappNumber) { · WA: {{ contact.whatsappNumber }} }
+                    </span>
+                  </div>
+                  <span class="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                    @if (!contact.isPrimary) {
+                      <button type="button" class="text-gray-400 hover:text-purple-600" (click)="makePrimary(contact)"><mat-icon class="text-[16px]">star_outline</mat-icon></button>
+                    }
+                    <button type="button" class="text-gray-400 hover:text-[var(--app-accent)]" (click)="startEditContact(contact)"><mat-icon class="text-[16px]">edit</mat-icon></button>
+                    <button type="button" class="text-gray-400 hover:text-red-600" (click)="removeContact(contact)"><mat-icon class="text-[16px]">delete_outline</mat-icon></button>
+                  </span>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+
+        <!-- Technical Contact -->
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <div class="mb-3 flex items-center justify-between border-b border-gray-100 pb-2 dark:border-gray-800">
+            <h2 class="text-section-heading">Technical Contact</h2>
+            <button type="button" class="btn-secondary btn-sm" (click)="startAddContact('TECHNICAL')">
+              <mat-icon>person_add</mat-icon>
+              Add
+            </button>
+          </div>
+          @if (technicalContacts().length === 0) {
+            <p class="py-2 text-sm text-gray-500 dark:text-gray-400">No technical contact on file.</p>
+          } @else {
+            <ul class="flex flex-col gap-2">
+              @for (contact of technicalContacts(); track contact.id) {
+                <li class="group flex items-center justify-between gap-3 rounded-md border border-gray-100 px-3 py-2 dark:border-gray-800">
+                  <div class="flex flex-col">
+                    <span class="flex items-center gap-2 font-medium">
+                      {{ contact.contactName }}
+                      @if (contact.isPrimary) { <span class="rounded-full bg-purple-50 px-2 py-0.5 text-[10px] font-medium text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">PRIMARY</span> }
+                    </span>
+                    <span class="text-xs text-gray-500 dark:text-gray-400">
+                      {{ contact.designation ?? '—' }} · {{ contact.email ?? '—' }} · {{ contact.mobile ?? '—' }}
+                      @if (contact.whatsappNumber) { · WA: {{ contact.whatsappNumber }} }
+                    </span>
+                  </div>
+                  <span class="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                    @if (!contact.isPrimary) {
+                      <button type="button" class="text-gray-400 hover:text-purple-600" (click)="makePrimary(contact)"><mat-icon class="text-[16px]">star_outline</mat-icon></button>
+                    }
+                    <button type="button" class="text-gray-400 hover:text-[var(--app-accent)]" (click)="startEditContact(contact)"><mat-icon class="text-[16px]">edit</mat-icon></button>
+                    <button type="button" class="text-gray-400 hover:text-red-600" (click)="removeContact(contact)"><mat-icon class="text-[16px]">delete_outline</mat-icon></button>
+                  </span>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+
+        <!-- Other Contacts -->
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <div class="mb-3 flex items-center justify-between border-b border-gray-100 pb-2 dark:border-gray-800">
+            <div>
+              <h2 class="text-section-heading">Other Contacts</h2>
+              <p class="text-xs text-gray-500 dark:text-gray-400">
+                {{ c.contacts.length }} total
+                @if (primaryContact(); as p) { · primary is {{ p.contactName }} }
+              </p>
+            </div>
+            <button type="button" class="btn-secondary btn-sm" (click)="startAddContact('GENERAL')">
+              <mat-icon>person_add</mat-icon>
+              Add
+            </button>
+          </div>
+          @if (generalContacts().length === 0) {
+            <p class="py-2 text-sm text-gray-500 dark:text-gray-400">No other contacts.</p>
+          } @else {
+            <ul class="flex flex-col gap-2">
+              @for (contact of generalContacts(); track contact.id) {
+                <li class="group flex items-center justify-between gap-3 rounded-md border border-gray-100 px-3 py-2 dark:border-gray-800">
+                  <div class="flex flex-col">
+                    <span class="flex items-center gap-2 font-medium">
+                      {{ contact.contactName }}
+                      @if (contact.isPrimary) { <span class="rounded-full bg-purple-50 px-2 py-0.5 text-[10px] font-medium text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">PRIMARY</span> }
+                    </span>
+                    <span class="text-xs text-gray-500 dark:text-gray-400">{{ contact.designation ?? '—' }} · {{ contact.email ?? '—' }} · {{ contact.mobile ?? '—' }}</span>
+                  </div>
+                  <span class="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                    @if (!contact.isPrimary) {
+                      <button type="button" class="text-gray-400 hover:text-purple-600" (click)="makePrimary(contact)"><mat-icon class="text-[16px]">star_outline</mat-icon></button>
+                    }
+                    <button type="button" class="text-gray-400 hover:text-[var(--app-accent)]" (click)="startEditContact(contact)"><mat-icon class="text-[16px]">edit</mat-icon></button>
+                    <button type="button" class="text-gray-400 hover:text-red-600" (click)="removeContact(contact)"><mat-icon class="text-[16px]">delete_outline</mat-icon></button>
+                  </span>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+
+        <!-- Bank Information -->
+        @if (can('CUSTOMER_BANK_VIEW')) {
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <div class="mb-3 flex items-center justify-between border-b border-gray-100 pb-2 dark:border-gray-800">
+              <h2 class="text-section-heading">Bank Information</h2>
+              @if (can('CUSTOMER_BANK_MANAGE')) {
+                <button type="button" class="btn-secondary btn-sm" (click)="startAddBank()">
+                  <mat-icon>account_balance</mat-icon>
+                  Add Account
+                </button>
+              }
+            </div>
+
+            @if (addingBank()) {
+              <div class="mb-3 flex flex-wrap items-end gap-2 rounded-md border border-dashed border-gray-300 p-3 dark:border-gray-700">
+                <div class="min-w-40 flex-1">
+                  <label class="form-label" for="bkName">Bank name<span class="form-required">*</span></label>
+                  <input id="bkName" class="form-input form-input-sm" [(ngModel)]="bankName" />
+                </div>
+                <div class="min-w-32 flex-1">
+                  <label class="form-label" for="bkBranch">Branch</label>
+                  <input id="bkBranch" class="form-input form-input-sm" [(ngModel)]="bankBranch" />
+                </div>
+                <div class="min-w-32 flex-1">
+                  <label class="form-label" for="bkAccName">Account name</label>
+                  <input id="bkAccName" class="form-input form-input-sm" [(ngModel)]="bankAccountName" />
+                </div>
+                <div class="w-40">
+                  <label class="form-label" for="bkAccNum">Account number<span class="form-required">*</span></label>
+                  <input id="bkAccNum" class="form-input form-input-sm" [(ngModel)]="bankAccountNumber" />
+                </div>
+                <div class="w-32">
+                  <label class="form-label" for="bkIfsc">IFSC</label>
+                  <input id="bkIfsc" class="form-input form-input-sm" [(ngModel)]="bankIfsc" />
+                </div>
+                <div class="w-32">
+                  <label class="form-label" for="bkType">Type</label>
+                  <select id="bkType" class="form-select form-select-sm" [(ngModel)]="bankAccountType">
+                    @for (t of bankAccountTypes; track t) { <option [value]="t">{{ t }}</option> }
+                  </select>
+                </div>
+                <button type="button" class="btn-primary btn-sm" [disabled]="busy()" (click)="saveBankDetail()">Save</button>
+                <button type="button" class="btn-secondary btn-sm" (click)="addingBank.set(false)">Cancel</button>
+              </div>
+            }
+
+            @if (bankDetails().length === 0 && !addingBank()) {
+              <p class="py-2 text-sm text-gray-500 dark:text-gray-400">No bank accounts on file.</p>
+            } @else {
+              <ul class="flex flex-col gap-2">
+                @for (bank of bankDetails(); track bank.id) {
+                  <li class="group flex items-center justify-between gap-3 rounded-md border border-gray-100 px-3 py-2 dark:border-gray-800">
+                    <div class="flex flex-col">
+                      <span class="flex items-center gap-2 font-medium">
+                        {{ bank.bankName }}
+                        @if (bank.isPrimary) { <span class="rounded-full bg-purple-50 px-2 py-0.5 text-[10px] font-medium text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">PRIMARY</span> }
+                      </span>
+                      <span class="font-mono text-xs text-gray-500 dark:text-gray-400">
+                        {{ bank.accountNumber }} · {{ bank.ifsc ?? '—' }} · {{ bank.accountType }}
+                        @if (bank.branch) { · {{ bank.branch }} }
+                      </span>
+                    </div>
+                    @if (can('CUSTOMER_BANK_MANAGE')) {
+                      <span class="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                        @if (!bank.isPrimary) {
+                          <button type="button" class="text-gray-400 hover:text-purple-600" (click)="makeBankPrimary(bank)"><mat-icon class="text-[16px]">star_outline</mat-icon></button>
+                        }
+                        <button type="button" class="text-gray-400 hover:text-red-600" (click)="removeBankDetail(bank)"><mat-icon class="text-[16px]">delete_outline</mat-icon></button>
+                      </span>
+                    }
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+        }
+            </div>
+          </mat-tab>
+
+          <mat-tab label="Divisions">
+            <div class="flex flex-col gap-4 pt-4">
+              <div class="flex items-center justify-between">
+                <p class="text-sm text-gray-500 dark:text-gray-400">Locations/branches this customer operates from — each tracked as its own source of Leads and Opportunities.</p>
+                @if (can('CUSTOMER_DIVISION_MANAGE')) {
+                  <button type="button" class="btn-secondary btn-sm" (click)="startAddDivision()">
+                    <mat-icon class="!text-base">add</mat-icon>
+                    Add Division
+                  </button>
+                }
+              </div>
+
+              @if (addingDivision()) {
+                <div class="theme-card flex flex-wrap items-end gap-2 border border-dashed border-gray-300 bg-white p-3 dark:border-gray-700 dark:bg-gray-900">
+                  <div class="min-w-28 flex-1">
+                    <label class="form-label" for="divCode">Division Code<span class="form-required">*</span></label>
+                    <input id="divCode" class="form-input form-input-sm" [(ngModel)]="divisionCode" maxlength="20" placeholder="CHN" />
+                  </div>
+                  <div class="min-w-40 flex-1">
+                    <label class="form-label" for="divName">Division Name<span class="form-required">*</span></label>
+                    <input id="divName" class="form-input form-input-sm" [(ngModel)]="divisionName" maxlength="150" placeholder="Chennai" />
+                  </div>
+                  <div class="min-w-32 flex-1">
+                    <label class="form-label" for="divType">Type</label>
+                    <input id="divType" class="form-input form-input-sm" [(ngModel)]="divisionType" maxlength="50" placeholder="Branch" />
+                  </div>
+                  <div class="min-w-32 flex-1">
+                    <label class="form-label" for="divContact">Contact number</label>
+                    <input id="divContact" class="form-input form-input-sm" [(ngModel)]="divisionContactNumber" maxlength="20" />
+                  </div>
+                  <div class="min-w-40 flex-1">
+                    <label class="form-label" for="divEmail">Email</label>
+                    <input id="divEmail" type="email" class="form-input form-input-sm" [(ngModel)]="divisionEmail" maxlength="255" />
+                  </div>
+
+                  <div class="min-w-56 flex-1">
+                    <label class="form-label" for="divAddress">Address</label>
+                    <input id="divAddress" class="form-input form-input-sm" [(ngModel)]="divisionAddressLine1" maxlength="255" placeholder="Street / area" />
+                  </div>
+                  <div class="min-w-32 flex-1">
+                    <label class="form-label" for="divCity">City</label>
+                    <input id="divCity" class="form-input form-input-sm" [(ngModel)]="divisionCity" maxlength="100" />
+                  </div>
+                  <div class="min-w-32 flex-1">
+                    <label class="form-label" for="divCountry">Country</label>
+                    <select id="divCountry" class="form-select form-select-sm" [(ngModel)]="divisionCountryId" (ngModelChange)="onDivisionCountryChanged()">
+                      <option value="">Select</option>
+                      @for (c of divisionCountries(); track c.id) {
+                        <option [value]="c.id">{{ c.name }}</option>
+                      }
+                    </select>
+                  </div>
+                  <div class="min-w-32 flex-1">
+                    <label class="form-label" for="divStateSel">State</label>
+                    <select id="divStateSel" class="form-select form-select-sm" [(ngModel)]="divisionStateId" (ngModelChange)="onDivisionStateChanged()" [disabled]="!divisionCountryId">
+                      <option value="">Select</option>
+                      @for (s of divisionStates(); track s.id) {
+                        <option [value]="s.id">{{ s.name }}</option>
+                      }
+                    </select>
+                  </div>
+                  <div class="min-w-32 flex-1">
+                    <label class="form-label" for="divDistrict">District</label>
+                    <select id="divDistrict" class="form-select form-select-sm" [(ngModel)]="divisionDistrictId" [disabled]="!divisionStateId">
+                      <option value="">Select</option>
+                      @for (d of divisionDistricts(); track d.id) {
+                        <option [value]="d.id">{{ d.name }}</option>
+                      }
+                    </select>
+                  </div>
+                  <div class="min-w-24 flex-1">
+                    <label class="form-label" for="divPostal">Pincode</label>
+                    <input id="divPostal" class="form-input form-input-sm" [(ngModel)]="divisionPostalCode" maxlength="20" />
+                  </div>
+                  <div class="min-w-28 flex-1">
+                    <label class="form-label" for="divLat">Latitude</label>
+                    <input id="divLat" type="number" step="0.0000001" class="form-input form-input-sm" [(ngModel)]="divisionLatitude" />
+                  </div>
+                  <div class="min-w-28 flex-1">
+                    <label class="form-label" for="divLng">Longitude</label>
+                    <input id="divLng" type="number" step="0.0000001" class="form-input form-input-sm" [(ngModel)]="divisionLongitude" />
+                  </div>
+                  @if (divisionMapsUrl(); as url) {
+                    <a [href]="url" target="_blank" rel="noopener" class="btn-tertiary btn-sm">
+                      <mat-icon class="!text-base">location_on</mat-icon>
+                      View on map
+                    </a>
+                  }
+
+                  <button type="button" class="btn-primary btn-sm" [disabled]="busy()" (click)="saveDivision()">Save</button>
+                  <button type="button" class="btn-secondary btn-sm" (click)="addingDivision.set(false)">Cancel</button>
+                </div>
+              }
+
+              @if (!divisionsLoaded()) {
+                <div class="flex items-center justify-center gap-3 py-10">
+                  <mat-spinner diameter="28" />
+                </div>
+              } @else if (divisions().length === 0) {
+                <div class="theme-card flex flex-col items-center gap-2 bg-white p-10 text-center dark:bg-gray-900">
+                  <p class="text-sm text-gray-500 dark:text-gray-400">No divisions yet. Add one if this customer operates from more than one location.</p>
+                </div>
+              } @else {
+                <div class="theme-card overflow-hidden bg-white dark:bg-gray-900">
+                  <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                      <thead class="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-800 dark:text-gray-400">
+                        <tr>
+                          <th class="px-4 py-2 font-medium">Division</th>
+                          <th class="px-4 py-2 font-medium">State</th>
+                          <th class="px-4 py-2 text-right font-medium">Leads</th>
+                          <th class="px-4 py-2 text-right font-medium">Opportunities</th>
+                          <th class="px-4 py-2 font-medium">Status</th>
+                          <th class="px-4 py-2"></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (d of divisions(); track d.id) {
+                          <tr class="group cursor-pointer border-t border-gray-100 hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800/50" (click)="toggleExpandDivision(d)">
+                            <td class="px-4 py-2">
+                              <span class="font-medium text-gray-900 dark:text-gray-100">{{ d.divisionName }}</span>
+                              <span class="ml-1 font-mono text-xs text-gray-400">({{ d.divisionCode }})</span>
+                            </td>
+                            <td class="px-4 py-2 text-gray-500 dark:text-gray-400">{{ d.state || '—' }}</td>
+                            <td class="px-4 py-2 text-right tabular-nums">{{ d.leadCount }}</td>
+                            <td class="px-4 py-2 text-right tabular-nums">{{ d.opportunityCount }}</td>
+                            <td class="px-4 py-2">
+                              <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [class]="d.isActive ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300' : 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400'">
+                                {{ d.isActive ? 'Active' : 'Inactive' }}
+                              </span>
+                            </td>
+                            <td class="px-4 py-2 text-right" (click)="$event.stopPropagation()">
+                              @if (can('CUSTOMER_DIVISION_MANAGE')) {
+                                <button type="button" class="text-gray-400 hover:text-accent" aria-label="Edit" (click)="startEditDivision(d)"><mat-icon class="text-[18px]">edit</mat-icon></button>
+                                <button type="button" class="text-gray-400 hover:text-gray-600" [attr.aria-label]="d.isActive ? 'Deactivate' : 'Activate'" (click)="toggleDivisionActive(d)">
+                                  <mat-icon class="text-[18px]">{{ d.isActive ? 'toggle_on' : 'toggle_off' }}</mat-icon>
+                                </button>
+                                <button type="button" class="text-gray-400 hover:text-red-600" aria-label="Delete" (click)="removeDivision(d)"><mat-icon class="text-[18px]">delete_outline</mat-icon></button>
+                              }
+                            </td>
+                          </tr>
+                          @if (expandedDivisionId() === d.id) {
+                            <tr class="border-t border-gray-100 bg-gray-50 dark:border-gray-800 dark:bg-gray-800/30">
+                              <td colspan="6" class="p-4">
+                                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                  <div>
+                                    <div class="mb-2 flex items-center justify-between">
+                                      <h3 class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Commercial Contact</h3>
+                                      <button type="button" class="text-xs font-medium text-accent hover:underline" (click)="startAddDivisionContact('COMMERCIAL')">+ Add</button>
+                                    </div>
+                                    @if (divisionCommercialContacts().length === 0) {
+                                      <p class="text-xs text-gray-400">None on file.</p>
+                                    } @else {
+                                      <ul class="flex flex-col gap-1.5">
+                                        @for (contact of divisionCommercialContacts(); track contact.id) {
+                                          <li class="flex items-center justify-between gap-2 text-sm">
+                                            <span>
+                                              {{ contact.contactName }}
+                                              @if (contact.isPrimary) { <span class="ml-1 rounded-full bg-purple-50 px-1.5 py-0.5 text-[10px] font-medium text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">PRIMARY</span> }
+                                              <span class="text-xs text-gray-400">{{ contact.mobile || contact.email || '' }}</span>
+                                            </span>
+                                            <span class="flex items-center gap-1">
+                                              @if (!contact.isPrimary) {
+                                                <button type="button" class="text-gray-400 hover:text-purple-600" (click)="makeDivisionContactPrimary(contact)"><mat-icon class="text-[14px]">star_outline</mat-icon></button>
+                                              }
+                                              <button type="button" class="text-gray-400 hover:text-red-600" (click)="removeDivisionContact(contact)"><mat-icon class="text-[14px]">delete_outline</mat-icon></button>
+                                            </span>
+                                          </li>
+                                        }
+                                      </ul>
+                                    }
+                                  </div>
+                                  <div>
+                                    <div class="mb-2 flex items-center justify-between">
+                                      <h3 class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Technical Contact</h3>
+                                      <button type="button" class="text-xs font-medium text-accent hover:underline" (click)="startAddDivisionContact('TECHNICAL')">+ Add</button>
+                                    </div>
+                                    @if (divisionTechnicalContacts().length === 0) {
+                                      <p class="text-xs text-gray-400">None on file.</p>
+                                    } @else {
+                                      <ul class="flex flex-col gap-1.5">
+                                        @for (contact of divisionTechnicalContacts(); track contact.id) {
+                                          <li class="flex items-center justify-between gap-2 text-sm">
+                                            <span>
+                                              {{ contact.contactName }}
+                                              @if (contact.isPrimary) { <span class="ml-1 rounded-full bg-purple-50 px-1.5 py-0.5 text-[10px] font-medium text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">PRIMARY</span> }
+                                              <span class="text-xs text-gray-400">{{ contact.mobile || contact.email || '' }}</span>
+                                            </span>
+                                            <span class="flex items-center gap-1">
+                                              @if (!contact.isPrimary) {
+                                                <button type="button" class="text-gray-400 hover:text-purple-600" (click)="makeDivisionContactPrimary(contact)"><mat-icon class="text-[14px]">star_outline</mat-icon></button>
+                                              }
+                                              <button type="button" class="text-gray-400 hover:text-red-600" (click)="removeDivisionContact(contact)"><mat-icon class="text-[14px]">delete_outline</mat-icon></button>
+                                            </span>
+                                          </li>
+                                        }
+                                      </ul>
+                                    }
+                                  </div>
+                                </div>
+
+                                @if (addingDivisionContact()) {
+                                  <div class="mt-3 flex flex-wrap items-end gap-2 border-t border-gray-200 pt-3 dark:border-gray-700">
+                                    <div class="min-w-32 flex-1">
+                                      <label class="form-label" for="dcName">Name<span class="form-required">*</span></label>
+                                      <input id="dcName" class="form-input form-input-sm" [(ngModel)]="divisionContactName" />
+                                    </div>
+                                    <div class="min-w-28 flex-1">
+                                      <label class="form-label" for="dcDesig">Designation</label>
+                                      <input id="dcDesig" class="form-input form-input-sm" [(ngModel)]="divisionContactDesignation" />
+                                    </div>
+                                    <div class="w-32">
+                                      <label class="form-label" for="dcRole">Role</label>
+                                      <select id="dcRole" class="form-select form-select-sm" [(ngModel)]="divisionContactRole">
+                                        @for (r of contactRoles; track r) { <option [value]="r">{{ r }}</option> }
+                                      </select>
+                                    </div>
+                                    <div class="min-w-32 flex-1">
+                                      <label class="form-label" for="dcEmail">Email</label>
+                                      <input id="dcEmail" type="email" class="form-input form-input-sm" [(ngModel)]="divisionContactEmail" />
+                                    </div>
+                                    <div class="w-32">
+                                      <label class="form-label" for="dcMobile">Mobile</label>
+                                      <input id="dcMobile" class="form-input form-input-sm" [(ngModel)]="divisionContactMobile" />
+                                    </div>
+                                    <button type="button" class="btn-primary btn-sm" [disabled]="busy()" (click)="saveDivisionContact()">Save</button>
+                                    <button type="button" class="btn-secondary btn-sm" (click)="addingDivisionContact.set(false)">Cancel</button>
+                                  </div>
+                                }
+                              </td>
+                            </tr>
+                          }
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              }
+            </div>
+          </mat-tab>
+
+          <mat-tab label="Leads">
+            <div class="flex flex-col gap-4 pt-4">
+              @if (!leadsLoaded()) {
+                <div class="flex items-center justify-center gap-3 py-10">
+                  <mat-spinner diameter="28" />
+                </div>
+              } @else if (leads().length === 0) {
+                <div class="theme-card flex flex-col items-center gap-2 bg-white p-10 text-center dark:bg-gray-900">
+                  <p class="text-sm text-gray-500 dark:text-gray-400">No leads for this customer yet.</p>
+                </div>
+              } @else {
+                <div class="theme-card overflow-hidden bg-white dark:bg-gray-900">
+                  <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                      <thead class="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-800 dark:text-gray-400">
+                        <tr>
+                          <th class="px-4 py-2 font-medium">Lead</th>
+                          <th class="px-4 py-2 font-medium">Status</th>
+                          <th class="px-4 py-2 font-medium">Owner</th>
+                          <th class="px-4 py-2 text-right font-medium">Value</th>
+                          <th class="px-4 py-2"></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (lead of leads(); track lead.id) {
+                          <tr class="border-t border-gray-100 dark:border-gray-800">
+                            <td class="px-4 py-2">
+                              <span class="font-medium text-gray-900 dark:text-gray-100">{{ lead.leadName }}</span>
+                              <span class="ml-1 font-mono text-xs text-gray-400">{{ lead.leadNumber }}</span>
+                            </td>
+                            <td class="px-4 py-2">{{ lead.statusName || '—' }}</td>
+                            <td class="px-4 py-2 text-gray-500 dark:text-gray-400">—</td>
+                            <td class="px-4 py-2 text-right tabular-nums">{{ lead.expectedValue ? ('₹' + lead.expectedValue) : '—' }}</td>
+                            <td class="px-4 py-2 text-right">
+                              <a [routerLink]="['/leads', lead.id]" class="text-gray-400 hover:text-accent" aria-label="View lead"><mat-icon class="text-[18px]">visibility</mat-icon></a>
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              }
+            </div>
+          </mat-tab>
+
+          <mat-tab label="Opportunities">
+            <div class="flex flex-col gap-4 pt-4">
+              @if (!opportunitiesLoaded()) {
+                <div class="flex items-center justify-center gap-3 py-10">
+                  <mat-spinner diameter="28" />
+                </div>
+              } @else if (opportunities().length === 0) {
+                <div class="theme-card flex flex-col items-center gap-2 bg-white p-10 text-center dark:bg-gray-900">
+                  <p class="text-sm text-gray-500 dark:text-gray-400">No opportunities for this customer yet.</p>
+                </div>
+              } @else {
+                <div class="theme-card overflow-hidden bg-white dark:bg-gray-900">
+                  <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                      <thead class="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-800 dark:text-gray-400">
+                        <tr>
+                          <th class="px-4 py-2 font-medium">Opportunity</th>
+                          <th class="px-4 py-2 text-right font-medium">Value</th>
+                          <th class="px-4 py-2 text-right font-medium">Probability</th>
+                          <th class="px-4 py-2"></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (opp of opportunities(); track opp.id) {
+                          <tr class="border-t border-gray-100 dark:border-gray-800">
+                            <td class="px-4 py-2">
+                              <span class="font-medium text-gray-900 dark:text-gray-100">{{ opp.opportunityName }}</span>
+                              <span class="ml-1 font-mono text-xs text-gray-400">{{ opp.opportunityNumber }}</span>
+                            </td>
+                            <td class="px-4 py-2 text-right tabular-nums">₹{{ opp.expectedValue }}</td>
+                            <td class="px-4 py-2 text-right tabular-nums">{{ opp.probabilityPercent }}%</td>
+                            <td class="px-4 py-2 text-right">
+                              <a [routerLink]="['/crm/opportunities', opp.id]" class="text-gray-400 hover:text-accent" aria-label="View opportunity"><mat-icon class="text-[18px]">visibility</mat-icon></a>
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              }
+            </div>
+          </mat-tab>
+        </mat-tab-group>
+      }
+    }
+  }
+</div>

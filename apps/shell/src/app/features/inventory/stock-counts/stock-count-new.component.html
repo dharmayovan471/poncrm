@@ -1,0 +1,108 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb
+    [items]="[
+      { label: 'Dashboard', route: '/dashboard' },
+      { label: 'Inventory' },
+      { label: 'Physical Stock Count', route: '/inventory/stock-counts' },
+      { label: 'New Count' },
+    ]"
+  />
+
+  <h1 class="text-page-title">New Physical Stock Count</h1>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading...</span>
+      </div>
+    }
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn-secondary" (click)="cancel()">Back to Counts</button>
+      </div>
+    }
+    @case ('ready') {
+      <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4 pb-20">
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Count Sheet</h2>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <label class="form-label" for="countDate">Count date<span class="form-required">*</span></label>
+              <input id="countDate" type="date" class="form-input" formControlName="countDate" />
+              @if (fieldError(form.get('countDate')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="warehouseId">Warehouse<span class="form-required">*</span></label>
+              <select id="warehouseId" class="form-select" formControlName="warehouseId" (change)="onWarehouseChanged()">
+                <option value="">Select a warehouse</option>
+                @for (warehouse of warehouses(); track warehouse.id) {
+                  <option [value]="warehouse.id">{{ warehouse.name }}</option>
+                }
+              </select>
+              @if (fieldError(form.get('warehouseId')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div class="flex items-end">
+              <label class="flex items-center gap-2 pb-2 text-sm">
+                <input type="checkbox" formControlName="blindCount" class="h-4 w-4 accent-[var(--app-accent)]" />
+                Blind count — hide the system quantity until each line is submitted
+              </label>
+            </div>
+            @if (zones().length > 0) {
+              <div>
+                <label class="form-label" for="zoneId">Zone <span class="font-normal text-gray-400">(optional — narrows the sheet)</span></label>
+                <select id="zoneId" class="form-select" formControlName="zoneId" (change)="onZoneChanged()">
+                  <option value="">Whole warehouse</option>
+                  @for (zone of zones(); track zone.id) {
+                    <option [value]="zone.id">{{ zone.code }} — {{ zone.name }}</option>
+                  }
+                </select>
+              </div>
+              <div>
+                <label class="form-label" for="binId">Bin <span class="font-normal text-gray-400">(optional — one bin only)</span></label>
+                <select id="binId" class="form-select" formControlName="binId">
+                  <option value="">{{ form.get('zoneId')?.value ? 'Whole zone' : 'Whole warehouse' }}</option>
+                  @for (bin of bins(); track bin.id) {
+                    <option [value]="bin.id">{{ bin.locationCode }}</option>
+                  }
+                </select>
+              </div>
+            }
+            <div class="md:col-span-2">
+              <label class="form-label" for="remarks">Remarks</label>
+              <textarea id="remarks" rows="2" class="form-input" formControlName="remarks" placeholder="Reason for this count, team, shift..."></textarea>
+            </div>
+          </div>
+
+          <div class="mt-4 flex items-start gap-2 rounded-md border-l-4 border-blue-400 bg-blue-50 p-3 text-sm text-blue-800 dark:bg-blue-900/30 dark:text-blue-200">
+            <mat-icon class="text-[18px]">ac_unit</mat-icon>
+            <span>
+              Opening the sheet lists every product currently holding stock in the warehouse and freezes its quantity at that moment.
+              Stock that moves while you count will not change the variance recorded here.
+            </span>
+          </div>
+        </div>
+
+        <div class="fixed bottom-0 left-0 right-0 z-10 flex items-center justify-end gap-2 border-t border-gray-200 bg-white px-6 py-3 dark:border-gray-800 dark:bg-gray-900">
+          <button type="button" class="btn-secondary" (click)="cancel()">Cancel</button>
+          <button type="submit" class="btn-primary" [disabled]="saving()">
+            @if (saving()) {
+              <mat-spinner diameter="16" />
+            } @else {
+              <mat-icon>ac_unit</mat-icon>
+            }
+            Open &amp; Freeze Sheet
+          </button>
+        </div>
+      </form>
+    }
+  }
+</div>

@@ -1,0 +1,127 @@
+<div class="flex flex-col gap-4">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <label class="form-field-icon w-full sm:w-72">
+      <mat-icon>search</mat-icon>
+      <input
+        type="search"
+        class="form-input"
+        placeholder="Search by name or code..."
+        [value]="searchTerm()"
+        (input)="onSearchInput($any($event.target).value)"
+      />
+    </label>
+    <button class="btn-primary" type="button" (click)="startCreate()">
+      <mat-icon>add</mat-icon>
+      Add {{ title }}
+    </button>
+  </div>
+
+  @if (editing() !== undefined) {
+    <div class="theme-card bg-white p-5 dark:bg-gray-900">
+      <h3 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">
+        {{ editing() ? 'Edit' : 'New' }} {{ title.toLowerCase() }}
+      </h3>
+      <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4">
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div>
+            <label class="form-label" for="masterCode">Code<span class="form-required">*</span></label>
+            <input id="masterCode" class="form-input" [class.has-error]="hasError('code')" formControlName="code" />
+            @if (fieldError(form.get('code')); as message) {
+              <p class="form-error-text">{{ message }}</p>
+            }
+          </div>
+          <div>
+            <label class="form-label" for="masterName">Name<span class="form-required">*</span></label>
+            <input id="masterName" class="form-input" [class.has-error]="hasError('name')" formControlName="name" />
+            @if (fieldError(form.get('name')); as message) {
+              <p class="form-error-text">{{ message }}</p>
+            }
+          </div>
+
+          @if (hasParent) {
+            <div>
+              <label class="form-label" for="masterParent">Parent</label>
+              <select id="masterParent" class="form-select" formControlName="parentId">
+                <option value="">None (top level)</option>
+                @for (option of parentOptions(); track option.id) {
+                  <option [value]="option.id">{{ option.name }}</option>
+                }
+              </select>
+            </div>
+          }
+
+          @if (hasRate) {
+            <div>
+              <label class="form-label" for="masterRate">Rate %</label>
+              <input id="masterRate" type="number" min="0" max="100" step="0.01" class="form-input" [class.has-error]="hasError('ratePercent')" formControlName="ratePercent" />
+              @if (fieldError(form.get('ratePercent')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+          }
+
+          <div [class.md:col-span-2]="!hasParent && !hasRate">
+            <label class="form-label" for="masterDescription">Description</label>
+            <input id="masterDescription" class="form-input" formControlName="description" />
+          </div>
+
+          <div class="flex items-end">
+            <label class="flex items-center gap-2 pb-2 text-sm">
+              <input type="checkbox" formControlName="isActive" class="h-4 w-4 accent-[var(--app-accent)]" />
+              Active
+            </label>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <button type="submit" class="btn-primary" [disabled]="saving()">
+            {{ editing() ? 'Save Changes' : 'Create' }}
+          </button>
+          <button type="button" class="btn-tertiary" (click)="cancelEdit()" [disabled]="saving()">Cancel</button>
+        </div>
+      </form>
+    </div>
+  }
+
+  <app-data-table
+    [columns]="columns()"
+    [rows]="rows()"
+    [loading]="loading()"
+    [total]="total()"
+    [page]="page()"
+    [pageSize]="pageSize()"
+    [rowClickable]="true"
+    emptyIcon="category"
+    [emptyMessage]="'No entries yet. Add your first ' + title.toLowerCase() + '.'"
+    (pageChange)="onPageChange($event)"
+    (rowClick)="startEdit($event)"
+  >
+    <ng-template appDataTableCell="name" let-row>
+      <span class="font-medium text-gray-900 dark:text-gray-100">{{ row.name }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="parentId" let-row>{{ parentName(row.parentId) }}</ng-template>
+    <ng-template appDataTableCell="ratePercent" let-row>{{ row.ratePercent ?? '—' }}</ng-template>
+    <ng-template appDataTableCell="isActive" let-row>
+      @if (row.isActive) {
+        <span class="rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-700 dark:bg-green-900/40 dark:text-green-300">Active</span>
+      } @else {
+        <span class="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">Inactive</span>
+      }
+    </ng-template>
+    <ng-template appDataTableCell="actions" let-row>
+      <button mat-icon-button type="button" class="row-action" [matMenuTriggerFor]="rowMenu" (click)="$event.stopPropagation()" aria-label="Row actions">
+        <mat-icon>more_vert</mat-icon>
+      </button>
+      <mat-menu #rowMenu="matMenu">
+        <button mat-menu-item type="button" (click)="startEdit(row, $event)">
+          <mat-icon>edit</mat-icon>
+          <span>Edit</span>
+        </button>
+        <button mat-menu-item type="button" class="text-red-600!" (click)="remove(row, $event)">
+          <mat-icon class="text-red-600!">delete</mat-icon>
+          <span>Delete</span>
+        </button>
+      </mat-menu>
+    </ng-template>
+  </app-data-table>
+</div>

@@ -1,0 +1,217 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'Warehouse' }]" />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Warehouse Dashboard</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">Monitor stock, capacity and warehouse activity.</p>
+    </div>
+    <button type="button" class="btn-secondary btn-sm" (click)="load()">
+      <mat-icon>refresh</mat-icon>
+      Refresh
+    </button>
+  </div>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading...</span>
+      </div>
+    }
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn-secondary" (click)="load()">Retry</button>
+      </div>
+    }
+    @case ('ready') {
+      @if (data(); as d) {
+        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+          <a routerLink="/purchase/warehouses" class="theme-card stat-card kpi-card bg-white text-left dark:bg-gray-900">
+            <span class="flex items-center gap-2">
+              <span class="stat-icon bg-primary/10 text-primary"><mat-icon class="!text-[16px]">warehouse</mat-icon></span>
+              <span class="text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Warehouses</span>
+            </span>
+            <span class="mt-1.5 block text-xl font-semibold leading-tight tabular-nums text-gray-900 dark:text-gray-100">{{ d.kpis.totalWarehouses }}</span>
+          </a>
+
+          <a routerLink="/inventory/locations" class="theme-card stat-card kpi-card bg-white text-left dark:bg-gray-900">
+            <span class="flex items-center gap-2">
+              <span class="stat-icon bg-primary/10 text-primary"><mat-icon class="!text-[16px]">grid_view</mat-icon></span>
+              <span class="text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Total Bins</span>
+            </span>
+            <span class="mt-1.5 block text-xl font-semibold leading-tight tabular-nums text-gray-900 dark:text-gray-100">{{ d.kpis.totalBins }}</span>
+          </a>
+
+          <div class="theme-card stat-card kpi-card bg-white text-left dark:bg-gray-900">
+            <span class="flex items-center gap-2">
+              <span class="stat-icon bg-purple-100 text-purple-600 dark:bg-purple-900/40 dark:text-purple-300"><mat-icon class="!text-[16px]">donut_large</mat-icon></span>
+              <span class="text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Capacity Utilization</span>
+            </span>
+            <span class="mt-1.5 block text-xl font-semibold leading-tight tabular-nums text-gray-900 dark:text-gray-100">{{ d.kpis.capacityUtilizationPercent }}%</span>
+          </div>
+
+          <div class="theme-card stat-card kpi-card bg-white text-left dark:bg-gray-900">
+            <span class="flex items-center gap-2">
+              <span class="stat-icon bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-300"><mat-icon class="!text-[16px]">science</mat-icon></span>
+              <span class="text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">QC Hold Quantity</span>
+            </span>
+            <span class="mt-1.5 block text-xl font-semibold leading-tight tabular-nums text-gray-900 dark:text-gray-100">{{ d.kpis.qcHoldQuantity }}</span>
+          </div>
+
+          <a routerLink="/warehouse/putaway" class="theme-card stat-card kpi-card bg-white text-left dark:bg-gray-900">
+            <span class="flex items-center gap-2">
+              <span class="stat-icon bg-amber-100 text-amber-600 dark:bg-amber-900/40 dark:text-amber-300"><mat-icon class="!text-[16px]">move_to_inbox</mat-icon></span>
+              <span class="text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Pending Putaway</span>
+            </span>
+            <span class="mt-1.5 block text-xl font-semibold leading-tight tabular-nums text-gray-900 dark:text-gray-100">{{ d.kpis.pendingPutawayTasks }}</span>
+          </a>
+
+          <a routerLink="/warehouse/picking" class="theme-card stat-card kpi-card bg-white text-left dark:bg-gray-900">
+            <span class="flex items-center gap-2">
+              <span class="stat-icon bg-amber-100 text-amber-600 dark:bg-amber-900/40 dark:text-amber-300"><mat-icon class="!text-[16px]">outbox</mat-icon></span>
+              <span class="text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Pending Picking</span>
+            </span>
+            <span class="mt-1.5 block text-xl font-semibold leading-tight tabular-nums text-gray-900 dark:text-gray-100">{{ d.kpis.pendingPickingTasks }}</span>
+          </a>
+
+          <a routerLink="/inventory/transfers" class="theme-card stat-card kpi-card bg-white text-left dark:bg-gray-900">
+            <span class="flex items-center gap-2">
+              <span class="stat-icon bg-primary/10 text-primary"><mat-icon class="!text-[16px]">swap_horiz</mat-icon></span>
+              <span class="text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Pending Transfers</span>
+            </span>
+            <span class="mt-1.5 block text-xl font-semibold leading-tight tabular-nums text-gray-900 dark:text-gray-100">{{ d.kpis.pendingStockTransfers }}</span>
+          </a>
+
+          <a routerLink="/inventory/stock-counts" class="theme-card stat-card kpi-card bg-white text-left dark:bg-gray-900">
+            <span class="flex items-center gap-2">
+              <span class="stat-icon bg-primary/10 text-primary"><mat-icon class="!text-[16px]">fact_check</mat-icon></span>
+              <span class="text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Open Cycle Counts</span>
+            </span>
+            <span class="mt-1.5 block text-xl font-semibold leading-tight tabular-nums text-gray-900 dark:text-gray-100">{{ d.kpis.openCycleCounts }}</span>
+          </a>
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div class="theme-card bg-white p-4 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-3 border-b border-gray-100 pb-2 dark:border-gray-800">Warehouse Utilization</h2>
+            @if (d.warehouseUtilization.length === 0) {
+              <p class="py-6 text-center text-sm text-gray-400">No warehouses configured.</p>
+            } @else {
+              <div class="flex flex-col gap-3">
+                @for (w of d.warehouseUtilization; track w.warehouseId) {
+                  <div>
+                    <div class="mb-1 flex items-center justify-between text-sm">
+                      <span class="font-medium text-gray-900 dark:text-gray-100">{{ w.warehouseName }}</span>
+                      <span class="text-xs text-gray-500 dark:text-gray-400">{{ w.occupiedBins }}/{{ w.totalBins }} bins · {{ w.utilizationPercent }}%</span>
+                    </div>
+                    <div class="h-1.5 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                      <div class="h-full rounded-full bg-[var(--app-accent)]" [style.width.%]="w.utilizationPercent"></div>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+
+            @if (d.businessType !== 'TRADING' && d.stockByWarehouseType.length > 0) {
+              <h3 class="text-section-heading mb-2 mt-5 border-b border-gray-100 pb-2 dark:border-gray-800">Stock by Warehouse Type</h3>
+              <div class="flex flex-col gap-1.5">
+                @for (row of d.stockByWarehouseType; track row.warehouseType) {
+                  <div class="flex items-center justify-between text-sm">
+                    <span class="text-gray-600 dark:text-gray-300">{{ row.warehouseType.replace('_', ' ') }}</span>
+                    <span class="tabular-nums text-gray-900 dark:text-gray-100">{{ row.stockValue | number: '1.0-0' }}</span>
+                  </div>
+                }
+              </div>
+            }
+
+            <div class="mb-2 mt-5 flex items-center justify-between border-b border-gray-100 pb-2 dark:border-gray-800">
+              <h3 class="text-section-heading">Slow-moving Stock by Location</h3>
+              <label class="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+                No movement in
+                <input
+                  type="number"
+                  min="1"
+                  class="form-input form-input-sm w-16"
+                  [ngModel]="slowMovingThresholdDays()"
+                  (ngModelChange)="slowMovingThresholdDays.set($event)"
+                  (change)="load()"
+                />
+                days
+              </label>
+            </div>
+            @if (d.slowMovingStock.length === 0) {
+              <p class="py-6 text-center text-sm text-gray-400">Nothing has sat still for {{ d.slowMovingThresholdDays }}+ days.</p>
+            } @else {
+              <div class="flex flex-col gap-1.5">
+                @for (row of d.slowMovingStock; track row.binId + row.productId) {
+                  <div class="flex items-center justify-between text-sm">
+                    <span class="flex flex-col">
+                      <span class="font-mono text-xs text-gray-500 dark:text-gray-400">{{ row.locationCode }}</span>
+                      <span class="text-gray-700 dark:text-gray-300">{{ row.productName }}</span>
+                    </span>
+                    <span class="text-right">
+                      <span class="tabular-nums text-gray-900 dark:text-gray-100">{{ row.quantity }}</span>
+                      <span class="block text-[11px] text-gray-400">since {{ relativeAge(row.lastMovedAt) }}</span>
+                    </span>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="theme-card bg-white p-4 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-3 border-b border-gray-100 pb-2 dark:border-gray-800">Pending Tasks Queue</h2>
+            @if (d.pendingPutawayQueue.length === 0 && d.pendingPickQueue.length === 0) {
+              <p class="py-6 text-center text-sm text-gray-400">No pending putaway or pick tasks.</p>
+            } @else {
+              <div class="flex flex-col gap-1.5">
+                @for (task of d.pendingPutawayQueue; track task.id) {
+                  <div class="flex items-center justify-between rounded-md px-2 py-1.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-800/60">
+                    <span class="flex items-center gap-2">
+                      <mat-icon class="text-[16px] text-amber-500">move_to_inbox</mat-icon>
+                      <span>Putaway · {{ task.sourceDocNumber }}</span>
+                    </span>
+                    <span class="text-xs text-gray-400">{{ relativeAge(task.createdAt) }}</span>
+                  </div>
+                }
+                @for (task of d.pendingPickQueue; track task.id) {
+                  <div class="flex items-center justify-between rounded-md px-2 py-1.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-800/60">
+                    <span class="flex items-center gap-2">
+                      <mat-icon class="text-[16px] text-amber-500">outbox</mat-icon>
+                      <span>Pick · {{ task.sourceDocNumber }}</span>
+                    </span>
+                    <span class="text-xs text-gray-400">{{ relativeAge(task.createdAt) }}</span>
+                  </div>
+                }
+              </div>
+            }
+
+            <h3 class="text-section-heading mb-2 mt-5 border-b border-gray-100 pb-2 dark:border-gray-800">Recent Activity</h3>
+            @if (d.recentActivity.length === 0) {
+              <p class="py-6 text-center text-sm text-gray-400">No completed putaway activity yet.</p>
+            } @else {
+              <div class="flex flex-col gap-1.5">
+                @for (row of d.recentActivity; track row.id) {
+                  <div class="flex items-center justify-between rounded-md px-2 py-1.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-800/60">
+                    <span class="flex items-center gap-2">
+                      <mat-icon class="text-[16px] text-green-500">check_circle</mat-icon>
+                      <span>{{ row.kind }} · {{ row.docNumber }}</span>
+                    </span>
+                    @if (row.at) {
+                      <span class="text-xs text-gray-400">{{ relativeAge(row.at) }}</span>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </div>
+      }
+    }
+  }
+</div>

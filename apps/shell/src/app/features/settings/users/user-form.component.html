@@ -1,0 +1,183 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb
+    [items]="[
+      { label: 'Dashboard', route: '/dashboard' },
+      { label: 'Settings' },
+      { label: 'Users', route: '/settings/users' },
+      { label: isEdit ? (firstName() + ' ' + lastName()) : 'New User' },
+    ]"
+  />
+
+  <h1 class="text-page-title">{{ isEdit ? 'Edit User' : 'New User' }}</h1>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading...</span>
+      </div>
+    }
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn-secondary" (click)="cancel()">Back to Users</button>
+      </div>
+    }
+    @case ('ready') {
+      @if (isEdit) {
+        <div class="flex items-center gap-3">
+          <span
+            class="rounded-full px-2 py-0.5 text-[11px] font-medium"
+            [class]="isActive()
+              ? 'bg-green-50 text-green-700 dark:bg-green-900/40 dark:text-green-300'
+              : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300'"
+          >
+            {{ isActive() ? 'Active' : 'Inactive' }}
+          </span>
+          @if (can(P.USER_MANAGE)) {
+            @if (isSelf) {
+              <span class="text-xs text-gray-400">You cannot deactivate your own account.</span>
+            } @else {
+              <button type="button" class="btn-secondary" (click)="toggleActive()">
+                {{ isActive() ? 'Deactivate' : 'Reactivate' }}
+              </button>
+            }
+          }
+        </div>
+      }
+
+      <div class="theme-card bg-white p-5 dark:bg-gray-900">
+        <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Details</h2>
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div>
+            <label class="form-label" for="firstName">First name<span class="form-required">*</span></label>
+            <input id="firstName" class="form-input" [ngModel]="firstName()" (ngModelChange)="firstName.set($event)" />
+            @if (fieldErrors()['firstName']; as message) { <p class="form-error-text">{{ message }}</p> }
+          </div>
+          <div>
+            <label class="form-label" for="lastName">Last name<span class="form-required">*</span></label>
+            <input id="lastName" class="form-input" [ngModel]="lastName()" (ngModelChange)="lastName.set($event)" />
+            @if (fieldErrors()['lastName']; as message) { <p class="form-error-text">{{ message }}</p> }
+          </div>
+          <div>
+            <label class="form-label" for="email">Email<span class="form-required">*</span></label>
+            <input
+              id="email"
+              type="email"
+              class="form-input"
+              [ngModel]="email()"
+              (ngModelChange)="email.set($event)"
+              [disabled]="isEdit"
+            />
+            @if (fieldErrors()['email']; as message) { <p class="form-error-text">{{ message }}</p> }
+            @if (isEdit) { <p class="form-helper">Fixed once the account exists.</p> }
+          </div>
+          <div>
+            <label class="form-label" for="phone">Phone</label>
+            <input id="phone" class="form-input" [ngModel]="phone()" (ngModelChange)="phone.set($event)" />
+          </div>
+
+          @if (!isEdit) {
+            <div class="md:col-span-2">
+              <label class="form-label" for="password">Password<span class="form-required">*</span></label>
+              <input id="password" type="password" class="form-input" [ngModel]="password()" (ngModelChange)="password.set($event)" />
+              @if (fieldErrors()['password']; as message) {
+                <p class="form-error-text">{{ message }}</p>
+              } @else {
+                <p class="form-helper">At least 8 characters, with upper, lower, a number and a symbol.</p>
+              }
+            </div>
+          }
+        </div>
+
+        @if (can(P.USER_MANAGE)) {
+          <div class="mt-4 flex justify-end">
+            <button type="button" class="btn-primary" [disabled]="saving()" (click)="saveDetails()">
+              @if (saving()) { <mat-spinner diameter="18" /> } @else { <mat-icon>save</mat-icon> }
+              {{ isEdit ? 'Save Details' : 'Create User' }}
+            </button>
+          </div>
+        }
+      </div>
+
+      @if (isEdit) {
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Roles</h2>
+          @if (roles().length === 0) {
+            <p class="text-sm text-gray-500 dark:text-gray-400">No roles have been created yet.</p>
+          } @else {
+            <div class="flex flex-wrap gap-2">
+              @for (role of roles(); track role.id) {
+                <label
+                  class="flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm"
+                  [class]="roleChecked(role.id)
+                    ? 'border-[var(--app-accent)] bg-[var(--app-accent)]/10 text-[var(--app-accent)]'
+                    : 'border-gray-300 text-gray-600 dark:border-gray-600 dark:text-gray-300'"
+                >
+                  <input
+                    type="checkbox"
+                    class="form-checkbox"
+                    [checked]="roleChecked(role.id)"
+                    (change)="toggleRole(role.id)"
+                    [disabled]="isSelf && role.code === 'TENANT_ADMIN'"
+                  />
+                  {{ role.name }}
+                </label>
+              }
+            </div>
+            @if (isSelf) {
+              <p class="mt-2 text-xs text-gray-400">You cannot remove your own administrator role.</p>
+            }
+          }
+
+          @if (can(P.USER_MANAGE)) {
+            <div class="mt-4 flex justify-end">
+              <button type="button" class="btn-primary" [disabled]="savingRoles()" (click)="saveRoles()">
+                @if (savingRoles()) { <mat-spinner diameter="18" /> } @else { <mat-icon>save</mat-icon> }
+                Save Roles
+              </button>
+            </div>
+          }
+        </div>
+
+        @if (can(P.USER_MANAGE)) {
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <div class="flex items-center justify-between border-b border-gray-100 pb-2 dark:border-gray-800">
+              <h2 class="text-section-heading">Password</h2>
+              <button type="button" class="btn-secondary" (click)="showPasswordReset.set(!showPasswordReset())">
+                Reset Password
+              </button>
+            </div>
+            @if (showPasswordReset()) {
+              <div class="mt-4 flex flex-wrap items-end gap-3">
+                <div class="min-w-64 flex-1">
+                  <label class="form-label" for="newPassword">New password</label>
+                  <input
+                    id="newPassword"
+                    type="password"
+                    class="form-input"
+                    [ngModel]="newPassword()"
+                    (ngModelChange)="newPassword.set($event)"
+                  />
+                </div>
+                <button type="button" class="btn-primary" [disabled]="resettingPassword()" (click)="submitPasswordReset()">
+                  Set Password
+                </button>
+              </div>
+              <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                They will need to sign in with this new password. It is never shown again after this.
+              </p>
+            }
+          </div>
+        }
+      }
+
+      <div class="flex justify-end">
+        <button type="button" class="btn-secondary" (click)="cancel()">Back to Users</button>
+      </div>
+    }
+  }
+</div>

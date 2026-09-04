@@ -1,0 +1,102 @@
+<div class="flex flex-col gap-4">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="inline-flex rounded-lg border border-gray-200 p-1 dark:border-gray-800">
+      <button type="button" class="rounded-md px-3 py-1.5 text-sm font-medium" [class.bg-gray-900]="entity() === 'holidays'" [class.text-white]="entity() === 'holidays'" (click)="switchEntity('holidays')">Holidays</button>
+      <button type="button" class="rounded-md px-3 py-1.5 text-sm font-medium" [class.bg-gray-900]="entity() === 'salary-components'" [class.text-white]="entity() === 'salary-components'" (click)="switchEntity('salary-components')">Salary Components</button>
+    </div>
+    <button class="btn-primary" type="button" (click)="startCreate()">
+      <mat-icon>add</mat-icon>
+      Add {{ entity() === 'holidays' ? 'Holiday' : 'Salary Component' }}
+    </button>
+  </div>
+
+  @if (editing() !== undefined) {
+    <div class="theme-card bg-white p-5 dark:bg-gray-900">
+      @if (entity() === 'holidays') {
+        <form [formGroup]="holidayForm" (ngSubmit)="submit()" class="flex flex-col gap-4">
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div>
+              <label class="form-label" for="holidayName">Name<span class="form-required">*</span></label>
+              <input id="holidayName" class="form-input" formControlName="name" />
+              @if (fieldError(holidayForm.get('name')); as message) { <p class="form-error-text">{{ message }}</p> }
+            </div>
+            <div>
+              <label class="form-label" for="holidayDate">Date<span class="form-required">*</span></label>
+              <input id="holidayDate" type="date" class="form-input" formControlName="holidayDate" />
+              @if (fieldError(holidayForm.get('holidayDate')); as message) { <p class="form-error-text">{{ message }}</p> }
+            </div>
+            <div class="flex items-end gap-4">
+              <label class="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" formControlName="isRecurringYearly" class="h-4 w-4 accent-[var(--app-accent)]" /> Recurs yearly</label>
+              <label class="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" formControlName="isActive" class="h-4 w-4 accent-[var(--app-accent)]" /> Active</label>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <button type="submit" class="btn-primary" [disabled]="saving()">{{ editing() ? 'Save Changes' : 'Create' }}</button>
+            <button type="button" class="btn-tertiary" (click)="cancelEdit()" [disabled]="saving()">Cancel</button>
+          </div>
+        </form>
+      }
+      @if (entity() === 'salary-components') {
+        <form [formGroup]="salaryComponentForm" (ngSubmit)="submit()" class="flex flex-col gap-4">
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div>
+              <label class="form-label" for="scCode">Code<span class="form-required">*</span></label>
+              <input id="scCode" class="form-input" formControlName="code" />
+              @if (fieldError(salaryComponentForm.get('code')); as message) { <p class="form-error-text">{{ message }}</p> }
+            </div>
+            <div>
+              <label class="form-label" for="scName">Name<span class="form-required">*</span></label>
+              <input id="scName" class="form-input" formControlName="name" />
+              @if (fieldError(salaryComponentForm.get('name')); as message) { <p class="form-error-text">{{ message }}</p> }
+            </div>
+            <div>
+              <label class="form-label" for="scType">Type</label>
+              <select id="scType" class="form-select" formControlName="componentType">
+                @for (t of salaryComponentTypes; track t) { <option [value]="t">{{ t }}</option> }
+              </select>
+            </div>
+            <div class="flex items-end">
+              <label class="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" formControlName="isActive" class="h-4 w-4 accent-[var(--app-accent)]" /> Active</label>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <button type="submit" class="btn-primary" [disabled]="saving()">{{ editing() ? 'Save Changes' : 'Create' }}</button>
+            <button type="button" class="btn-tertiary" (click)="cancelEdit()" [disabled]="saving()">Cancel</button>
+          </div>
+        </form>
+      }
+    </div>
+  }
+
+  @if (entity() === 'holidays') {
+    <app-data-table [columns]="holidayColumns" [rows]="holidayRows()" [loading]="loading()" [total]="holidayTotal()" [page]="page()" [pageSize]="10" [rowClickable]="true" emptyIcon="event" emptyMessage="No holidays yet." (pageChange)="onPageChange($event)" (rowClick)="startEdit($event)">
+      <ng-template appDataTableCell="isRecurringYearly" let-row>{{ row.isRecurringYearly ? 'Yes' : 'No' }}</ng-template>
+      <ng-template appDataTableCell="isActive" let-row>
+        @if (row.isActive) { <span class="rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-700 dark:bg-green-900/40 dark:text-green-300">Active</span> }
+        @else { <span class="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">Inactive</span> }
+      </ng-template>
+      <ng-template appDataTableCell="actions" let-row>
+        <button mat-icon-button type="button" class="row-action" [matMenuTriggerFor]="rowMenu" (click)="$event.stopPropagation()" aria-label="Row actions"><mat-icon>more_vert</mat-icon></button>
+        <mat-menu #rowMenu="matMenu">
+          <button mat-menu-item type="button" (click)="startEdit(row, $event)"><mat-icon>edit</mat-icon><span>Edit</span></button>
+          <button mat-menu-item type="button" class="text-red-600!" (click)="remove(row, $event)"><mat-icon class="text-red-600!">delete</mat-icon><span>Delete</span></button>
+        </mat-menu>
+      </ng-template>
+    </app-data-table>
+  }
+  @if (entity() === 'salary-components') {
+    <app-data-table [columns]="salaryComponentColumns" [rows]="salaryComponentRows()" [loading]="loading()" [total]="salaryComponentTotal()" [page]="page()" [pageSize]="10" [rowClickable]="true" emptyIcon="payments" emptyMessage="No salary components yet." (pageChange)="onPageChange($event)" (rowClick)="startEdit($event)">
+      <ng-template appDataTableCell="isActive" let-row>
+        @if (row.isActive) { <span class="rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-700 dark:bg-green-900/40 dark:text-green-300">Active</span> }
+        @else { <span class="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">Inactive</span> }
+      </ng-template>
+      <ng-template appDataTableCell="actions" let-row>
+        <button mat-icon-button type="button" class="row-action" [matMenuTriggerFor]="rowMenu" (click)="$event.stopPropagation()" aria-label="Row actions"><mat-icon>more_vert</mat-icon></button>
+        <mat-menu #rowMenu="matMenu">
+          <button mat-menu-item type="button" (click)="startEdit(row, $event)"><mat-icon>edit</mat-icon><span>Edit</span></button>
+          <button mat-menu-item type="button" class="text-red-600!" (click)="remove(row, $event)"><mat-icon class="text-red-600!">delete</mat-icon><span>Delete</span></button>
+        </mat-menu>
+      </ng-template>
+    </app-data-table>
+  }
+</div>

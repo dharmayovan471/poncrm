@@ -1,0 +1,68 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'Purchase' }, { label: 'Purchase Orders' }]" />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Purchase Orders</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">Raise, approve and track orders placed with suppliers.</p>
+    </div>
+    <button class="btn-primary" type="button" (click)="createOrder()">
+      <mat-icon>add</mat-icon>
+      New Purchase Order
+    </button>
+  </div>
+
+  <div class="theme-card flex flex-col gap-3 bg-white p-4 dark:bg-gray-900 lg:flex-row lg:items-center lg:justify-between">
+    <label class="form-field-icon w-full lg:w-80">
+      <mat-icon>search</mat-icon>
+      <input
+        type="search"
+        class="form-input"
+        placeholder="Search by PO number or supplier..."
+        [value]="searchTerm()"
+        (input)="onSearchInput($any($event.target).value)"
+      />
+    </label>
+
+    <select
+      class="form-select form-select-sm w-auto"
+      aria-label="Filter by status"
+      [value]="status()"
+      (change)="status.set($any($event.target).value); onFilterChange()"
+    >
+      <option value="">Status: All</option>
+      @for (option of poStatuses; track option) {
+        <option [value]="option">{{ option }}</option>
+      }
+    </select>
+  </div>
+
+  <app-data-table
+    [columns]="columns"
+    [rows]="rows()"
+    [loading]="loading()"
+    [total]="total()"
+    [page]="page()"
+    [pageSize]="pageSize()"
+    [rowClickable]="true"
+    emptyIcon="receipt_long"
+    emptyMessage="No purchase orders yet. Create one to start buying."
+    (pageChange)="onPageChange($event)"
+    (sortChange)="onSortChange($event)"
+    (rowClick)="onRowClick($event)"
+  >
+    <ng-template appDataTableCell="poNumber" let-row>
+      <span class="font-medium text-gray-900 dark:text-gray-100">{{ row.poNumber }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="poDate" let-row>{{ row.poDate | date: 'mediumDate' }}</ng-template>
+    <ng-template appDataTableCell="expectedDeliveryDate" let-row>
+      {{ row.expectedDeliveryDate ? (row.expectedDeliveryDate | date: 'mediumDate') : '—' }}
+    </ng-template>
+    <ng-template appDataTableCell="grandTotal" let-row>
+      <span class="font-medium">{{ row.currency }} {{ row.grandTotal }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="status" let-row>
+      <app-status-chip [status]="row.status" variant="po-status" />
+    </ng-template>
+  </app-data-table>
+</div>

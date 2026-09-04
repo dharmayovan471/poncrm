@@ -1,0 +1,101 @@
+<nav class="nav-row" (mouseleave)="scheduleClose()" (mouseenter)="cancelClose()">
+  @for (item of navItems(); track item.label) {
+    @if (item.disabled) {
+      <span class="nav-pill nav-pill-disabled" matTooltip="Coming soon" matTooltipPosition="below">
+        <mat-icon>{{ item.icon }}</mat-icon>
+        <span class="nav-pill-label">{{ item.label }}</span>
+      </span>
+    } @else if (item.groups) {
+      <!-- Hover opens the panel; focus does too, so the panel is reachable by keyboard.
+           Clicking still navigates to the module's landing route. -->
+      <div class="nav-item" (mouseenter)="openMenuFor(item.label)">
+        @if (item.route) {
+          <a
+            class="nav-pill"
+            [routerLink]="item.route"
+            routerLinkActive="nav-pill-active"
+            aria-haspopup="true"
+            [attr.aria-label]="item.label"
+            [attr.aria-expanded]="openMenu() === item.label"
+            [matTooltip]="item.label"
+            matTooltipPosition="below"
+            matTooltipShowDelay="400"
+            (focus)="openMenuFor(item.label)"
+            (click)="closeMenu()"
+          >
+            <mat-icon>{{ item.icon }}</mat-icon>
+            <span class="nav-pill-label">{{ item.label }}</span>
+            <mat-icon class="nav-caret" [class.nav-caret-open]="openMenu() === item.label">expand_more</mat-icon>
+          </a>
+        } @else {
+          <!-- A grouping item with nowhere of its own to go: opens the panel only. -->
+          <button
+            type="button"
+            class="nav-pill"
+            aria-haspopup="true"
+            [attr.aria-label]="item.label"
+            [attr.aria-expanded]="openMenu() === item.label"
+            [matTooltip]="item.label"
+            matTooltipPosition="below"
+            matTooltipShowDelay="400"
+            (focus)="openMenuFor(item.label)"
+            (click)="toggleMenu(item.label)"
+          >
+            <mat-icon>{{ item.icon }}</mat-icon>
+            <span class="nav-pill-label">{{ item.label }}</span>
+            <mat-icon class="nav-caret" [class.nav-caret-open]="openMenu() === item.label">expand_more</mat-icon>
+          </button>
+        }
+
+        @if (openMenu() === item.label) {
+          <div class="mega-panel">
+            @for (group of item.groups; track group.title) {
+              <div class="mega-group">
+                <p class="mega-group-title">{{ group.title }}</p>
+                @for (child of group.children; track child.label) {
+                  @if (child.route) {
+                    <a class="mega-link" [routerLink]="child.route" (click)="closeMenu()">
+                      <span class="mega-link-icon">
+                        <mat-icon>{{ child.icon }}</mat-icon>
+                      </span>
+                      <span class="mega-link-text">
+                        <span class="mega-link-label">{{ child.label }}</span>
+                        <span class="mega-link-description">{{ child.description }}</span>
+                      </span>
+                    </a>
+                  } @else {
+                    <span class="mega-link mega-link-disabled" matTooltip="Coming soon" matTooltipPosition="right">
+                      <span class="mega-link-icon">
+                        <mat-icon>{{ child.icon }}</mat-icon>
+                      </span>
+                      <span class="mega-link-text">
+                        <span class="mega-link-label">
+                          {{ child.label }}
+                          <span class="mega-link-soon">Soon</span>
+                        </span>
+                        <span class="mega-link-description">{{ child.description }}</span>
+                      </span>
+                    </span>
+                  }
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+    } @else {
+      <a
+        class="nav-pill"
+        [routerLink]="item.route"
+        routerLinkActive="nav-pill-active"
+        [attr.aria-label]="item.label"
+        [matTooltip]="item.label"
+        matTooltipPosition="below"
+        matTooltipShowDelay="400"
+      >
+        <mat-icon>{{ item.icon }}</mat-icon>
+        <span class="nav-pill-label">{{ item.label }}</span>
+      </a>
+    }
+  }
+</nav>

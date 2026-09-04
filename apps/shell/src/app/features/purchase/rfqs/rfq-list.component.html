@@ -1,0 +1,78 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'Purchase' }, { label: 'RFQs' }]" />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Requests for Quotation</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">Ask several suppliers to price the same items, then compare.</p>
+    </div>
+    <button class="btn-primary" type="button" (click)="createRfq()">
+      <mat-icon>add</mat-icon>
+      New RFQ
+    </button>
+  </div>
+
+  <div class="theme-card flex flex-col gap-3 bg-white p-4 dark:bg-gray-900 lg:flex-row lg:items-center lg:justify-between">
+    <label class="form-field-icon w-full lg:w-80">
+      <mat-icon>search</mat-icon>
+      <input
+        type="search"
+        class="form-input"
+        placeholder="Search by RFQ number..."
+        [value]="searchTerm()"
+        (input)="onSearchInput($any($event.target).value)"
+      />
+    </label>
+
+    <select
+      class="form-select form-select-sm w-auto"
+      aria-label="Filter by status"
+      [value]="status()"
+      (change)="status.set($any($event.target).value); onFilterChange()"
+    >
+      <option value="">Status: All</option>
+      @for (option of statuses; track option) {
+        <option [value]="option">{{ label(option) }}</option>
+      }
+    </select>
+  </div>
+
+  <app-data-table
+    [columns]="columns"
+    [rows]="rows()"
+    [loading]="loading()"
+    [total]="total()"
+    [page]="page()"
+    [pageSize]="pageSize()"
+    [rowClickable]="true"
+    emptyIcon="request_quote"
+    emptyMessage="No RFQs yet. Raise one to collect prices from several suppliers."
+    (pageChange)="onPageChange($event)"
+    (sortChange)="onSortChange($event)"
+    (rowClick)="onRowClick($event)"
+  >
+    <ng-template appDataTableCell="rfqNumber" let-row>
+      <span class="font-medium text-gray-900 dark:text-gray-100">{{ row.rfqNumber }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="rfqDate" let-row>{{ row.rfqDate | date: 'mediumDate' }}</ng-template>
+    <ng-template appDataTableCell="requiredDate" let-row>
+      {{ row.requiredDate ? (row.requiredDate | date: 'mediumDate') : '—' }}
+    </ng-template>
+    <ng-template appDataTableCell="responses" let-row>
+      <div class="flex items-center gap-2">
+        <span class="font-medium">{{ row.respondedCount }} of {{ row.supplierCount }}</span>
+        <div class="h-1.5 w-16 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+          <div
+            class="h-full rounded-full bg-green-500"
+            [style.width.%]="row.supplierCount > 0 ? (row.respondedCount / row.supplierCount) * 100 : 0"
+          ></div>
+        </div>
+      </div>
+    </ng-template>
+    <ng-template appDataTableCell="status" let-row>
+      <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [class]="statusClass(row.status)">
+        {{ label(row.status) }}
+      </span>
+    </ng-template>
+  </app-data-table>
+</div>

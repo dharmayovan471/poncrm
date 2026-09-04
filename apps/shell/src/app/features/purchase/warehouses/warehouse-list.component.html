@@ -1,0 +1,88 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'Inventory' }, { label: 'Warehouses' }]" />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Warehouses</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">Locations that hold stock. Zones, racks and bins arrive in a later phase.</p>
+    </div>
+    <button class="btn-primary" type="button" (click)="createWarehouse()">
+      <mat-icon>add</mat-icon>
+      New Warehouse
+    </button>
+  </div>
+
+  <div class="theme-card bg-white p-4 dark:bg-gray-900">
+    <label class="form-field-icon w-full lg:w-80">
+      <mat-icon>search</mat-icon>
+      <input
+        type="search"
+        class="form-input"
+        placeholder="Search by name or code..."
+        [value]="searchTerm()"
+        (input)="onSearchInput($any($event.target).value)"
+      />
+    </label>
+  </div>
+
+  <app-data-table
+    [columns]="columns"
+    [rows]="rows()"
+    [loading]="loading()"
+    [total]="total()"
+    [page]="page()"
+    [pageSize]="pageSize()"
+    [rowClickable]="true"
+    emptyIcon="warehouse"
+    emptyMessage="No warehouses yet. Create one before receiving goods."
+    (pageChange)="onPageChange($event)"
+    (sortChange)="onSortChange($event)"
+    (rowClick)="onRowClick($event)"
+  >
+    <ng-template appDataTableCell="name" let-row>
+      <span class="font-medium text-gray-900 dark:text-gray-100">{{ row.name }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="warehouseType" let-row>
+      <span class="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
+        {{ row.warehouseType.replace('_', ' ') }}
+      </span>
+      @if (row.binTrackingEnabled) {
+        <mat-icon class="ml-1 align-middle text-[14px]! text-gray-400" style="width: 14px; height: 14px; font-size: 14px" title="Bin tracking enabled">grid_view</mat-icon>
+      }
+    </ng-template>
+    <ng-template appDataTableCell="location" let-row>
+      {{ row.city || row.state || row.country || '—' }}
+    </ng-template>
+    <ng-template appDataTableCell="contactPerson" let-row>
+      <div class="flex flex-col">
+        <span>{{ row.contactPerson || '—' }}</span>
+        @if (row.contactNumber) {
+          <span class="text-xs text-gray-500 dark:text-gray-400">{{ row.contactNumber }}</span>
+        }
+      </div>
+    </ng-template>
+    <ng-template appDataTableCell="capacity" let-row>{{ row.capacity ?? '—' }}</ng-template>
+    <ng-template appDataTableCell="isActive" let-row>
+      @if (row.isActive) {
+        <span class="rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-700 dark:bg-green-900/40 dark:text-green-300">Active</span>
+      } @else {
+        <span class="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">Inactive</span>
+      }
+    </ng-template>
+    <ng-template appDataTableCell="actions" let-row>
+      <button mat-icon-button type="button" class="row-action" [matMenuTriggerFor]="rowMenu" (click)="$event.stopPropagation()" aria-label="Row actions">
+        <mat-icon>more_vert</mat-icon>
+      </button>
+      <mat-menu #rowMenu="matMenu">
+        <button mat-menu-item type="button" (click)="onRowClick(row)">
+          <mat-icon>edit</mat-icon>
+          <span>Edit</span>
+        </button>
+        <button mat-menu-item type="button" class="text-red-600!" (click)="deleteWarehouse(row, $event)">
+          <mat-icon class="text-red-600!">delete</mat-icon>
+          <span>Delete</span>
+        </button>
+      </mat-menu>
+    </ng-template>
+  </app-data-table>
+</div>

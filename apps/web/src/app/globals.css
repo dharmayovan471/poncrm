@@ -1,0 +1,92 @@
+@import "tailwindcss";
+
+/* Manual dark mode: toggled via data-mode="dark" on <html>, not prefers-color-scheme,
+   so the user's saved choice always wins. */
+@custom-variant dark (&:where([data-mode="dark"], [data-mode="dark"] *));
+
+:root {
+  /* Runtime-settable theme tokens — the ONLY place color/radius/shadow values
+     should be written as literals. Everything else references these. */
+  --theme-primary: #1E1B3A;
+  --theme-primary-foreground: #ffffff;
+  --theme-accent: #FF6B81;
+  --theme-accent-foreground: #ffffff;
+  --theme-radius: 0.5rem;
+  --theme-card-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --theme-card-border: transparent;
+}
+
+/* Tailwind v4: register the runtime vars as real utility tokens
+   (bg-primary, text-accent, rounded-theme, ...) whose VALUE stays swappable at runtime. */
+@theme inline {
+  --color-primary: var(--theme-primary);
+  --color-primary-foreground: var(--theme-primary-foreground);
+  --color-accent: var(--theme-accent);
+  --color-accent-foreground: var(--theme-accent-foreground);
+  --radius-theme: var(--theme-radius);
+}
+
+body {
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+[data-mode="dark"] body {
+  background: #0f172a;
+  color: #f1f5f9;
+}
+
+.theme-card {
+  border-radius: var(--theme-radius);
+  box-shadow: var(--theme-card-shadow);
+  border: 1px solid var(--theme-card-border);
+}
+
+/* Density: applied to table cells specifically, the most density-sensitive surface. */
+.theme-table-cell {
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+[data-density="compact"] .theme-table-cell {
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes blob-drift {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  33% {
+    transform: translate(4%, -6%) scale(1.08);
+  }
+  66% {
+    transform: translate(-3%, 4%) scale(0.96);
+  }
+}
+
+.animate-fade-up {
+  animation: fade-up 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-blob {
+  animation: blob-drift 14s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .animate-blob {
+    animation: none !important;
+  }
+}

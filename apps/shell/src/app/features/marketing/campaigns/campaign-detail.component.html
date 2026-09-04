@@ -1,0 +1,595 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb
+    [items]="[
+      { label: 'Dashboard', route: '/dashboard' },
+      { label: 'Marketing' },
+      { label: 'Campaigns', route: '/marketing/campaigns' },
+      { label: campaign()?.campaignNumber ?? 'Campaign' },
+    ]"
+  />
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading...</span>
+      </div>
+    }
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn-secondary" (click)="back()">Back to Campaigns</button>
+      </div>
+    }
+    @case ('ready') {
+      @if (campaign(); as c) {
+        <!-- Header -->
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="flex flex-col gap-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="text-page-title">{{ c.campaignName }}</h1>
+              <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [class]="statusClass(c.status)">
+                {{ label(c.status) }}
+              </span>
+            </div>
+            <p class="text-sm text-gray-500 dark:text-gray-400">
+              <span class="font-mono">{{ c.campaignNumber }}</span>
+              @if (c.campaignTypeName) { <span> · {{ c.campaignTypeName }}</span> }
+              @if (c.channelName) { <span> · {{ c.channelName }}</span> }
+              <span> · {{ owner(c) }}</span>
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            @if (can(P.CAMPAIGN_LAUNCH)) {
+            @for (next of c.allowedTransitions; track next) {
+              <button
+                type="button"
+                class="btn-secondary"
+                [disabled]="busy()"
+                (click)="changeStatus(next)"
+              >
+                {{ label(next) }}
+              </button>
+            }
+            }
+            @if (can(P.CAMPAIGN_EDIT) && c.status !== 'COMPLETED' && c.status !== 'CANCELLED') {
+              <button type="button" class="btn-primary" (click)="edit()">
+                <mat-icon>edit</mat-icon>
+                Edit
+              </button>
+            }
+          </div>
+        </div>
+
+        <!-- Performance strip -->
+        <div class="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-6">
+          <div class="theme-card bg-white p-4 dark:bg-gray-900">
+            <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Audience</p>
+            <p class="text-xl font-semibold tabular-nums">{{ c.metrics.audienceSize }}</p>
+            <p class="text-[11px] text-gray-500 dark:text-gray-400">{{ c.metrics.responded }} responded</p>
+          </div>
+          <div class="theme-card bg-white p-4 dark:bg-gray-900">
+            <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Response rate</p>
+            <p class="text-xl font-semibold tabular-nums">{{ c.metrics.responseRate }}%</p>
+          </div>
+          <div class="theme-card bg-white p-4 dark:bg-gray-900">
+            <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Leads generated</p>
+            <p class="text-xl font-semibold tabular-nums text-[var(--app-accent)]">{{ c.metrics.leadsGenerated }}</p>
+            <p class="text-[11px] text-gray-500 dark:text-gray-400">target {{ c.expectedLeads }}</p>
+          </div>
+          <div class="theme-card bg-white p-4 dark:bg-gray-900">
+            <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Converted</p>
+            <p class="text-xl font-semibold tabular-nums">{{ c.metrics.convertedLeads }}</p>
+            <p class="text-[11px] text-gray-500 dark:text-gray-400">{{ c.metrics.conversionRate }}% of leads</p>
+          </div>
+          <div class="theme-card bg-white p-4 dark:bg-gray-900">
+            <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Cost per lead</p>
+            <p class="text-xl font-semibold tabular-nums">{{ c.metrics.costPerLead ?? '—' }}</p>
+            <p class="text-[11px] text-gray-500 dark:text-gray-400">
+              {{ c.metrics.costPerConversion === null ? 'no conversions yet' : c.metrics.costPerConversion + ' per conversion' }}
+            </p>
+          </div>
+          <div class="theme-card bg-white p-4 dark:bg-gray-900">
+            <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">ROI</p>
+            <p class="text-xl font-semibold tabular-nums">
+              {{ c.metrics.roi === null ? '—' : c.metrics.roi + '%' }}
+            </p>
+            <p class="text-[11px] text-gray-500 dark:text-gray-400">{{ c.metrics.revenue }} won</p>
+          </div>
+        </div>
+
+        <!-- Budget -->
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <div class="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Planned budget</p>
+              <p class="text-2xl font-semibold tabular-nums">{{ c.metrics.plannedBudget }}</p>
+            </div>
+            <div>
+              <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Spent (posted)</p>
+              <p class="text-2xl font-semibold tabular-nums" [class.text-red-600]="overBudget(c)">
+                {{ c.metrics.actualExpense }}
+              </p>
+            </div>
+            <div>
+              <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Remaining</p>
+              <p class="text-2xl font-semibold tabular-nums" [class.text-red-600]="overBudget(c)">
+                {{ c.metrics.remainingBudget }}
+              </p>
+            </div>
+          </div>
+          <div class="mt-3 h-2 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
+            <div
+              class="h-full rounded-full transition-all"
+              [class]="overBudget(c) ? 'bg-red-500' : 'bg-[var(--app-accent)]'"
+              [style.width.%]="budgetPercent(c)"
+            ></div>
+          </div>
+          <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+            Only posted expenses count here. Drafts and pending approvals are visible on the Expenses tab.
+          </p>
+        </div>
+
+        <!-- Tabs -->
+        <div class="flex gap-1 border-b border-gray-200 dark:border-gray-800">
+          <button
+            type="button"
+            class="border-b-2 px-4 py-2 text-sm font-medium transition-colors"
+            [class]="tab() === 'overview'
+              ? 'border-[var(--app-accent)] text-[var(--app-accent)]'
+              : 'border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'"
+            (click)="setTab('overview')"
+          >Overview</button>
+          <button
+            type="button"
+            class="border-b-2 px-4 py-2 text-sm font-medium transition-colors"
+            [class]="tab() === 'audience'
+              ? 'border-[var(--app-accent)] text-[var(--app-accent)]'
+              : 'border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'"
+            (click)="setTab('audience')"
+          >Audience ({{ c.metrics.audienceSize }})</button>
+          <button
+            type="button"
+            class="border-b-2 px-4 py-2 text-sm font-medium transition-colors"
+            [class]="tab() === 'expenses'
+              ? 'border-[var(--app-accent)] text-[var(--app-accent)]'
+              : 'border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'"
+            (click)="setTab('expenses')"
+          >Expenses</button>
+        </div>
+
+        @switch (tab()) {
+          @case ('overview') {
+            <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <div class="theme-card bg-white p-5 dark:bg-gray-900">
+                <h2 class="text-section-heading mb-3 border-b border-gray-100 pb-2 dark:border-gray-800">Details</h2>
+                <dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+                  <dt class="text-gray-500 dark:text-gray-400">Runs</dt>
+                  <dd>{{ c.startDate ?? '—' }} → {{ c.endDate ?? '—' }}</dd>
+                  <dt class="text-gray-500 dark:text-gray-400">Audience type</dt>
+                  <dd>{{ label(c.audienceType) }}</dd>
+                  <dt class="text-gray-500 dark:text-gray-400">Launched</dt>
+                  <dd>{{ day(c.launchedAt) ?? 'Not yet' }}</dd>
+                  <dt class="text-gray-500 dark:text-gray-400">Completed</dt>
+                  <dd>{{ day(c.completedAt) ?? '—' }}</dd>
+                  <dt class="text-gray-500 dark:text-gray-400">Expected revenue</dt>
+                  <dd class="tabular-nums">{{ c.expectedRevenue }}</dd>
+                </dl>
+                @if (c.objective) {
+                  <div class="mt-4 border-t border-gray-100 pt-3 dark:border-gray-800">
+                    <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Objective</p>
+                    <p class="mt-1 whitespace-pre-line text-sm">{{ c.objective }}</p>
+                  </div>
+                }
+                @if (c.description) {
+                  <div class="mt-3 border-t border-gray-100 pt-3 dark:border-gray-800">
+                    <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Notes</p>
+                    <p class="mt-1 whitespace-pre-line text-sm">{{ c.description }}</p>
+                  </div>
+                }
+              </div>
+
+              <div class="theme-card bg-white p-5 dark:bg-gray-900">
+                <h2 class="text-section-heading mb-3 border-b border-gray-100 pb-2 dark:border-gray-800">Response breakdown</h2>
+                @if (c.metrics.audienceSize === 0) {
+                  <p class="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+                    No audience yet. Add leads from the Audience tab.
+                  </p>
+                } @else {
+                  <div class="flex flex-col gap-2">
+                    @for (r of responses; track r) {
+                      @if (c.metrics.byResponse[r]; as n) {
+                        <div class="flex items-center gap-3">
+                          <span class="w-32 shrink-0 rounded-full px-2 py-0.5 text-center text-[11px] font-medium" [class]="responseBadge(r)">
+                            {{ label(r) }}
+                          </span>
+                          <span class="h-2 flex-1 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                            <span
+                              class="block h-full rounded-full bg-[var(--app-accent)]"
+                              [style.width.%]="(n / c.metrics.audienceSize) * 100"
+                            ></span>
+                          </span>
+                          <span class="w-8 text-right text-sm tabular-nums">{{ n }}</span>
+                        </div>
+                      }
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+          }
+
+          @case ('audience') {
+            <div class="theme-card bg-white p-5 dark:bg-gray-900">
+              <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                  <select
+                    class="form-select form-select-sm w-auto"
+                    aria-label="Filter by response"
+                    [ngModel]="responseFilter()"
+                    (ngModelChange)="responseFilter.set($event); loadMembers()"
+                  >
+                    <option value="">Response: All</option>
+                    @for (r of responses; track r) {
+                      <option [value]="r">{{ label(r) }}</option>
+                    }
+                  </select>
+                  <span class="text-sm text-gray-500 dark:text-gray-400">{{ memberTotal() }} shown</span>
+                </div>
+                @if (c.status !== 'COMPLETED' && c.status !== 'CANCELLED') {
+                  <div class="flex items-center gap-2">
+                    @if (can(P.SEGMENT_MANAGE)) {
+                    <button type="button" class="btn-secondary" (click)="openApplySegment()">
+                      <mat-icon>filter_alt</mat-icon>
+                      Apply Segment
+                    </button>
+                    }
+                    @if (can(P.CAMPAIGN_EDIT)) {
+                    <button type="button" class="btn-primary" (click)="openAddAudience()">
+                      <mat-icon>group_add</mat-icon>
+                      Add Leads
+                    </button>
+                    }
+                  </div>
+                }
+              </div>
+
+              @if (showApplySegment()) {
+                <div class="mb-4 rounded-lg border border-[var(--app-accent)]/40 bg-gray-50 p-4 dark:bg-gray-800/60">
+                  <div class="mb-3 flex items-center justify-between">
+                    <h3 class="text-sm font-semibold">Apply a saved segment</h3>
+                    <button type="button" class="btn-tertiary" (click)="showApplySegment.set(false)">
+                      <mat-icon>close</mat-icon>
+                    </button>
+                  </div>
+
+                  @if (segments().length === 0) {
+                    <p class="py-3 text-sm text-gray-500 dark:text-gray-400">
+                      No active segments yet. Build one under Marketing → Segments.
+                    </p>
+                  } @else {
+                    <div class="flex flex-wrap items-end gap-3">
+                      <div class="min-w-64 flex-1">
+                        <label class="form-label" for="segmentPick">Segment</label>
+                        <select
+                          id="segmentPick"
+                          class="form-select"
+                          [ngModel]="chosenSegmentId()"
+                          (ngModelChange)="chosenSegmentId.set($event)"
+                        >
+                          <option value="">Choose a segment...</option>
+                          @for (segment of segments(); track segment.id) {
+                            <option [value]="segment.id">{{ segment.name }} ({{ label(segment.subjectType) }})</option>
+                          }
+                        </select>
+                      </div>
+                      <button type="button" class="btn-primary" [disabled]="busy()" (click)="applySegment()">
+                        Add Matching People
+                      </button>
+                    </div>
+
+                    <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                      Anyone who opted out of this campaign's channel is excluded automatically.
+                    </p>
+
+                    @if (lastApply(); as r) {
+                      <div class="mt-3 flex flex-wrap gap-4 border-t border-gray-200 pt-3 text-xs dark:border-gray-700">
+                        <span><strong class="tabular-nums">{{ r.matched }}</strong> matched</span>
+                        <span class="text-green-700 dark:text-green-400">
+                          <strong class="tabular-nums">{{ r.added }}</strong> added
+                        </span>
+                        <span class="text-gray-500 dark:text-gray-400">
+                          <strong class="tabular-nums">{{ r.skippedExisting }}</strong> already present
+                        </span>
+                        @if (r.consentChannel) {
+                          <span class="text-red-700 dark:text-red-400">
+                            <strong class="tabular-nums">{{ r.excludedForConsent }}</strong>
+                            excluded — opted out of {{ label(r.consentChannel) }}
+                          </span>
+                        } @else {
+                          <span class="text-gray-500 dark:text-gray-400">
+                            This channel carries no consent obligation, so nobody was excluded.
+                          </span>
+                        }
+                      </div>
+                    }
+                  }
+                </div>
+              }
+
+              @if (showAddAudience()) {
+                <div class="mb-4 rounded-lg border border-[var(--app-accent)]/40 bg-gray-50 p-4 dark:bg-gray-800/60">
+                  <div class="mb-3 flex items-center justify-between">
+                    <h3 class="text-sm font-semibold">Pick leads to add</h3>
+                    <button type="button" class="btn-tertiary" (click)="showAddAudience.set(false)">
+                      <mat-icon>close</mat-icon>
+                    </button>
+                  </div>
+                  @if (candidateLeads().length === 0) {
+                    <p class="py-4 text-center text-sm text-gray-500 dark:text-gray-400">
+                      Every available lead is already in this audience.
+                    </p>
+                  } @else {
+                    <div class="max-h-64 overflow-y-auto rounded border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900">
+                      @for (lead of candidateLeads(); track lead.id) {
+                        <label class="flex cursor-pointer items-center gap-3 border-b border-gray-100 px-3 py-2 text-sm last:border-0 hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800">
+                          <input
+                            type="checkbox"
+                            class="form-checkbox"
+                            [checked]="selectedLeadIds().has(lead.id)"
+                            (change)="toggleLead(lead.id)"
+                          />
+                          <span class="font-mono text-xs text-gray-500 dark:text-gray-400">{{ lead.leadNumber }}</span>
+                          <span class="font-medium">{{ lead.leadName }}</span>
+                          @if (lead.companyName) {
+                            <span class="text-xs text-gray-500 dark:text-gray-400">{{ lead.companyName }}</span>
+                          }
+                        </label>
+                      }
+                    </div>
+                    <div class="mt-3 flex items-center justify-end gap-2">
+                      <span class="text-sm text-gray-500 dark:text-gray-400">{{ selectedLeadIds().size }} selected</span>
+                      <button type="button" class="btn-primary" [disabled]="busy()" (click)="addSelected()">
+                        Add to Audience
+                      </button>
+                    </div>
+                  }
+                </div>
+              }
+
+              @if (members().length === 0) {
+                <div class="flex flex-col items-center gap-2 py-12 text-gray-400">
+                  <mat-icon class="!h-10 !w-10 !text-4xl">groups</mat-icon>
+                  <p class="text-sm">No audience members yet.</p>
+                </div>
+              } @else {
+                <div class="overflow-x-auto">
+                  <table class="w-full text-sm">
+                    <thead class="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-700 dark:text-gray-400">
+                      <tr>
+                        <th class="px-3 py-2">Who</th>
+                        <th class="px-3 py-2">Source</th>
+                        <th class="px-3 py-2">Response</th>
+                        <th class="px-3 py-2">Responded</th>
+                        <th class="px-3 py-2 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (m of members(); track m.id) {
+                        <tr class="border-b border-gray-100 last:border-0 dark:border-gray-800">
+                          <td class="px-3 py-2">
+                            <div class="flex flex-col">
+                              <span class="font-medium">{{ m.leadName ?? m.contactName ?? '—' }}</span>
+                              @if (m.customerName) {
+                                <span class="text-xs text-gray-500 dark:text-gray-400">{{ m.customerName }}</span>
+                              }
+                            </div>
+                          </td>
+                          <td class="px-3 py-2">
+                            @if (m.leadId) {
+                              <span class="font-mono text-xs text-gray-500 dark:text-gray-400">{{ m.leadNumber }}</span>
+                            } @else {
+                              <span class="text-xs text-gray-500 dark:text-gray-400">Contact</span>
+                            }
+                          </td>
+                          <td class="px-3 py-2">
+                            <select
+                              class="form-select form-select-sm w-auto"
+                              aria-label="Set response"
+                              [ngModel]="m.response"
+                              (ngModelChange)="setResponse(m, $event)"
+                            >
+                              @for (r of responses; track r) {
+                                <option [value]="r">{{ label(r) }}</option>
+                              }
+                            </select>
+                          </td>
+                          <td class="px-3 py-2 text-xs text-gray-500 dark:text-gray-400">
+                            {{ day(m.respondedAt) ?? '—' }}
+                          </td>
+                          <td class="px-3 py-2">
+                            <div class="flex items-center justify-end gap-1">
+                              @if (!m.leadId && can(P.LEAD_CREATE)) {
+                                <button
+                                  type="button"
+                                  class="btn-tertiary text-xs"
+                                  [disabled]="busy()"
+                                  (click)="convertMember(m)"
+                                  title="Create a CRM lead from this contact"
+                                >
+                                  <mat-icon>person_add</mat-icon>
+                                  To Lead
+                                </button>
+                              }
+                              <button type="button" class="btn-tertiary" (click)="removeMember(m)" title="Remove from audience">
+                                <mat-icon>delete_outline</mat-icon>
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </div>
+          }
+
+          @case ('expenses') {
+            <div class="theme-card bg-white p-5 dark:bg-gray-900">
+              <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 class="text-section-heading">Expenses</h2>
+                  <p class="text-xs text-gray-500 dark:text-gray-400">
+                    {{ pendingSpend() }} awaiting approval — not yet counted against the budget.
+                  </p>
+                </div>
+                @if (c.status !== 'CANCELLED') {
+                  @if (can(P.CAMPAIGN_EXPENSE_MANAGE)) {
+                  <button type="button" class="btn-primary" (click)="showExpenseForm.set(!showExpenseForm())">
+                    <mat-icon>add</mat-icon>
+                    Record Expense
+                  </button>
+                  }
+                }
+              </div>
+
+              @if (showExpenseForm()) {
+                <div class="mb-4 grid grid-cols-1 gap-3 rounded-lg border border-[var(--app-accent)]/40 bg-gray-50 p-4 dark:bg-gray-800/60 md:grid-cols-5">
+                  <div>
+                    <label class="form-label" for="expDate">Date</label>
+                    <input
+                      id="expDate"
+                      type="date"
+                      class="form-input"
+                      [ngModel]="newExpense().expenseDate"
+                      (ngModelChange)="updateExpenseField('expenseDate', $event)"
+                    />
+                  </div>
+                  <div>
+                    <label class="form-label" for="expCategory">Category</label>
+                    <select
+                      id="expCategory"
+                      class="form-select"
+                      [ngModel]="newExpense().category"
+                      (ngModelChange)="updateExpenseField('category', $event)"
+                    >
+                      @for (cat of categories; track cat) {
+                        <option [value]="cat">{{ label(cat) }}</option>
+                      }
+                    </select>
+                  </div>
+                  <div>
+                    <label class="form-label" for="expVendor">Vendor</label>
+                    <input
+                      id="expVendor"
+                      class="form-input"
+                      [ngModel]="newExpense().vendor"
+                      (ngModelChange)="updateExpenseField('vendor', $event)"
+                    />
+                  </div>
+                  <div>
+                    <label class="form-label" for="expAmount">Amount</label>
+                    <input
+                      id="expAmount"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      class="form-input text-right tabular-nums"
+                      [ngModel]="newExpense().amount"
+                      (ngModelChange)="updateExpenseField('amount', $event)"
+                    />
+                  </div>
+                  <div class="flex items-end">
+                    <button type="button" class="btn-primary w-full" [disabled]="busy()" (click)="saveExpense()">
+                      Save Draft
+                    </button>
+                  </div>
+                  <div class="md:col-span-5">
+                    <label class="form-label" for="expDesc">Description</label>
+                    <input
+                      id="expDesc"
+                      class="form-input"
+                      [ngModel]="newExpense().description"
+                      (ngModelChange)="updateExpenseField('description', $event)"
+                    />
+                  </div>
+                </div>
+              }
+
+              @if (expenses().length === 0) {
+                <div class="flex flex-col items-center gap-2 py-12 text-gray-400">
+                  <mat-icon class="!h-10 !w-10 !text-4xl">receipt_long</mat-icon>
+                  <p class="text-sm">No expenses recorded against this campaign.</p>
+                </div>
+              } @else {
+                <div class="overflow-x-auto">
+                  <table class="w-full text-sm">
+                    <thead class="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-700 dark:text-gray-400">
+                      <tr>
+                        <th class="px-3 py-2">Number</th>
+                        <th class="px-3 py-2">Date</th>
+                        <th class="px-3 py-2">Category</th>
+                        <th class="px-3 py-2">Vendor</th>
+                        <th class="px-3 py-2 text-right">Amount</th>
+                        <th class="px-3 py-2">Status</th>
+                        <th class="px-3 py-2 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (e of expenses(); track e.id) {
+                        <tr class="border-b border-gray-100 last:border-0 dark:border-gray-800">
+                          <td class="px-3 py-2 font-mono text-xs text-gray-500 dark:text-gray-400">{{ e.expenseNumber }}</td>
+                          <td class="px-3 py-2 text-xs">{{ e.expenseDate }}</td>
+                          <td class="px-3 py-2">
+                            <div class="flex flex-col">
+                              <span>{{ label(e.category) }}</span>
+                              @if (e.description) {
+                                <span class="text-xs text-gray-500 dark:text-gray-400">{{ e.description }}</span>
+                              }
+                            </div>
+                          </td>
+                          <td class="px-3 py-2 text-xs text-gray-500 dark:text-gray-400">{{ e.vendor ?? '—' }}</td>
+                          <td class="px-3 py-2 text-right tabular-nums font-medium">{{ e.amount }}</td>
+                          <td class="px-3 py-2">
+                            <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [class]="expenseClass(e.status)">
+                              {{ label(e.status) }}
+                            </span>
+                          </td>
+                          <td class="px-3 py-2">
+                            <div class="flex items-center justify-end gap-1">
+                              @if (e.status === 'DRAFT' && can(P.CAMPAIGN_EXPENSE_MANAGE)) {
+                                <button type="button" class="btn-tertiary text-xs" [disabled]="busy()" (click)="submitExpense(e)">Submit</button>
+                              }
+                              @if (e.status === 'SUBMITTED' && can(P.CAMPAIGN_EXPENSE_APPROVE)) {
+                                <button type="button" class="btn-tertiary text-xs" [disabled]="busy()" (click)="approveExpense(e)">Approve</button>
+                                <button type="button" class="btn-tertiary text-xs !text-red-600" [disabled]="busy()" (click)="rejectExpense(e)">Reject</button>
+                              }
+                              @if (e.status === 'APPROVED' && can(P.CAMPAIGN_EXPENSE_APPROVE)) {
+                                <button type="button" class="btn-tertiary text-xs" [disabled]="busy()" (click)="postExpense(e)">Post</button>
+                              }
+                              @if (e.status === 'POSTED') {
+                                <span class="text-xs text-gray-400">Counted</span>
+                              }
+                              @if (e.status === 'REJECTED') {
+                                <span class="text-xs text-gray-400">{{ e.approvalComments ?? 'Rejected' }}</span>
+                              }
+                            </div>
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </div>
+          }
+        }
+      }
+    }
+  }
+</div>

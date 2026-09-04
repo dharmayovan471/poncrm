@@ -1,0 +1,98 @@
+<div class="mb-4 flex items-center justify-between border-b border-gray-100 pb-2 dark:border-gray-800">
+  <div>
+    <h2 class="text-section-heading">{{ heading }}</h2>
+    <p class="form-helper">{{ subtitle }}</p>
+  </div>
+  @if (can(PRODUCT_QUESTION_MANAGE)) {
+    <button type="button" class="btn-secondary btn-sm" (click)="toggleAddQuestion()">
+      <mat-icon class="!text-base">{{ showAddQuestion() ? 'close' : 'add' }}</mat-icon>
+      {{ showAddQuestion() ? 'Cancel' : 'Add Question' }}
+    </button>
+  }
+</div>
+
+@if (showAddQuestion()) {
+  <div class="mb-4 grid grid-cols-1 gap-3 rounded-md border border-gray-200 p-3 sm:grid-cols-4 dark:border-gray-700">
+    <div>
+      <label class="form-label" for="qCode">Code</label>
+      <input id="qCode" class="form-input" [(ngModel)]="newQuestionCode" [ngModelOptions]="{ standalone: true }" />
+    </div>
+    <div class="sm:col-span-2">
+      <label class="form-label" for="qText">Question</label>
+      <input id="qText" class="form-input" [(ngModel)]="newQuestionText" [ngModelOptions]="{ standalone: true }" />
+    </div>
+    <div>
+      <label class="form-label" for="qType">Type</label>
+      <select id="qType" class="form-select" [(ngModel)]="newQuestionType" [ngModelOptions]="{ standalone: true }">
+        @for (t of questionTypes; track t) { <option [value]="t">{{ typeLabel(t) }}</option> }
+      </select>
+    </div>
+    @if (needsOptions()) {
+      <div class="sm:col-span-4">
+        <label class="form-label" for="qOptions">Options (comma-separated) — for Dropdown, Radio and Multi Select</label>
+        <input id="qOptions" class="form-input" placeholder="e.g. 110V, 220V, 440V" [(ngModel)]="newQuestionOptions" [ngModelOptions]="{ standalone: true }" />
+      </div>
+    }
+    <div class="sm:col-span-2">
+      <label class="form-label" for="qPlaceholder">Placeholder</label>
+      <input id="qPlaceholder" class="form-input" [(ngModel)]="newPlaceholder" [ngModelOptions]="{ standalone: true }" />
+    </div>
+    <div class="sm:col-span-2">
+      <label class="form-label" for="qHelpText">Help text</label>
+      <input id="qHelpText" class="form-input" [(ngModel)]="newHelpText" [ngModelOptions]="{ standalone: true }" />
+    </div>
+    <div class="flex items-end">
+      <label class="flex items-center gap-2 text-sm">
+        <input type="checkbox" class="h-4 w-4 accent-[var(--app-accent)]" [(ngModel)]="newQuestionRequired" [ngModelOptions]="{ standalone: true }" />
+        Required
+      </label>
+    </div>
+    <div class="sm:col-span-4">
+      <button type="button" class="btn-primary btn-sm" [disabled]="savingQuestion()" (click)="addQuestion()">
+        @if (savingQuestion()) { <mat-spinner diameter="14" class="mr-1 inline-block align-middle" /> }
+        Save Question
+      </button>
+    </div>
+  </div>
+}
+
+@if (questions().length === 0) {
+  <p class="text-sm text-gray-500 dark:text-gray-400">No questions configured yet — Lead/Opportunity Products won't show a questionnaire until at least one is added.</p>
+} @else {
+  <table class="w-full text-sm">
+    <thead class="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-700 dark:text-gray-400">
+      <tr>
+        <th class="py-2">Code</th>
+        <th class="py-2">Question</th>
+        <th class="py-2">Type</th>
+        <th class="py-2">Required</th>
+        <th class="py-2">Active</th>
+        <th class="py-2"></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (q of questions(); track q.id) {
+        <tr class="border-b border-gray-100 last:border-0 dark:border-gray-800">
+          <td class="py-2 font-mono text-xs">{{ q.questionCode }}</td>
+          <td class="py-2">{{ q.question }}</td>
+          <td class="py-2 text-xs text-gray-500 dark:text-gray-400">{{ typeLabel(q.questionType) }}</td>
+          <td class="py-2">{{ q.isRequired ? 'Yes' : 'No' }}</td>
+          <td class="py-2">
+            @if (can(PRODUCT_QUESTION_MANAGE)) {
+              <button type="button" class="btn-tertiary btn-sm" (click)="toggleQuestionActive(q)">{{ q.isActive ? 'Active' : 'Inactive' }}</button>
+            } @else {
+              <span class="text-xs text-gray-500 dark:text-gray-400">{{ q.isActive ? 'Active' : 'Inactive' }}</span>
+            }
+          </td>
+          <td class="py-2 text-right">
+            @if (can(PRODUCT_QUESTION_MANAGE)) {
+              <button type="button" class="btn-tertiary !p-1" (click)="removeQuestion(q)" title="Remove">
+                <mat-icon class="!text-base">delete_outline</mat-icon>
+              </button>
+            }
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+}

@@ -1,0 +1,190 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb
+    [items]="[
+      { label: 'Dashboard', route: '/dashboard' },
+      { label: 'CRM' },
+      { label: 'Sales Pipeline', route: '/crm/pipeline' },
+      { label: isEdit ? 'Edit' : 'New Opportunity' },
+    ]"
+  />
+
+  <h1 class="text-page-title">{{ isEdit ? 'Edit Opportunity' : 'New Opportunity' }}</h1>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading...</span>
+      </div>
+    }
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn-secondary" (click)="cancel()">Back to Pipeline</button>
+      </div>
+    }
+    @case ('ready') {
+      <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4 pb-20">
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">The deal</h2>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div class="md:col-span-2">
+              <label class="form-label" for="opportunityName">Opportunity name<span class="form-required">*</span></label>
+              <input
+                id="opportunityName"
+                class="form-input"
+                [class.has-error]="hasError('opportunityName')"
+                formControlName="opportunityName"
+                placeholder="e.g. Chennai metro fitout"
+              />
+              @if (fieldError(form.get('opportunityName')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+
+            <div>
+              <label class="form-label" for="customerTypeFilter">Customer type</label>
+              <select
+                id="customerTypeFilter"
+                class="form-select"
+                [ngModel]="customerTypeFilter()"
+                [ngModelOptions]="{ standalone: true }"
+                (ngModelChange)="customerTypeFilter.set($event); loadCustomers()"
+              >
+                <option value="">All types</option>
+                @for (type of customerTypes(); track type.id) {
+                  <option [value]="type.id">{{ type.name }}</option>
+                }
+              </select>
+              <p class="form-helper">Narrows the Customer list below to this type.</p>
+            </div>
+
+            <div>
+              <label class="form-label" for="customerId">Customer</label>
+              <select id="customerId" class="form-select" formControlName="customerId" (change)="onCustomerChanged()">
+                <option value="">Not specified</option>
+                @for (customer of customers(); track customer.id) {
+                  <option [value]="customer.id">{{ customer.customerName }}</option>
+                }
+              </select>
+              @if (customersTruncated()) {
+                <p class="form-helper">Showing the first 100 accounts. Create the deal, then set the customer from its detail page.</p>
+              }
+            </div>
+
+            @if (form.get('customerId')?.value) {
+              <div>
+                <label class="form-label" for="divisionId">
+                  Division
+                  @if (divisions().length > 0) { <span class="form-required">*</span> }
+                </label>
+                <select id="divisionId" class="form-select" [class.has-error]="hasError('divisionId')" formControlName="divisionId">
+                  <option value="">{{ divisions().length > 0 ? 'Select a division' : 'No divisions yet' }}</option>
+                  @for (d of divisions(); track d.id) { <option [value]="d.id">{{ d.divisionName }} ({{ d.divisionCode }})</option> }
+                </select>
+                @if (fieldError(form.get('divisionId')); as message) { <p class="form-error-text">{{ message }}</p> }
+                <p class="form-helper">Which of the customer's divisions/branches this deal belongs to.</p>
+              </div>
+            }
+
+            <div>
+              <label class="form-label" for="stageId">Stage</label>
+              <select id="stageId" class="form-select" formControlName="stageId" (change)="onFieldChanged()">
+                @for (stage of stages(); track stage.id) {
+                  <option [value]="stage.id">{{ stage.name }} ({{ stage.probabilityPercent }}%)</option>
+                }
+              </select>
+              <p class="form-helper">
+                {{ isEdit ? 'Move the deal from its detail page so the change is recorded.' : 'Where the deal enters the pipeline.' }}
+              </p>
+            </div>
+
+            <div>
+              <label class="form-label" for="expectedValue">Expected value</label>
+              <input
+                id="expectedValue"
+                type="number"
+                min="0"
+                step="0.01"
+                class="form-input"
+                formControlName="expectedValue"
+                (input)="onFieldChanged()"
+              />
+            </div>
+
+            <div>
+              <label class="form-label" for="probabilityPercent">Probability %</label>
+              <input
+                id="probabilityPercent"
+                type="number"
+                min="0"
+                max="100"
+                step="0.01"
+                class="form-input"
+                formControlName="probabilityPercent"
+                placeholder="From the stage"
+                (input)="onFieldChanged()"
+              />
+              <p class="form-helper">Leave blank to use the stage's own probability.</p>
+            </div>
+
+            <div>
+              <label class="form-label" for="expectedClosingDate">Expected close</label>
+              <input id="expectedClosingDate" type="date" class="form-input" formControlName="expectedClosingDate" />
+            </div>
+
+            <div>
+              <label class="form-label" for="territoryId">Territory</label>
+              <select id="territoryId" class="form-select" formControlName="territoryId">
+                <option value="">Not specified</option>
+                @for (territory of territories(); track territory.id) {
+                  <option [value]="territory.id">{{ territory.name }}</option>
+                }
+              </select>
+            </div>
+
+            <div>
+              <label class="form-label" for="sourceId">Source</label>
+              <select id="sourceId" class="form-select" formControlName="sourceId">
+                <option value="">Not specified</option>
+                @for (source of sources(); track source.id) {
+                  <option [value]="source.id">{{ source.name }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="md:col-span-3">
+              <label class="form-label" for="remarks">Remarks</label>
+              <textarea id="remarks" rows="2" class="form-input" formControlName="remarks"></textarea>
+            </div>
+          </div>
+
+          <div class="mt-4 flex items-center gap-2 rounded-md bg-gray-50 px-3 py-2 text-sm dark:bg-gray-800">
+            <mat-icon class="text-[18px] text-gray-400">functions</mat-icon>
+            <span class="text-gray-600 dark:text-gray-300">
+              Weighted value <strong class="tabular-nums text-[var(--app-accent)]">{{ weightedPreview() }}</strong>
+            </span>
+            <span class="text-xs text-gray-400">
+              shown for guidance; the server recalculates and stores its own figure
+            </span>
+          </div>
+        </div>
+
+        <div class="fixed bottom-0 left-0 right-0 z-10 flex flex-wrap items-center gap-3 border-t border-gray-200 bg-white px-6 py-3 dark:border-gray-800 dark:bg-gray-900">
+          <button type="submit" class="btn-primary" [disabled]="saving()">
+            @if (saving()) {
+              <mat-spinner diameter="16" />
+            } @else {
+              <mat-icon>save</mat-icon>
+            }
+            {{ isEdit ? 'Save Changes' : 'Create Opportunity' }}
+          </button>
+          <button type="button" class="btn-secondary" (click)="cancel()">Cancel</button>
+        </div>
+      </form>
+    }
+  }
+</div>

@@ -1,0 +1,141 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb
+    [items]="[
+      { label: 'Dashboard', route: '/dashboard' },
+      { label: 'Settings' },
+      { label: 'Roles', route: '/settings/roles' },
+      { label: isEdit ? name() || 'Edit' : 'New Role' },
+    ]"
+  />
+
+  <h1 class="text-page-title">{{ isEdit ? 'Edit Role' : 'New Role' }}</h1>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading...</span>
+      </div>
+    }
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn-secondary" (click)="cancel()">Back to Roles</button>
+      </div>
+    }
+    @case ('ready') {
+      @if (isSystem()) {
+        <div class="theme-card flex items-center gap-2 border-l-4 border-amber-500 bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">
+          <mat-icon class="!h-5 !w-5 !text-xl">lock</mat-icon>
+          <span>This is a system role. Its permissions are managed automatically and cannot be changed here.</span>
+        </div>
+      }
+
+      <div class="theme-card bg-white p-5 dark:bg-gray-900">
+        <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Details</h2>
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div>
+            <label class="form-label" for="code">Code<span class="form-required">*</span></label>
+            <input
+              id="code"
+              class="form-input font-mono"
+              [class.has-error]="codeError()"
+              [ngModel]="code()"
+              (ngModelChange)="code.set($event)"
+              [disabled]="isEdit"
+            />
+            @if (codeError(); as message) {
+              <p class="form-error-text">{{ message }}</p>
+            }
+            @if (isEdit) {
+              <p class="form-helper">Fixed once the role exists.</p>
+            }
+          </div>
+          <div class="md:col-span-2">
+            <label class="form-label" for="name">Name<span class="form-required">*</span></label>
+            <input
+              id="name"
+              class="form-input"
+              [class.has-error]="nameError()"
+              [ngModel]="name()"
+              (ngModelChange)="name.set($event)"
+              [disabled]="isSystem()"
+            />
+            @if (nameError(); as message) {
+              <p class="form-error-text">{{ message }}</p>
+            }
+          </div>
+        </div>
+
+        @if (can(P.ROLE_MANAGE) && !isSystem()) {
+          <div class="mt-4 flex justify-end">
+            <button type="button" class="btn-primary" [disabled]="saving()" (click)="saveDetails()">
+              @if (saving()) { <mat-spinner diameter="18" /> } @else { <mat-icon>save</mat-icon> }
+              {{ isEdit ? 'Save Details' : 'Create Role' }}
+            </button>
+          </div>
+        }
+      </div>
+
+      @if (isEdit && !isSystem()) {
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <div class="mb-4 flex items-center justify-between border-b border-gray-100 pb-2 dark:border-gray-800">
+            <h2 class="text-section-heading">Permissions</h2>
+            <span class="text-xs text-gray-500 dark:text-gray-400">{{ selected().size }} granted</span>
+          </div>
+
+          <div class="flex flex-col gap-5">
+            @for (group of groups(); track group.module) {
+              <div>
+                <label class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-700 dark:text-gray-200">
+                  <input
+                    type="checkbox"
+                    class="form-checkbox"
+                    [checked]="moduleChecked(group)"
+                    [indeterminate]="moduleIndeterminate(group)"
+                    (change)="toggleModule(group)"
+                    [disabled]="!can(P.ROLE_MANAGE)"
+                  />
+                  {{ group.module }}
+                </label>
+                <div class="ml-6 grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-3">
+                  @for (perm of group.permissions; track perm.code) {
+                    <label class="flex items-start gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        class="form-checkbox mt-0.5"
+                        [checked]="isChecked(perm.code)"
+                        (change)="toggle(perm.code)"
+                        [disabled]="!can(P.ROLE_MANAGE)"
+                      />
+                      <span class="flex flex-col">
+                        <span class="text-gray-700 dark:text-gray-200">{{ perm.description }}</span>
+                        <span class="font-mono text-[11px] text-gray-400">{{ perm.code }}</span>
+                      </span>
+                    </label>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+
+          @if (can(P.ROLE_MANAGE)) {
+            <div class="mt-5 flex justify-end border-t border-gray-100 pt-4 dark:border-gray-800">
+              <button type="button" class="btn-primary" [disabled]="savingPermissions()" (click)="savePermissions()">
+                @if (savingPermissions()) { <mat-spinner diameter="18" /> } @else { <mat-icon>save</mat-icon> }
+                Save Permissions
+              </button>
+            </div>
+          }
+        </div>
+      }
+
+      <div class="flex justify-end">
+        <button type="button" class="btn-secondary" (click)="cancel()">Back to Roles</button>
+      </div>
+    }
+  }
+</div>

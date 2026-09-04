@@ -1,0 +1,246 @@
+@switch (state()) {
+  @case ('loading') {
+    <div class="flex items-center justify-center gap-3 py-16">
+      <mat-spinner diameter="32" />
+      <span>Loading lead...</span>
+    </div>
+  }
+  @case ('error') {
+    <div class="flex flex-col items-start gap-3 rounded-theme border-l-4 border-red-500 bg-white p-4 dark:border-red-400 dark:bg-gray-900">
+      <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+        <mat-icon>error_outline</mat-icon>
+        <span>{{ errorMessage() }}</span>
+      </div>
+      <button type="button" class="btn-secondary" (click)="load()">Retry</button>
+    </div>
+  }
+  @case ('success') {
+    @if (lead(); as current) {
+      <div class="flex flex-col gap-4">
+        <a routerLink="/leads" class="flex w-fit items-center gap-1 text-sm text-gray-500 hover:text-accent dark:text-gray-400">
+          <mat-icon class="text-[18px]">arrow_back</mat-icon>
+          Back to Leads
+        </a>
+
+        <div class="theme-card flex flex-wrap items-center justify-between gap-4 bg-white p-4 dark:bg-gray-900">
+          <div class="flex items-center gap-4">
+            <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary/10 text-lg font-semibold text-primary">
+              {{ initials(current.leadName) }}
+            </span>
+            <div class="flex flex-col gap-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <h1 class="text-page-title">{{ current.leadName }}</h1>
+                @if (current.temperatureName) {
+                  <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [style.background-color]="current.temperatureColour + '22'" [style.color]="current.temperatureColour">
+                    {{ current.temperatureName }}
+                  </span>
+                }
+                @if (current.statusName) {
+                  <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [style.background-color]="current.statusColour + '22'" [style.color]="current.statusColour">
+                    {{ current.statusName }}
+                  </span>
+                }
+                @if (current.stageName) {
+                  <span class="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+                    {{ current.stageName }} · {{ current.stageProbability }}%
+                  </span>
+                }
+              </div>
+              <p class="text-sm text-gray-500 dark:text-gray-400">
+                @if (current.contactPerson) {
+                  {{ current.contactPerson }}
+                  @if (current.companyName) {
+                    at {{ current.companyName }}
+                  }
+                } @else if (current.companyName) {
+                  {{ current.companyName }}
+                } @else {
+                  {{ current.leadNumber }}
+                }
+                <span class="text-gray-300 dark:text-gray-700">&middot;</span>
+                {{ current.leadNumber }}
+              </p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button type="button" class="btn-primary" (click)="goToOverviewTab()">
+              <mat-icon>edit</mat-icon>
+              Edit Lead
+            </button>
+            <button mat-icon-button type="button" [matMenuTriggerFor]="actionsMenu" aria-label="More actions" [disabled]="actionBusy()">
+              <mat-icon>more_vert</mat-icon>
+            </button>
+            <mat-menu #actionsMenu="matMenu">
+              <button mat-menu-item type="button" (click)="assign()">
+                <mat-icon>person_add</mat-icon>
+                <span>Assign</span>
+              </button>
+              <button
+                mat-menu-item
+                type="button"
+                [disabled]="current.statusBehaviour === 'QUALIFIED' || current.statusBehaviour === 'CONVERTED' || current.statusBehaviour === 'LOST'"
+                (click)="qualify()"
+              >
+                <mat-icon>verified</mat-icon>
+                <span>Qualify</span>
+              </button>
+              <button
+                mat-menu-item
+                type="button"
+                [disabled]="current.statusBehaviour === 'CONVERTED' || current.statusBehaviour === 'LOST'"
+                (click)="convert()"
+              >
+                <mat-icon>emoji_events</mat-icon>
+                <span>Convert</span>
+              </button>
+              <button
+                mat-menu-item
+                type="button"
+                [disabled]="current.statusBehaviour === 'CONVERTED' || current.statusBehaviour === 'LOST'"
+                (click)="markLost()"
+              >
+                <mat-icon>cancel</mat-icon>
+                <span>Mark Lost</span>
+              </button>
+              <!-- A deal can enter the pipeline at any point; only a lost lead
+                   has nothing left to pursue. -->
+              <button
+                mat-menu-item
+                type="button"
+                [disabled]="current.statusBehaviour === 'LOST'"
+                (click)="convertToOpportunity()"
+              >
+                <mat-icon>view_kanban</mat-icon>
+                <span>Create Opportunity</span>
+              </button>
+              <!-- Only a won lead can become an account, so this stays disabled
+                   until the lead has actually been converted. -->
+              <button
+                mat-menu-item
+                type="button"
+                [disabled]="current.statusBehaviour !== 'CONVERTED'"
+                (click)="convertToCustomer()"
+              >
+                <mat-icon>apartment</mat-icon>
+                <span>Create Customer</span>
+              </button>
+              <button mat-menu-item type="button" class="text-red-600!" (click)="remove()">
+                <mat-icon class="text-red-600!">delete</mat-icon>
+                <span>Delete</span>
+              </button>
+            </mat-menu>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <div class="theme-card bg-white dark:bg-gray-900 lg:col-span-2">
+            <mat-tab-group animationDuration="0ms" [selectedIndex]="selectedTabIndex()" (selectedIndexChange)="selectedTabIndex.set($event)">
+              <mat-tab label="Overview">
+                <ng-template matTabContent>
+                  <div class="p-4">
+                    <app-lead-form mode="edit" [lead]="current" (saved)="onOverviewSaved($event)" />
+                  </div>
+                </ng-template>
+              </mat-tab>
+              <mat-tab label="CRM Products">
+                <ng-template matTabContent>
+                  <div class="p-4">
+                    <app-products-tab [leadId]="leadId" />
+                  </div>
+                </ng-template>
+              </mat-tab>
+              <mat-tab label="Contacts">
+                <ng-template matTabContent>
+                  <div class="p-4">
+                    <app-contacts-tab [leadId]="leadId" />
+                  </div>
+                </ng-template>
+              </mat-tab>
+              <mat-tab label="Notes">
+                <ng-template matTabContent>
+                  <div class="p-4">
+                    <app-notes-tab [leadId]="leadId" />
+                  </div>
+                </ng-template>
+              </mat-tab>
+              <mat-tab label="Documents">
+                <ng-template matTabContent>
+                  <div class="p-4">
+                    <app-documents-tab [leadId]="leadId" />
+                  </div>
+                </ng-template>
+              </mat-tab>
+              <mat-tab label="Follow-ups">
+                <ng-template matTabContent>
+                  <div class="p-4">
+                    <app-follow-ups-tab [leadId]="leadId" />
+                  </div>
+                </ng-template>
+              </mat-tab>
+              <mat-tab label="Timeline">
+                <ng-template matTabContent>
+                  <div class="p-4">
+                    <app-timeline-tab [leadId]="leadId" />
+                  </div>
+                </ng-template>
+              </mat-tab>
+            </mat-tab-group>
+          </div>
+
+          <div class="flex flex-col gap-4">
+            <div class="theme-card flex flex-col items-center gap-2 bg-white p-5 dark:bg-gray-900">
+              <h2 class="text-section-heading self-start">Engagement</h2>
+              <div class="relative h-28 w-28">
+                <svg class="h-full w-full -rotate-90" viewBox="0 0 100 100">
+                  <circle cx="50" cy="50" r="40" fill="none" stroke="currentColor" stroke-width="10" class="text-gray-100 dark:text-gray-800" />
+                  <circle
+                    cx="50"
+                    cy="50"
+                    r="40"
+                    fill="none"
+                    stroke="#10b981"
+                    stroke-width="10"
+                    stroke-linecap="round"
+                    [attr.stroke-dasharray]="engagementRing().dashArray"
+                  />
+                </svg>
+                <div class="absolute inset-0 flex items-center justify-center text-2xl font-bold text-gray-900 dark:text-gray-100">
+                  {{ engagementScore() }}
+                </div>
+              </div>
+              <p class="text-center text-xs text-gray-500 dark:text-gray-400">Based on logged activities, notes &amp; completed follow-ups</p>
+            </div>
+
+            <div class="theme-card flex flex-col gap-3 bg-white p-5 dark:bg-gray-900">
+              <div class="flex items-center justify-between">
+                <h2 class="text-section-heading">Upcoming Follow-ups</h2>
+                <button type="button" class="text-xs font-medium text-accent hover:underline" (click)="selectedTabIndex.set(5)">View all</button>
+              </div>
+              @if (upcomingFollowUps().length === 0) {
+                <p class="text-sm text-gray-500 dark:text-gray-400">No pending follow-ups.</p>
+              } @else {
+                @for (followUp of upcomingFollowUps(); track followUp.id) {
+                  <div class="flex items-start gap-2.5 border-t border-gray-100 pt-3 first:border-t-0 first:pt-0 dark:border-gray-800">
+                    <mat-icon class="mt-0.5 text-[18px] text-accent">event</mat-icon>
+                    <div class="flex flex-col">
+                      <span class="text-sm font-medium text-gray-900 dark:text-gray-100">
+                        {{ followUp.remarks || 'Follow-up' }}
+                      </span>
+                      <span class="text-xs text-gray-500 dark:text-gray-400">
+                        {{ followUp.followUpDate | date: 'mediumDate' }}
+                        @if (followUp.followUpTime) {
+                          , {{ followUp.followUpTime }}
+                        }
+                      </span>
+                    </div>
+                  </div>
+                }
+              }
+            </div>
+          </div>
+        </div>
+      </div>
+    }
+  }
+}

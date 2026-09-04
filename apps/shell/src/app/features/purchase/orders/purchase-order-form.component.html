@@ -1,0 +1,276 @@
+@switch (state()) {
+  @case ('loading') {
+    <div class="flex items-center justify-center gap-3 py-16">
+      <mat-spinner diameter="32" />
+      <span>Loading...</span>
+    </div>
+  }
+  @case ('error') {
+    <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+      <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+        <mat-icon>error_outline</mat-icon>
+        <span>{{ errorMessage() }}</span>
+      </div>
+      <button type="button" class="btn-secondary" (click)="cancel()">Back to Purchase Orders</button>
+    </div>
+  }
+  @case ('ready') {
+    <div class="flex flex-col gap-4">
+      <app-breadcrumb
+        [items]="[
+          { label: 'Dashboard', route: '/dashboard' },
+          { label: 'Purchase' },
+          { label: 'Purchase Orders', route: '/purchase/orders' },
+          { label: isAmend ? 'Amend' : isEdit ? 'Edit' : 'New Purchase Order' },
+        ]"
+      />
+
+      <h1 class="text-page-title">
+        {{ isAmend ? 'Amend ' + poNumber() : isEdit ? 'Edit Purchase Order' : 'New Purchase Order' }}
+      </h1>
+
+      <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4 pb-20">
+        @if (isAmend) {
+          <div class="theme-card border-l-4 border-amber-400 bg-amber-50 p-4 dark:bg-amber-900/20">
+            <div class="flex items-start gap-2">
+              <mat-icon class="text-amber-600 dark:text-amber-400">history_edu</mat-icon>
+              <div class="flex-1">
+                <p class="text-sm font-medium text-amber-900 dark:text-amber-200">
+                  This will become amendment {{ amendmentNumber() + 1 }} and send the order back for approval.
+                </p>
+                <p class="mt-0.5 text-sm text-amber-800 dark:text-amber-300">
+                  Goods cannot be received until it is approved again. Quantities already received cannot be reduced, and the
+                  supplier cannot be changed.
+                </p>
+              </div>
+            </div>
+            <div class="mt-3">
+              <label class="form-label" for="amendReason">Reason for amendment<span class="form-required">*</span></label>
+              <textarea
+                id="amendReason"
+                rows="2"
+                class="form-input"
+                placeholder="Why is this order being changed?"
+                formControlName="amendReason"
+              ></textarea>
+              @if (fieldError(form.get('amendReason')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+          </div>
+        }
+
+        <!-- Header / information -->
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Order Information</h2>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div>
+              <label class="form-label" for="supplierId">Supplier<span class="form-required">*</span></label>
+              <select id="supplierId" class="form-select" [class.has-error]="hasError('supplierId')" formControlName="supplierId">
+                <option value="">Select a supplier</option>
+                @for (supplier of suppliers(); track supplier.id) {
+                  <option [value]="supplier.id">{{ supplier.supplierName }} ({{ supplier.supplierCode }})</option>
+                }
+              </select>
+              @if (isAmend) {
+                <p class="form-helper">Fixed — a different supplier needs a new order, not an amendment.</p>
+              } @else if (suppliers().length === 0) {
+                <p class="form-helper">No active suppliers — create one first.</p>
+              }
+              @if (fieldError(form.get('supplierId')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="poDate">PO date<span class="form-required">*</span></label>
+              <input id="poDate" type="date" class="form-input" [class.has-error]="hasError('poDate')" formControlName="poDate" />
+              @if (fieldError(form.get('poDate')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="warehouseId">Deliver to warehouse<span class="form-required">*</span></label>
+              <select id="warehouseId" class="form-select" [class.has-error]="hasError('warehouseId')" formControlName="warehouseId">
+                <option value="">Select a warehouse</option>
+                @for (warehouse of warehouses(); track warehouse.id) {
+                  <option [value]="warehouse.id">{{ warehouse.name }} ({{ warehouse.code }})</option>
+                }
+              </select>
+              @if (warehouses().length === 0) {
+                <p class="form-helper">No active warehouses — create one first.</p>
+              }
+              @if (fieldError(form.get('warehouseId')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="supplierContact">Supplier contact</label>
+              <input id="supplierContact" class="form-input" formControlName="supplierContact" />
+            </div>
+            <div>
+              <label class="form-label" for="currency">Currency</label>
+              <input id="currency" class="form-input" [class.has-error]="hasError('currency')" formControlName="currency" maxlength="3" />
+              @if (fieldError(form.get('currency')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="expectedDeliveryDate">Expected delivery</label>
+              <input id="expectedDeliveryDate" type="date" class="form-input" formControlName="expectedDeliveryDate" />
+            </div>
+            <div>
+              <label class="form-label" for="paymentTerms">Payment terms</label>
+              <select id="paymentTerms" class="form-select" formControlName="paymentTerms">
+                <option value="">Not set</option>
+                @for (option of paymentTermOptions; track option) {
+                  <option [value]="option">{{ option }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label class="form-label" for="deliveryTerms">Delivery terms</label>
+              <input id="deliveryTerms" class="form-input" formControlName="deliveryTerms" />
+            </div>
+            <div>
+              <label class="form-label" for="billingAddress">Billing address</label>
+              <input id="billingAddress" class="form-input" formControlName="billingAddress" />
+            </div>
+            <div>
+              <label class="form-label" for="shippingAddress">Shipping address</label>
+              <input id="shippingAddress" class="form-input" formControlName="shippingAddress" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Item grid -->
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <div class="mb-4 flex items-center justify-between border-b border-gray-100 pb-2 dark:border-gray-800">
+            <h2 class="text-section-heading">Items</h2>
+            <button type="button" class="btn-secondary" (click)="addLine()">
+              <mat-icon>add</mat-icon>
+              Add line
+            </button>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-[900px] text-sm">
+              <thead>
+                <tr class="border-b border-gray-100 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:text-gray-400">
+                  <th class="w-8 pb-2 pr-2 font-medium">#</th>
+                  <th class="pb-2 pr-2 font-medium">Product</th>
+                  <th class="w-24 pb-2 pr-2 font-medium">Qty</th>
+                  <th class="w-28 pb-2 pr-2 font-medium">Rate</th>
+                  <th class="w-20 pb-2 pr-2 font-medium">Disc %</th>
+                  <th class="w-20 pb-2 pr-2 font-medium">Tax %</th>
+                  <th class="w-24 pb-2 pr-2 font-medium">Freight</th>
+                  <th class="w-28 pb-2 pr-2 text-right font-medium">Line total</th>
+                  <th class="w-10 pb-2"></th>
+                </tr>
+              </thead>
+              <tbody formArrayName="items">
+                @for (line of items.controls; track $index; let i = $index) {
+                  <tr [formGroupName]="i" class="border-b border-gray-50 dark:border-gray-800/60">
+                    <td class="py-2 pr-2 text-gray-400">{{ i + 1 }}</td>
+                    <td class="py-2 pr-2">
+                      <select
+                        class="form-select form-select-sm"
+                        aria-label="Product"
+                        formControlName="productId"
+                        (change)="onProductSelected(i, $any($event.target).value)"
+                      >
+                        <option value="">Select a product</option>
+                        @for (product of products(); track product.id) {
+                          <option [value]="product.id">{{ product.productName }} ({{ product.sku }})</option>
+                        }
+                      </select>
+                    </td>
+                    <td class="py-2 pr-2">
+                      <input
+                        type="number"
+                        step="0.0001"
+                        class="form-input form-input-sm"
+                        aria-label="Quantity"
+                        [attr.min]="isAmend && receivedFor(i) > 0 ? receivedFor(i) : 0.0001"
+                        formControlName="quantity"
+                        (input)="onLineChanged()"
+                      />
+                      @if (isAmend && receivedFor(i) > 0) {
+                        <p class="mt-0.5 whitespace-nowrap text-[11px] text-amber-700 dark:text-amber-400">
+                          {{ receivedFor(i) }} received — cannot go lower
+                        </p>
+                      }
+                    </td>
+                    <td class="py-2 pr-2">
+                      <input type="number" min="0" step="0.01" class="form-input form-input-sm" aria-label="Unit rate" formControlName="unitRate" (input)="onLineChanged()" />
+                    </td>
+                    <td class="py-2 pr-2">
+                      <input type="number" min="0" max="100" step="0.01" class="form-input form-input-sm" aria-label="Discount percent" formControlName="discountPercent" (input)="onLineChanged()" />
+                    </td>
+                    <td class="py-2 pr-2">
+                      <input type="number" min="0" max="100" step="0.01" class="form-input form-input-sm" aria-label="Tax percent" formControlName="taxPercent" (input)="onLineChanged()" />
+                    </td>
+                    <td class="py-2 pr-2">
+                      <input type="number" min="0" step="0.01" class="form-input form-input-sm" aria-label="Freight" formControlName="freight" (input)="onLineChanged()" />
+                    </td>
+                    <td class="py-2 pr-2 text-right font-medium text-gray-900 dark:text-gray-100">
+                      {{ totals().lines[i]?.lineTotal ?? 0 }}
+                    </td>
+                    <td class="py-2">
+                      <button type="button" class="text-gray-400 hover:text-red-600" (click)="removeLine(i)" [disabled]="items.length === 1" aria-label="Remove line">
+                        <mat-icon class="text-[20px]">delete_outline</mat-icon>
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Totals -->
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Summary</h2>
+          <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+            <div class="flex flex-col gap-4">
+              <div>
+                <label class="form-label" for="otherCharges">Other charges</label>
+                <input id="otherCharges" type="number" min="0" step="0.01" class="form-input" formControlName="otherCharges" (input)="onLineChanged()" />
+              </div>
+              <div>
+                <label class="form-label" for="remarks">Remarks</label>
+                <textarea id="remarks" class="form-textarea" formControlName="remarks" rows="3"></textarea>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-1.5 text-sm">
+              <div class="flex justify-between"><span class="text-gray-500 dark:text-gray-400">Gross amount</span><span>{{ totals().grossAmount }}</span></div>
+              <div class="flex justify-between"><span class="text-gray-500 dark:text-gray-400">Discount</span><span>−{{ totals().discountAmount }}</span></div>
+              <div class="flex justify-between"><span class="text-gray-500 dark:text-gray-400">Taxable amount</span><span>{{ totals().taxableAmount }}</span></div>
+              <div class="flex justify-between"><span class="text-gray-500 dark:text-gray-400">Tax</span><span>{{ totals().taxAmount }}</span></div>
+              <div class="flex justify-between"><span class="text-gray-500 dark:text-gray-400">Freight</span><span>{{ totals().freightAmount }}</span></div>
+              <div class="flex justify-between"><span class="text-gray-500 dark:text-gray-400">Other charges</span><span>{{ totals().otherCharges }}</span></div>
+              <div class="flex justify-between"><span class="text-gray-500 dark:text-gray-400">Round off</span><span>{{ totals().roundOff }}</span></div>
+              <div class="mt-2 flex justify-between border-t border-gray-200 pt-2 text-base font-semibold dark:border-gray-700">
+                <span>Grand total</span><span>{{ form.get('currency')?.value }} {{ totals().grandTotal }}</span>
+              </div>
+              <p class="form-helper mt-2">
+                Shown for guidance while you type. The server recalculates every amount from quantity, rate, discount and tax when
+                you save — its figures are what get stored.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="fixed bottom-0 left-0 right-0 z-20 flex flex-wrap items-center gap-3 border-t border-gray-200 bg-white px-6 py-3 dark:border-gray-800 dark:bg-gray-900">
+          <button type="submit" class="btn-primary" [disabled]="saving()">
+            @if (saving()) {
+              <mat-spinner diameter="16" />
+            }
+            {{ isAmend ? 'Amend & Send for Approval' : isEdit ? 'Save Changes' : 'Create Purchase Order' }}
+          </button>
+          <button type="button" class="btn-tertiary" (click)="cancel()" [disabled]="saving()">Cancel</button>
+        </div>
+      </form>
+    </div>
+  }
+}

@@ -1,0 +1,70 @@
+:host {
+  display: inline-block;
+}
+
+::ng-deep {
+  .app-chip-blue {
+    --mat-chip-elevated-container-color: #dbeafe;
+    --mat-chip-label-text-color: #1e40af;
+  }
+  .app-chip-amber {
+    --mat-chip-elevated-container-color: #fef3c7;
+    --mat-chip-label-text-color: #92400e;
+  }
+  .app-chip-purple {
+    --mat-chip-elevated-container-color: #ede9fe;
+    --mat-chip-label-text-color: #5b21b6;
+  }
+  .app-chip-green {
+    --mat-chip-elevated-container-color: #dcfce7;
+    --mat-chip-label-text-color: #166534;
+  }
+  .app-chip-grey {
+    --mat-chip-elevated-container-color: #e5e7eb;
+    --mat-chip-label-text-color: #374151;
+  }
+  .app-chip-red {
+    --mat-chip-elevated-container-color: #fee2e2;
+    --mat-chip-label-text-color: #991b1b;
+  }
+  .app-chip-orange {
+    --mat-chip-elevated-container-color: #ffedd5;
+    --mat-chip-label-text-color: #9a3412;
+  }
+}
+
+// Dark-mode variants: same semantic hues (chip color meaning never changes
+// with theme/accent), just remapped to darker container / lighter label
+// pairs so they stay legible against a dark surface.
+:host-context(.dark-mode) {
+  ::ng-deep {
+    .app-chip-blue {
+      --mat-chip-elevated-container-color: #1e3a8a;
+      --mat-chip-label-text-color: #bfdbfe;
+    }
+    .app-chip-amber {
+      --mat-chip-elevated-container-color: #78350f;
+      --mat-chip-label-text-color: #fde68a;
+    }
+    .app-chip-purple {
+      --mat-chip-elevated-container-color: #4c1d95;
+      --mat-chip-label-text-color: #ddd6fe;
+    }
+    .app-chip-green {
+      --mat-chip-elevated-container-color: #14532d;
+      --mat-chip-label-text-color: #bbf7d0;
+    }
+    .app-chip-grey {
+      --mat-chip-elevated-container-color: #374151;
+      --mat-chip-label-text-color: #e5e7eb;
+    }
+    .app-chip-red {
+      --mat-chip-elevated-container-color: #7f1d1d;
+      --mat-chip-label-text-color: #fecaca;
+    }
+    .app-chip-orange {
+      --mat-chip-elevated-container-color: #7c2d12;
+      --mat-chip-label-text-color: #fed7aa;
+    }
+  }
+}

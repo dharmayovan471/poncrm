@@ -1,0 +1,90 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb
+    [items]="[
+      { label: 'Dashboard', route: '/dashboard' },
+      { label: 'Marketing' },
+      { label: 'Segments', route: '/marketing/segments' },
+      { label: 'Opt-out Register' },
+    ]"
+  />
+
+  <div>
+    <h1 class="text-page-title">Opt-out Register</h1>
+    <p class="text-sm text-gray-500 dark:text-gray-400">
+      Everyone who has asked not to be contacted, by channel. Consent is an append-only log — an
+      opt-out is never deleted, only superseded by a later decision.
+    </p>
+  </div>
+
+  <div class="grid grid-cols-2 gap-3 md:grid-cols-5">
+    @for (c of channels; track c) {
+      <button
+        type="button"
+        class="theme-card bg-white p-4 text-left transition-colors dark:bg-gray-900"
+        [class]="channel() === c ? 'ring-2 ring-[var(--app-accent)]' : ''"
+        (click)="channel.set(channel() === c ? '' : c); load()"
+      >
+        <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ label(c) }}</p>
+        <p class="text-xl font-semibold tabular-nums">{{ countFor(c) }}</p>
+      </button>
+    }
+  </div>
+
+  <div class="theme-card bg-white p-5 dark:bg-gray-900">
+    <div class="mb-3 flex items-center justify-between">
+      <span class="text-sm text-gray-500 dark:text-gray-400">
+        {{ rows().length }} suppression{{ rows().length === 1 ? '' : 's' }}
+        @if (channel()) { <span>on {{ label(channel()) }}</span> } @else { <span>across all channels</span> }
+      </span>
+      <button type="button" class="btn-secondary" [disabled]="loading()" (click)="load()">
+        <mat-icon>refresh</mat-icon>
+        Refresh
+      </button>
+    </div>
+
+    @if (loading()) {
+      <div class="flex items-center justify-center gap-2 py-12">
+        <mat-spinner diameter="24" />
+        <span class="text-sm">Loading...</span>
+      </div>
+    } @else if (rows().length === 0) {
+      <div class="flex flex-col items-center gap-2 py-12 text-gray-400">
+        <mat-icon class="!h-10 !w-10 !text-4xl">check_circle</mat-icon>
+        <p class="text-sm">Nobody has opted out{{ channel() ? ' of ' + label(channel()) : '' }}.</p>
+      </div>
+    } @else {
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead class="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-700 dark:text-gray-400">
+            <tr>
+              <th class="px-3 py-2">Who</th>
+              <th class="px-3 py-2">Reference</th>
+              <th class="px-3 py-2">Channel</th>
+              <th class="px-3 py-2">Recorded</th>
+              <th class="px-3 py-2">Source</th>
+              <th class="px-3 py-2">Reason</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows(); track row.id) {
+              <tr class="border-b border-gray-100 last:border-0 dark:border-gray-800">
+                <td class="px-3 py-2 font-medium">{{ who(row) }}</td>
+                <td class="px-3 py-2 font-mono text-xs text-gray-500 dark:text-gray-400">
+                  {{ row.leadNumber ?? (row.contactId ? 'Contact' : '—') }}
+                </td>
+                <td class="px-3 py-2">
+                  <span class="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-700 dark:bg-red-900/40 dark:text-red-300">
+                    {{ label(row.channel) }}
+                  </span>
+                </td>
+                <td class="px-3 py-2 text-xs">{{ day(row.recordedAt) }}</td>
+                <td class="px-3 py-2 text-xs text-gray-500 dark:text-gray-400">{{ label(row.source) }}</td>
+                <td class="px-3 py-2 text-xs text-gray-500 dark:text-gray-400">{{ row.reason ?? '—' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+</div>

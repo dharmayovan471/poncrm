@@ -1,0 +1,233 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb
+    [items]="[
+      { label: 'Dashboard', route: '/dashboard' },
+      { label: 'Marketing' },
+      { label: 'Campaigns', route: '/marketing/campaigns' },
+      { label: isEdit ? 'Edit' : 'New Campaign' },
+    ]"
+  />
+
+  <h1 class="text-page-title">{{ isEdit ? 'Edit Campaign' : 'New Campaign' }}</h1>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading...</span>
+      </div>
+    }
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn-secondary" (click)="cancel()">Back to Campaigns</button>
+      </div>
+    }
+    @case ('ready') {
+      <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4 pb-20">
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">The campaign</h2>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div class="md:col-span-2">
+              <label class="form-label" for="campaignName">Campaign name<span class="form-required">*</span></label>
+              <input
+                id="campaignName"
+                class="form-input"
+                [class.has-error]="hasError('campaignName')"
+                formControlName="campaignName"
+                placeholder="e.g. Monsoon reactivation push"
+              />
+              @if (fieldError(form.get('campaignName')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+
+            <div>
+              <label class="form-label" for="campaignTypeId">Type</label>
+              <select id="campaignTypeId" class="form-select" formControlName="campaignTypeId">
+                <option value="">Not specified</option>
+                @for (type of types(); track type.id) {
+                  <option [value]="type.id">{{ type.name }}</option>
+                }
+              </select>
+            </div>
+
+            <div>
+              <label class="form-label" for="channelId">Channel</label>
+              <select id="channelId" class="form-select" formControlName="channelId">
+                <option value="">Not specified</option>
+                @for (channel of channels(); track channel.id) {
+                  <option [value]="channel.id">{{ channel.name }}</option>
+                }
+              </select>
+              <p class="form-helper">How it reaches people. Cost per channel drives the budget report.</p>
+            </div>
+
+            <div>
+              <label class="form-label" for="startDate">Start date</label>
+              <input id="startDate" type="date" class="form-input" formControlName="startDate" />
+            </div>
+
+            <div>
+              <label class="form-label" for="endDate">End date</label>
+              <input
+                id="endDate"
+                type="date"
+                class="form-input"
+                [class.has-error]="hasError('endDate')"
+                formControlName="endDate"
+              />
+              @if (fieldError(form.get('endDate')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+
+            <div class="md:col-span-3">
+              <label class="form-label" for="objective">Objective</label>
+              <textarea
+                id="objective"
+                class="form-input"
+                rows="2"
+                formControlName="objective"
+                placeholder="What this campaign is meant to achieve"
+              ></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Audience &amp; ownership</h2>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div>
+              <label class="form-label" for="audienceType">Audience</label>
+              <select id="audienceType" class="form-select" formControlName="audienceType">
+                @for (option of audienceTypes; track option) {
+                  <option [value]="option">{{ label(option) }}</option>
+                }
+              </select>
+            </div>
+
+            <div>
+              <label class="form-label" for="territoryId">Territory</label>
+              <select id="territoryId" class="form-select" formControlName="territoryId">
+                <option value="">All territories</option>
+                @for (territory of territories(); track territory.id) {
+                  <option [value]="territory.id">{{ territory.name }}</option>
+                }
+              </select>
+            </div>
+
+            <div>
+              <label class="form-label" for="salesTeamId">Sales team</label>
+              <select id="salesTeamId" class="form-select" formControlName="salesTeamId">
+                <option value="">Not assigned</option>
+                @for (team of teams(); track team.id) {
+                  <option [value]="team.id">{{ team.name }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="md:col-span-3">
+              <label class="form-label" for="leadSourceId">Attributed lead source</label>
+              <select id="leadSourceId" class="form-select" formControlName="leadSourceId">
+                <option value="">Not specified</option>
+                @for (source of sources(); track source.id) {
+                  <option [value]="source.id">{{ source.name }}</option>
+                }
+              </select>
+              <p class="form-helper">
+                Leads generated by this campaign are stamped with this source, so campaign and source
+                reporting agree instead of counting the same lead twice.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Budget &amp; targets</h2>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div>
+              <label class="form-label" for="plannedBudget">Planned budget</label>
+              <input
+                id="plannedBudget"
+                type="number"
+                min="0"
+                step="0.01"
+                class="form-input text-right tabular-nums"
+                [class.has-error]="hasError('plannedBudget')"
+                formControlName="plannedBudget"
+                (input)="onFieldChanged()"
+              />
+              @if (fieldError(form.get('plannedBudget')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+
+            <div>
+              <label class="form-label" for="expectedRevenue">Expected revenue</label>
+              <input
+                id="expectedRevenue"
+                type="number"
+                min="0"
+                step="0.01"
+                class="form-input text-right tabular-nums"
+                formControlName="expectedRevenue"
+                (input)="onFieldChanged()"
+              />
+            </div>
+
+            <div>
+              <label class="form-label" for="expectedLeads">Expected leads</label>
+              <input
+                id="expectedLeads"
+                type="number"
+                min="0"
+                step="1"
+                class="form-input text-right tabular-nums"
+                formControlName="expectedLeads"
+                (input)="onFieldChanged()"
+              />
+            </div>
+          </div>
+
+          <div class="mt-4 flex flex-wrap gap-6 rounded-lg bg-gray-50 px-4 py-3 dark:bg-gray-800/60">
+            <div>
+              <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Target cost per lead</p>
+              <p class="text-lg font-semibold tabular-nums">{{ targetCostPerLead() ?? '—' }}</p>
+            </div>
+            <div>
+              <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Target ROI</p>
+              <p class="text-lg font-semibold tabular-nums">
+                {{ targetRoi() === null ? '—' : targetRoi() + '%' }}
+              </p>
+            </div>
+            <p class="max-w-md self-center text-xs text-gray-500 dark:text-gray-400">
+              Planning figures from what you type. Actual cost per lead is computed from posted expenses
+              and the leads the campaign really generates.
+            </p>
+          </div>
+
+          <div class="mt-4">
+            <label class="form-label" for="description">Notes</label>
+            <textarea id="description" class="form-input" rows="3" formControlName="description"></textarea>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2">
+          <button type="button" class="btn-secondary" (click)="cancel()">Cancel</button>
+          <button type="submit" class="btn-primary" [disabled]="saving()">
+            @if (saving()) {
+              <mat-spinner diameter="18" />
+            } @else {
+              <mat-icon>save</mat-icon>
+            }
+            {{ isEdit ? 'Save Changes' : 'Create Campaign' }}
+          </button>
+        </div>
+      </form>
+    }
+  }
+</div>

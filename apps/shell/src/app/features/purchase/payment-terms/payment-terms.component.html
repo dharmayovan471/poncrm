@@ -1,0 +1,118 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'Purchase' }, { label: 'Payment Terms' }]" />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Payment Terms</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">
+        Credit days are what make an invoice due date computable rather than typed by hand.
+      </p>
+    </div>
+    <button type="button" class="btn-primary" (click)="startAdd()">
+      <mat-icon>add</mat-icon>
+      New Term
+    </button>
+  </div>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading...</span>
+      </div>
+    }
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+      </div>
+    }
+    @case ('ready') {
+      @if (adding()) {
+        <div class="theme-card bg-white p-4 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-3">{{ editingId() ? 'Edit term' : 'New term' }}</h2>
+          <div class="flex flex-wrap items-end gap-3">
+            <div class="w-28">
+              <label class="form-label" for="ptCode">Code<span class="form-required">*</span></label>
+              <input id="ptCode" class="form-input form-input-sm" placeholder="NET30" [ngModel]="formCode()" (ngModelChange)="formCode.set($event)" />
+            </div>
+            <div class="min-w-40 flex-1">
+              <label class="form-label" for="ptName">Name<span class="form-required">*</span></label>
+              <input id="ptName" class="form-input form-input-sm" placeholder="Net 30 days" [ngModel]="formName()" (ngModelChange)="formName.set($event)" />
+            </div>
+            <div class="w-28">
+              <label class="form-label" for="ptDays">Credit days</label>
+              <input id="ptDays" type="number" min="0" max="3650" class="form-input form-input-sm" [ngModel]="formDays()" (ngModelChange)="formDays.set($event)" />
+            </div>
+            <div class="min-w-48 flex-1">
+              <label class="form-label" for="ptDesc">Description</label>
+              <input id="ptDesc" class="form-input form-input-sm" [ngModel]="formDescription()" (ngModelChange)="formDescription.set($event)" />
+            </div>
+            <button type="button" class="btn-primary btn-sm" [disabled]="busy()" (click)="save()">Save</button>
+            <button type="button" class="btn-secondary btn-sm" (click)="adding.set(false); editingId.set(null)">Cancel</button>
+          </div>
+          <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ dueExample(formDays()) }}</p>
+        </div>
+      }
+
+      @if (terms().length === 0 && !adding()) {
+        <div class="theme-card flex flex-col items-center gap-2 bg-white p-12 text-center dark:bg-gray-900">
+          <mat-icon class="text-[40px] text-gray-300">schedule</mat-icon>
+          <p class="text-gray-500 dark:text-gray-400">No payment terms yet.</p>
+        </div>
+      } @else if (terms().length > 0) {
+        <div class="theme-card overflow-hidden bg-white dark:bg-gray-900">
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead class="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-800 dark:text-gray-400">
+                <tr>
+                  <th class="px-4 py-2 font-medium">Code</th>
+                  <th class="px-4 py-2 font-medium">Name</th>
+                  <th class="px-4 py-2 text-right font-medium">Credit days</th>
+                  <th class="px-4 py-2 font-medium">Description</th>
+                  <th class="px-4 py-2 font-medium">Status</th>
+                  <th class="px-4 py-2"></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (term of terms(); track term.id) {
+                  <tr class="group border-t border-gray-100 dark:border-gray-800">
+                    <td class="px-4 py-2 font-mono text-xs font-medium text-gray-900 dark:text-gray-100">{{ term.code }}</td>
+                    <td class="px-4 py-2">{{ term.name }}</td>
+                    <td class="px-4 py-2 text-right tabular-nums">{{ term.days }}</td>
+                    <td class="px-4 py-2 text-xs text-gray-500 dark:text-gray-400">{{ term.description ?? '—' }}</td>
+                    <td class="px-4 py-2">
+                      <span
+                        class="rounded-full px-2 py-0.5 text-[11px] font-medium"
+                        [class]="
+                          term.isActive
+                            ? 'bg-green-50 text-green-700 dark:bg-green-900/40 dark:text-green-300'
+                            : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300'
+                        "
+                      >{{ term.isActive ? 'ACTIVE' : 'INACTIVE' }}</span>
+                    </td>
+                    <td class="px-4 py-2 text-right">
+                      <span class="flex items-center justify-end gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                        <button type="button" class="text-gray-400 hover:text-[var(--app-accent)]" [attr.aria-label]="'Edit ' + term.code" (click)="startEdit(term)">
+                          <mat-icon class="text-[16px]">edit</mat-icon>
+                        </button>
+                        <button type="button" class="text-gray-400 hover:text-[var(--app-accent)]" [attr.aria-label]="'Toggle ' + term.code" (click)="toggleActive(term)">
+                          <mat-icon class="text-[16px]">{{ term.isActive ? 'toggle_on' : 'toggle_off' }}</mat-icon>
+                        </button>
+                        <button type="button" class="text-gray-400 hover:text-red-600" [attr.aria-label]="'Delete ' + term.code" (click)="remove(term)">
+                          <mat-icon class="text-[16px]">delete_outline</mat-icon>
+                        </button>
+                      </span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      }
+    }
+  }
+</div>

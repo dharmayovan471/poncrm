@@ -1,0 +1,58 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'Settings' }, { label: 'Roles' }]" />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Roles</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">
+        What each person can do. The Administrator role is seeded and cannot be edited here.
+      </p>
+    </div>
+    @if (can(P.ROLE_MANAGE)) {
+      <button type="button" class="btn-primary" (click)="create()">
+        <mat-icon>add</mat-icon>
+        New Role
+      </button>
+    }
+  </div>
+
+  <div class="theme-card bg-white p-4 dark:bg-gray-900">
+    <label class="form-field-icon w-full lg:w-80">
+      <mat-icon>search</mat-icon>
+      <input
+        type="search"
+        class="form-input"
+        placeholder="Search roles..."
+        [value]="searchTerm()"
+        (input)="onSearchInput($any($event.target).value)"
+      />
+    </label>
+  </div>
+
+  <app-data-table
+    [columns]="columns"
+    [rows]="rows()"
+    [loading]="loading()"
+    [total]="total()"
+    [page]="page()"
+    [pageSize]="pageSize()"
+    [rowClickable]="true"
+    emptyIcon="badge"
+    emptyMessage="No roles match that search."
+    (pageChange)="onPageChange($event)"
+    (rowClick)="onRowClick($event)"
+  >
+    <ng-template appDataTableCell="name" let-row>
+      <span class="font-medium text-gray-900 dark:text-gray-100">{{ label(row) }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="code" let-row>
+      <span class="font-mono text-xs text-gray-500 dark:text-gray-400">{{ row.code }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="permissionCount" let-row>
+      <span class="tabular-nums">{{ row.permissionCount }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="memberCount" let-row>
+      <span class="tabular-nums">{{ row.memberCount }}</span>
+    </ng-template>
+  </app-data-table>
+</div>

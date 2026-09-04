@@ -1,0 +1,64 @@
+@switch (state()) {
+  @case ('loading') {
+    <div class="flex items-center justify-center gap-3 py-16">
+      <mat-spinner diameter="32" />
+      <span>Loading reports...</span>
+    </div>
+  }
+  @case ('error') {
+    <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+      <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+        <mat-icon>error_outline</mat-icon>
+        <span>{{ errorMessage() }}</span>
+      </div>
+      <button type="button" class="btn-secondary" (click)="load()">Retry</button>
+    </div>
+  }
+  @case ('ready') {
+    <div class="flex flex-col gap-4">
+      <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'Reports' }]" />
+
+      <div>
+        <h1 class="text-page-title">Reports</h1>
+        <p class="text-sm text-gray-500 dark:text-gray-400">
+          {{ reports().length }} reports across purchasing and inventory. Every one supports filtering, Excel export and print.
+        </p>
+      </div>
+
+      <div class="theme-card bg-white p-4 dark:bg-gray-900">
+        <label class="form-field-icon w-full lg:w-96">
+          <mat-icon>search</mat-icon>
+          <input type="search" class="form-input" placeholder="Search reports..." [value]="search()" (input)="search.set($any($event.target).value)" />
+        </label>
+      </div>
+
+      @for (section of sections(); track section.group) {
+        <div class="flex flex-col gap-3">
+          <h2 class="text-section-heading flex items-center gap-2">
+            <mat-icon class="text-accent">{{ section.icon }}</mat-icon>
+            {{ section.title }}
+            <span class="text-xs font-normal text-gray-400">{{ section.reports.length }}</span>
+          </h2>
+          <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+            @for (report of section.reports; track report.id) {
+              <a
+                class="theme-card flex flex-col gap-1 bg-white p-4 transition-shadow hover:shadow-md dark:bg-gray-900"
+                [routerLink]="['/reports', report.id]"
+              >
+                <span class="font-medium text-gray-900 dark:text-gray-100">{{ report.name }}</span>
+                <span class="text-xs text-gray-500 dark:text-gray-400">{{ report.description }}</span>
+              </a>
+            }
+          </div>
+        </div>
+      }
+
+      @if (sections().length === 0) {
+        <div class="theme-card flex flex-col items-center gap-2 bg-white py-12 text-center dark:bg-gray-900">
+          <mat-icon class="opacity-40">search_off</mat-icon>
+          <p class="text-sm text-gray-500 dark:text-gray-400">No reports match "{{ search() }}".</p>
+        </div>
+      }
+    </div>
+  }
+}

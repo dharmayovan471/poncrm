@@ -1,0 +1,125 @@
+<button mat-icon-button type="button" aria-label="Open theme settings" (click)="toggleOpen(true)">
+  <mat-icon>settings</mat-icon>
+</button>
+
+@if (open()) {
+  <div class="customizer-overlay" (click)="toggleOpen(false)">
+    <div class="customizer-panel" (click)="$event.stopPropagation()">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-semibold">Theme settings</h2>
+        <button mat-icon-button type="button" (click)="toggleOpen(false)" aria-label="Close">
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+
+      <section class="customizer-section">
+        <h3>Mode</h3>
+        <div class="option-row">
+          @for (mode of modes; track mode) {
+            <button
+              type="button"
+              class="option-button"
+              [class.active]="preferences().themeMode === mode"
+              (click)="update('themeMode', mode)"
+            >
+              {{ modeLabels[mode] }}
+            </button>
+          }
+        </div>
+      </section>
+
+      <section class="customizer-section">
+        <h3>Theme color</h3>
+        <div class="swatch-grid">
+          @for (preset of presets; track trackByCode($index, preset)) {
+            <button
+              type="button"
+              class="swatch-button"
+              [class.active]="preferences().primaryTheme === preset.code"
+              (click)="update('primaryTheme', preset.code)"
+            >
+              <span class="swatch-dot" [style.background-color]="preset.primary"></span>
+              <span class="swatch-label">{{ preset.name }}</span>
+            </button>
+          }
+        </div>
+      </section>
+
+      <section class="customizer-section">
+        <h3>Accent color</h3>
+        <div class="accent-grid">
+          @for (accent of accents; track trackByCode($index, accent)) {
+            <button
+              type="button"
+              class="accent-button"
+              [class.active]="preferences().accentColor === accent.code"
+              [attr.title]="accent.name"
+              (click)="update('accentColor', accent.code)"
+            >
+              <span class="swatch-dot small" [style.background-color]="accent.hex"></span>
+            </button>
+          }
+        </div>
+      </section>
+
+      <section class="customizer-section">
+        <h3>Font size</h3>
+        <div class="option-row">
+          @for (size of fontSizes; track size) {
+            <button type="button" class="option-button" [class.active]="preferences().fontSize === size" (click)="update('fontSize', size)">
+              {{ fontSizeLabels[size] }}
+            </button>
+          }
+        </div>
+      </section>
+
+      <section class="customizer-section">
+        <h3>Density</h3>
+        <div class="option-row">
+          @for (density of densities; track density) {
+            <button
+              type="button"
+              class="option-button"
+              [class.active]="preferences().density === density"
+              (click)="update('density', density)"
+            >
+              {{ densityLabels[density] }}
+            </button>
+          }
+        </div>
+      </section>
+
+      <section class="customizer-section">
+        <h3>Border radius</h3>
+        <div class="option-row">
+          @for (radius of radii; track radius) {
+            <button
+              type="button"
+              class="option-button"
+              [class.active]="preferences().borderRadius === radius"
+              (click)="update('borderRadius', radius)"
+            >
+              {{ radiusLabels[radius] }}
+            </button>
+          }
+        </div>
+      </section>
+
+      <section class="customizer-section">
+        <h3>Card style</h3>
+        <div class="option-row">
+          @for (style of cardStyles; track style) {
+            <button
+              type="button"
+              class="option-button"
+              [class.active]="preferences().cardStyle === style"
+              (click)="update('cardStyle', style)"
+            >
+              {{ cardStyleLabels[style] }}
+            </button>
+          }
+        </div>
+      </section>
+    </div>
+  </div>
+}

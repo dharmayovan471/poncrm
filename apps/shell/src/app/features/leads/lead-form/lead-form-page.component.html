@@ -1,0 +1,585 @@
+<div class="flex flex-col gap-4 pb-24 lg:flex-row lg:items-start lg:gap-6">
+  <div class="flex flex-1 flex-col gap-4">
+    <div class="sticky top-0 z-10 flex flex-col gap-3 bg-slate-50 pb-2 dark:bg-slate-950">
+      <app-breadcrumb [items]="[{ label: 'CRM' }, { label: 'Leads', route: '/leads' }, { label: 'New Lead' }]" />
+
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-page-title">Create Lead</h1>
+          <p class="text-sm text-gray-500 dark:text-gray-400">Create and manage a new sales lead.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" class="btn-tertiary" [disabled]="saving()" (click)="cancel()">Cancel</button>
+          <button type="button" class="btn-secondary" [disabled]="saving()" (click)="saveDraftManually()">Save Draft</button>
+          <button type="button" class="btn-primary" [disabled]="saving()" (click)="submit()">
+            @if (saving()) { <mat-spinner diameter="16" class="mr-1 inline-block align-middle" /> }
+            {{ saving() ? 'Creating Lead...' : 'Create Lead' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section nav — desktop rail / mobile scroller. -->
+    <nav class="flex gap-1 overflow-x-auto rounded-md border border-gray-200 bg-white p-1 dark:border-gray-800 dark:bg-gray-900">
+      @for (step of steps; track step.key) {
+        <button
+          type="button"
+          class="whitespace-nowrap rounded px-3 py-1.5 text-xs font-medium transition-colors"
+          [class.bg-primary]="activeStep() === step.key"
+          [class.text-white]="activeStep() === step.key"
+          [class.text-gray-600]="activeStep() !== step.key"
+          [class.dark:text-gray-400]="activeStep() !== step.key"
+          (click)="goToStep(step.key)"
+        >
+          {{ step.label }}
+        </button>
+      }
+    </nav>
+
+    <form [formGroup]="form" class="flex flex-col gap-4">
+      <!-- SECTION 1 — Lead Information -->
+      @if (activeStep() === 'lead') {
+        <div class="theme-card flex flex-col gap-4 bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading border-b border-gray-100 pb-2 dark:border-gray-800">Lead Information</h2>
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div>
+              <label class="form-label" for="leadName">Lead name<span class="form-required">*</span></label>
+              <input id="leadName" class="form-input" [class.has-error]="hasError('leadName')" formControlName="leadName" placeholder="e.g. ABC School — ERP requirement" maxlength="150" />
+              @if (error('leadName'); as message) { <p class="form-error-text">{{ message }}</p> }
+            </div>
+            <div>
+              <label class="form-label" for="companyName">Company</label>
+              <input id="companyName" class="form-input" formControlName="companyName" placeholder="Company or organisation name" maxlength="255" />
+            </div>
+            <div>
+              <label class="form-label" for="customerId">Customer</label>
+              <select id="customerId" class="form-select" formControlName="customerId" (change)="onCustomerChanged()">
+                <option value="">New prospect — not an existing customer</option>
+                @for (c of customers(); track c.id) { <option [value]="c.id">{{ c.customerName }} ({{ c.customerCode }})</option> }
+              </select>
+              <p class="form-helper">Only if this inquiry came from a customer we already sell to.</p>
+            </div>
+            @if (form.get('customerId')?.value) {
+              <div>
+                <label class="form-label" for="divisionId">
+                  Division
+                  @if (divisions().length > 0) { <span class="form-required">*</span> }
+                </label>
+                @if (!showAddDivision()) {
+                  <div class="flex items-center gap-2">
+                    <select id="divisionId" class="form-select flex-1" [class.has-error]="hasError('divisionId')" formControlName="divisionId">
+                      <option value="">{{ divisions().length > 0 ? 'Select a division' : 'No divisions yet' }}</option>
+                      @for (d of divisions(); track d.id) { <option [value]="d.id">{{ d.divisionName }} ({{ d.divisionCode }})</option> }
+                    </select>
+                    <button type="button" class="btn-secondary btn-sm shrink-0" (click)="startAddDivision()">
+                      <mat-icon class="!text-base">add</mat-icon>
+                      Add Division
+                    </button>
+                  </div>
+                  @if (error('divisionId'); as message) { <p class="form-error-text">{{ message }}</p> }
+                } @else {
+                  <div class="flex items-end gap-2">
+                    <div class="flex-1">
+                      <label class="form-label" for="newDivisionCode">Code</label>
+                      <input id="newDivisionCode" class="form-input form-input-sm" [(ngModel)]="newDivisionCode" [ngModelOptions]="{ standalone: true }" maxlength="20" placeholder="CHN" />
+                    </div>
+                    <div class="flex-1">
+                      <label class="form-label" for="newDivisionName">Name</label>
+                      <input id="newDivisionName" class="form-input form-input-sm" [(ngModel)]="newDivisionName" [ngModelOptions]="{ standalone: true }" maxlength="150" placeholder="Chennai" />
+                    </div>
+                    <button type="button" class="btn-primary btn-sm shrink-0" (click)="saveNewDivision()">Save</button>
+                    <button type="button" class="btn-tertiary btn-sm shrink-0" (click)="showAddDivision.set(false)">Cancel</button>
+                  </div>
+                }
+              </div>
+            }
+            <div>
+              <label class="form-label" for="leadSourceId">Lead source</label>
+              <select id="leadSourceId" class="form-select" formControlName="leadSourceId">
+                <option value="">Not specified</option>
+                @for (s of leadSources(); track s.id) { <option [value]="s.id">{{ s.name }}</option> }
+              </select>
+            </div>
+            <div>
+              <label class="form-label" for="industryId">Industry</label>
+              <select id="industryId" class="form-select" formControlName="industryId">
+                <option value="">Not specified</option>
+                @for (i of industries(); track i.id) { <option [value]="i.id">{{ i.name }}</option> }
+              </select>
+            </div>
+            <div>
+              <label class="form-label" for="leadTemperatureId">Temperature</label>
+              <select id="leadTemperatureId" class="form-select" formControlName="leadTemperatureId">
+                <option value="">Not specified</option>
+                @for (t of temperatures(); track t.id) { <option [value]="t.id">{{ t.name }}</option> }
+              </select>
+            </div>
+            <div>
+              <label class="form-label" for="priority">Lead priority</label>
+              <select id="priority" class="form-select" formControlName="priority">
+                <option value="">Not specified</option>
+                @for (p of priorities; track p) { <option [value]="p">{{ p.charAt(0) + p.slice(1).toLowerCase() }}</option> }
+              </select>
+            </div>
+            <div>
+              <label class="form-label" for="assignedTo">Lead owner</label>
+              <select id="assignedTo" class="form-select" formControlName="assignedTo">
+                <option value="">Unassigned</option>
+                @for (u of users(); track u.id) { <option [value]="u.id">{{ u.firstName }} {{ u.lastName }}</option> }
+              </select>
+            </div>
+            <div>
+              <label class="form-label" for="expectedClosingDate">Expected closing date</label>
+              <input id="expectedClosingDate" type="date" class="form-input" formControlName="expectedClosingDate" />
+            </div>
+          </div>
+        </div>
+      }
+
+      <!-- SECTION 2 — Contact Information -->
+      @if (activeStep() === 'contact') {
+        <div class="theme-card flex flex-col gap-4 bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading border-b border-gray-100 pb-2 dark:border-gray-800">Contact Information</h2>
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div>
+              <label class="form-label" for="contactPerson">Contact person</label>
+              <input id="contactPerson" class="form-input" formControlName="contactPerson" placeholder="Full name" maxlength="150" />
+            </div>
+            <div>
+              <label class="form-label" for="mobile">Mobile</label>
+              <input id="mobile" class="form-input" formControlName="mobile" placeholder="+91 98765 43210" maxlength="20" />
+            </div>
+            <div>
+              <label class="form-label" for="alternateMobile">Alternate mobile</label>
+              <input id="alternateMobile" class="form-input" formControlName="alternateMobile" maxlength="20" />
+            </div>
+            <div>
+              <label class="form-label" for="email">Email</label>
+              <input id="email" type="email" class="form-input" [class.has-error]="hasError('email')" formControlName="email" placeholder="name@company.com" maxlength="255" />
+              @if (error('email'); as message) { <p class="form-error-text">{{ message }}</p> }
+            </div>
+          </div>
+        </div>
+      }
+
+      <!-- SECTION 3 — Business Requirement -->
+      @if (activeStep() === 'requirement') {
+        <div class="theme-card flex flex-col gap-4 bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading border-b border-gray-100 pb-2 dark:border-gray-800">Business Requirement</h2>
+          <div>
+            <label class="form-label" for="remarks">Requirement description</label>
+            <textarea id="remarks" class="form-textarea" formControlName="remarks" rows="3" placeholder="What is the customer looking for?" maxlength="2000"></textarea>
+          </div>
+
+          <div class="rounded-md border border-gray-200 p-4 dark:border-gray-700">
+            <h3 class="mb-3 text-sm font-semibold">CRM Products</h3>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-4">
+              <div>
+                <label class="form-label" for="rqProductType">Product Type</label>
+                <select id="rqProductType" class="form-select" [(ngModel)]="newProductTypeId" [ngModelOptions]="{ standalone: true }">
+                  <option value="">Not yet known</option>
+                  @for (t of productTypes(); track t.id) { <option [value]="t.id">{{ t.name }}</option> }
+                </select>
+              </div>
+              <div>
+                <label class="form-label" for="rqProduct">CRM Product</label>
+                <select id="rqProduct" class="form-select" [(ngModel)]="newProductId" [ngModelOptions]="{ standalone: true }">
+                  <option value="">Not yet known</option>
+                  @for (p of products(); track p.id) { <option [value]="p.id">{{ p.productName }} ({{ p.productCode }})</option> }
+                </select>
+                @if (priceRange(selectedProduct()); as range) {
+                  <p class="form-helper">Price range: {{ range }}</p>
+                }
+              </div>
+              <div>
+                <label class="form-label" for="rqQty">Quantity</label>
+                <input id="rqQty" type="number" min="0" step="1" class="form-input" [(ngModel)]="newQuantity" [ngModelOptions]="{ standalone: true }" />
+              </div>
+              <div>
+                <label class="form-label" for="rqPrice">Estimated price</label>
+                <input id="rqPrice" type="number" min="0" step="0.01" class="form-input" [(ngModel)]="newEstimatedUnitPrice" [ngModelOptions]="{ standalone: true }" />
+              </div>
+            </div>
+            <div class="mt-3">
+              <label class="form-label" for="rqDescription">Product description</label>
+              <textarea
+                id="rqDescription"
+                class="form-textarea"
+                rows="3"
+                maxlength="500"
+                placeholder="Customer requirement for this product..."
+                [(ngModel)]="newDescription"
+                [ngModelOptions]="{ standalone: true }"
+              ></textarea>
+              <p class="mt-0.5 text-right text-[11px] text-gray-400">{{ newDescription.length }} / 500</p>
+            </div>
+            <div class="mt-3">
+              <button type="button" class="btn-secondary btn-sm" (click)="addStagedProduct()">
+                <mat-icon class="!text-base">add</mat-icon>
+                Add CRM Product
+              </button>
+            </div>
+
+            @if (stagedProducts().length > 0) {
+              <div cdkDropList class="mt-4 flex flex-col gap-2" (cdkDropListDropped)="onStagedProductsDrop($event)">
+                @for (line of stagedProducts(); track line.localId; let i = $index) {
+                  <div cdkDrag class="rounded-md border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900">
+                    <div class="flex cursor-pointer items-center gap-2 p-3" (click)="toggleExpandedProduct(line)">
+                      <mat-icon class="!text-[18px] cursor-move text-gray-400" cdkDragHandle (click)="$event.stopPropagation()">drag_indicator</mat-icon>
+                      <span class="flex-1 text-sm font-medium">
+                        Product Requirement #{{ i + 1 }} —
+                        {{ line.productId ? productName(line.productId) : (line.productTypeId ? productTypeName(line.productTypeId) + ' (type)' : 'Not yet known') }}
+                      </span>
+                      <span class="text-xs font-medium text-gray-500 dark:text-gray-400">{{ lineValue(line) ? ('₹' + lineValue(line).toLocaleString('en-IN')) : '—' }}</span>
+                      <button type="button" class="btn-tertiary !p-1" (click)="$event.stopPropagation(); removeStagedProduct(line)" aria-label="Remove">
+                        <mat-icon class="!text-base">delete_outline</mat-icon>
+                      </button>
+                      <mat-icon class="!text-[18px] text-gray-400">{{ expandedProductLocalId() === line.localId ? 'expand_less' : 'expand_more' }}</mat-icon>
+                    </div>
+                    @if (expandedProductLocalId() === line.localId) {
+                      <div class="grid grid-cols-1 gap-3 border-t border-gray-100 p-3 text-sm dark:border-gray-800 sm:grid-cols-4" (click)="$event.stopPropagation()">
+                        <div>
+                          <label class="form-label" for="lineType-{{ line.localId }}">Product Type</label>
+                          <select id="lineType-{{ line.localId }}" class="form-select" [ngModel]="line.productTypeId" (ngModelChange)="onStagedProductTypeChanged(line, $event)" [ngModelOptions]="{ standalone: true }">
+                            <option value="">Not yet known</option>
+                            @for (t of productTypes(); track t.id) { <option [value]="t.id">{{ t.name }}</option> }
+                          </select>
+                        </div>
+                        <div>
+                          <label class="form-label" for="lineProduct-{{ line.localId }}">CRM Product</label>
+                          <select id="lineProduct-{{ line.localId }}" class="form-select" [ngModel]="line.productId" (ngModelChange)="onStagedProductChanged(line, $event)" [ngModelOptions]="{ standalone: true }">
+                            <option value="">Not yet known</option>
+                            @for (p of products(); track p.id) { <option [value]="p.id">{{ p.productName }} ({{ p.productCode }})</option> }
+                          </select>
+                        </div>
+                        <div>
+                          <label class="form-label" for="lineQty-{{ line.localId }}">Quantity</label>
+                          <input id="lineQty-{{ line.localId }}" type="number" min="0" step="1" class="form-input" [(ngModel)]="line.quantity" [ngModelOptions]="{ standalone: true }" (ngModelChange)="touchStagedProducts()" />
+                        </div>
+                        <div>
+                          <label class="form-label" for="linePrice-{{ line.localId }}">Estimated price</label>
+                          <input id="linePrice-{{ line.localId }}" type="number" min="0" step="0.01" class="form-input" [(ngModel)]="line.estimatedUnitPrice" [ngModelOptions]="{ standalone: true }" (ngModelChange)="touchStagedProducts()" />
+                        </div>
+                        <div class="sm:col-span-4">
+                          <label class="form-label" for="lineDesc-{{ line.localId }}">Product description</label>
+                          <textarea id="lineDesc-{{ line.localId }}" class="form-textarea" rows="2" maxlength="500" [(ngModel)]="line.description" [ngModelOptions]="{ standalone: true }" (ngModelChange)="touchStagedProducts()"></textarea>
+                          <p class="mt-0.5 text-right text-[11px] text-gray-400">{{ line.description.length }} / 500</p>
+                        </div>
+                      </div>
+                      <div class="border-t border-gray-100 p-3 dark:border-gray-800" (click)="$event.stopPropagation()">
+                        @if (stagedQuestionsLoading()[line.localId]) {
+                          <p class="text-xs text-gray-400">Loading product questions...</p>
+                        } @else if ((stagedQuestions()[line.localId] ?? []).length > 0) {
+                          <app-product-question-fields [questions]="stagedQuestions()[line.localId] ?? []" [answers]="line.answers" [pendingFiles]="line.pendingFiles" />
+                        } @else {
+                          <p class="text-xs text-gray-400">No questions configured for this product type.</p>
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+              <p class="mt-2 text-right text-sm font-semibold">Requirement total: ₹{{ requirementTotal().toLocaleString('en-IN') }}</p>
+            }
+          </div>
+        </div>
+      }
+
+      <!-- SECTION 4 — Location -->
+      @if (activeStep() === 'location') {
+        <div class="theme-card flex flex-col gap-4 bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading border-b border-gray-100 pb-2 dark:border-gray-800">Location</h2>
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div class="sm:col-span-2">
+              <label class="form-label" for="addressLine1">Address</label>
+              <input id="addressLine1" class="form-input" formControlName="addressLine1" maxlength="255" />
+            </div>
+            <div>
+              <label class="form-label" for="city">City</label>
+              <input id="city" class="form-input" formControlName="city" maxlength="100" />
+            </div>
+            <div>
+              <label class="form-label" for="countryId">Country</label>
+              <select id="countryId" class="form-select" formControlName="countryId" (change)="onCountryChanged()">
+                <option value="">Not specified</option>
+                @for (c of countries(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }
+              </select>
+            </div>
+            <div>
+              <label class="form-label" for="stateId">State</label>
+              @if (states().length > 0) {
+                <select id="stateId" class="form-select" formControlName="stateId" (change)="onStateChanged()">
+                  <option value="">Not specified</option>
+                  @for (s of states(); track s.id) { <option [value]="s.id">{{ s.name }}</option> }
+                </select>
+              } @else {
+                <input id="stateFree" class="form-input" formControlName="state" maxlength="100" placeholder="Select a country first, or type it" />
+              }
+            </div>
+            <div>
+              <label class="form-label" for="districtId">District</label>
+              @if (districts().length > 0) {
+                <select id="districtId" class="form-select" formControlName="districtId">
+                  <option value="">Not specified</option>
+                  @for (d of districts(); track d.id) { <option [value]="d.id">{{ d.name }}</option> }
+                </select>
+              } @else {
+                <input id="district" class="form-input" formControlName="district" maxlength="100" placeholder="Select a state first, or type it" />
+              }
+            </div>
+            <div>
+              <label class="form-label" for="postalCode">Pincode</label>
+              <input id="postalCode" class="form-input" [class.has-error]="hasError('postalCode')" formControlName="postalCode" maxlength="20" />
+              @if (error('postalCode'); as message) { <p class="form-error-text">{{ message }}</p> }
+            </div>
+            <div>
+              <label class="form-label" for="latitude">Latitude</label>
+              <input id="latitude" type="number" step="0.0000001" class="form-input" formControlName="latitude" placeholder="Optional" />
+            </div>
+            <div>
+              <label class="form-label" for="longitude">Longitude</label>
+              <input id="longitude" type="number" step="0.0000001" class="form-input" formControlName="longitude" placeholder="Optional" />
+            </div>
+          </div>
+          @if (mapSearchUrl(); as url) {
+            <a class="btn-secondary btn-sm self-start" [href]="url" target="_blank" rel="noopener">
+              <mat-icon class="!text-base">map</mat-icon>
+              View on Google Maps
+            </a>
+          }
+        </div>
+      }
+
+      <!-- SECTION 5 — Tax / Business Details -->
+      @if (activeStep() === 'tax') {
+        <div class="theme-card flex flex-col gap-4 bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading border-b border-gray-100 pb-2 dark:border-gray-800">Tax / Business Details</h2>
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div>
+              <label class="form-label" for="gstNumber">GST number</label>
+              <input id="gstNumber" class="form-input" [class.has-error]="hasError('gstNumber')" formControlName="gstNumber" maxlength="15" placeholder="22AAAAA0000A1Z5" />
+              @if (error('gstNumber'); as message) { <p class="form-error-text">{{ message }}</p> }
+            </div>
+            <div>
+              <label class="form-label" for="panNumber">PAN number</label>
+              <input id="panNumber" class="form-input" [class.has-error]="hasError('panNumber')" formControlName="panNumber" maxlength="10" placeholder="AAAAA0000A" />
+              @if (error('panNumber'); as message) { <p class="form-error-text">{{ message }}</p> }
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div class="rounded-md border border-gray-200 p-4 dark:border-gray-700">
+              <h3 class="mb-3 text-sm font-semibold">Commercial Contact</h3>
+              <div class="flex flex-col gap-3">
+                <input class="form-input" placeholder="Name" [ngModel]="commercialContact().contactName" (ngModelChange)="updateCommercialContact({ contactName: $event })" [ngModelOptions]="{ standalone: true }" />
+                <input class="form-input" placeholder="Designation" [ngModel]="commercialContact().designation" (ngModelChange)="updateCommercialContact({ designation: $event })" [ngModelOptions]="{ standalone: true }" />
+                <input class="form-input" placeholder="Mobile" [ngModel]="commercialContact().mobile" (ngModelChange)="updateCommercialContact({ mobile: $event })" [ngModelOptions]="{ standalone: true }" />
+                <input class="form-input" placeholder="Email" [ngModel]="commercialContact().email" (ngModelChange)="updateCommercialContact({ email: $event })" [ngModelOptions]="{ standalone: true }" />
+              </div>
+            </div>
+            <div class="rounded-md border border-gray-200 p-4 dark:border-gray-700">
+              <h3 class="mb-3 text-sm font-semibold">Technical Contact</h3>
+              <div class="flex flex-col gap-3">
+                <input class="form-input" placeholder="Name" [ngModel]="technicalContact().contactName" (ngModelChange)="updateTechnicalContact({ contactName: $event })" [ngModelOptions]="{ standalone: true }" />
+                <input class="form-input" placeholder="Designation" [ngModel]="technicalContact().designation" (ngModelChange)="updateTechnicalContact({ designation: $event })" [ngModelOptions]="{ standalone: true }" />
+                <input class="form-input" placeholder="Mobile" [ngModel]="technicalContact().mobile" (ngModelChange)="updateTechnicalContact({ mobile: $event })" [ngModelOptions]="{ standalone: true }" />
+                <input class="form-input" placeholder="Email" [ngModel]="technicalContact().email" (ngModelChange)="updateTechnicalContact({ email: $event })" [ngModelOptions]="{ standalone: true }" />
+              </div>
+            </div>
+          </div>
+        </div>
+      }
+
+      <!-- SECTION 6 — Follow-up -->
+      @if (activeStep() === 'followup') {
+        <div class="theme-card flex flex-col gap-4 border-l-4 border-primary bg-white p-5 dark:bg-gray-900" [formGroup]="followUpForm">
+          <h2 class="text-section-heading border-b border-gray-100 pb-2 dark:border-gray-800">Follow-up</h2>
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div>
+              <label class="form-label" for="followUpDate">Next follow-up date</label>
+              <input id="followUpDate" type="date" class="form-input" [min]="today" formControlName="followUpDate" />
+            </div>
+            <div>
+              <label class="form-label" for="followUpTime">Next follow-up time</label>
+              <input id="followUpTime" type="time" class="form-input" formControlName="followUpTime" />
+            </div>
+            <div>
+              <label class="form-label" for="followUpType">Follow-up type</label>
+              <select id="followUpType" class="form-select" formControlName="followUpType">
+                @for (t of followUpTypes; track t) { <option [value]="t">{{ t.charAt(0) + t.slice(1).toLowerCase().replace('_', ' ') }}</option> }
+              </select>
+            </div>
+            <div>
+              <label class="form-label" for="fuAssignedTo">Assigned sales person</label>
+              <select id="fuAssignedTo" class="form-select" formControlName="assignedTo">
+                <option value="">Unassigned</option>
+                @for (u of users(); track u.id) { <option [value]="u.id">{{ u.firstName }} {{ u.lastName }}</option> }
+              </select>
+            </div>
+            <div class="sm:col-span-2">
+              <label class="form-label" for="fuNotes">Notes</label>
+              <textarea id="fuNotes" class="form-textarea" formControlName="remarks" rows="2" maxlength="2000"></textarea>
+            </div>
+          </div>
+          <p class="text-xs text-gray-400">Optional — leave the date blank to skip scheduling a follow-up for now.</p>
+        </div>
+      }
+
+      <!-- SECTION 7 — Attachments -->
+      @if (activeStep() === 'attachments') {
+        <div class="theme-card flex flex-col gap-4 bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading border-b border-gray-100 pb-2 dark:border-gray-800">Attachments</h2>
+          <label
+            class="flex cursor-pointer flex-col items-center gap-2 rounded-md border-2 border-dashed p-8 text-center transition-colors"
+            [class.border-gray-300]="!isDraggingFiles()"
+            [class.dark:border-gray-700]="!isDraggingFiles()"
+            [class.border-primary]="isDraggingFiles()"
+            [class.bg-primary/5]="isDraggingFiles()"
+            (dragenter)="onDragEnter($event)"
+            (dragover)="onDragOver($event)"
+            (dragleave)="onDragLeave($event)"
+            (drop)="onDrop($event)"
+          >
+            <mat-icon class="!text-3xl text-gray-400">{{ isDraggingFiles() ? 'file_download' : 'cloud_upload' }}</mat-icon>
+            @if (isDraggingFiles()) {
+              <span class="text-sm font-medium text-primary">Drop files to upload</span>
+            } @else {
+              <span class="text-sm font-medium">Drag &amp; Drop files here, or</span>
+              <span class="text-sm font-medium text-primary underline">Browse Files</span>
+            }
+            <span class="text-xs text-gray-400">Documents, images, PDFs and other business files</span>
+            <input type="file" multiple class="hidden" (change)="onFilesSelected($event)" />
+          </label>
+
+          @if (stagedFiles().length > 0) {
+            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              @for (file of stagedFiles(); track $index) {
+                <div class="flex items-center justify-between gap-2 rounded-md border border-gray-200 p-2.5 text-sm dark:border-gray-700">
+                  <div class="flex items-center gap-2 overflow-hidden">
+                    <mat-icon class="!text-base text-gray-400">description</mat-icon>
+                    <div class="flex flex-col overflow-hidden">
+                      <span class="truncate font-medium">{{ file.name }}</span>
+                      <span class="text-xs text-gray-400">{{ fileSizeLabel(file.size) }}</span>
+                    </div>
+                  </div>
+                  <button type="button" class="btn-tertiary !p-1" (click)="removeStagedFile($index)">
+                    <mat-icon class="!text-base">close</mat-icon>
+                  </button>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      }
+
+      <!-- SECTION 8 — Review -->
+      @if (activeStep() === 'review') {
+        <div class="theme-card flex flex-col gap-4 bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading border-b border-gray-100 pb-2 dark:border-gray-800">Review</h2>
+          <dl class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <dt class="text-xs uppercase tracking-wide text-gray-400">Lead</dt>
+              <dd class="text-sm font-medium">{{ form.get('leadName')?.value || '—' }}</dd>
+            </div>
+            <div>
+              <dt class="text-xs uppercase tracking-wide text-gray-400">Company</dt>
+              <dd class="text-sm font-medium">{{ form.get('companyName')?.value || '—' }}</dd>
+            </div>
+            <div>
+              <dt class="text-xs uppercase tracking-wide text-gray-400">Contact</dt>
+              <dd class="text-sm font-medium">{{ form.get('contactPerson')?.value || '—' }} @if (form.get('mobile')?.value) { · {{ form.get('mobile')?.value }} }</dd>
+            </div>
+            <div>
+              <dt class="text-xs uppercase tracking-wide text-gray-400">CRM Products</dt>
+              <dd class="text-sm font-medium">
+                @if (stagedProducts().length === 0) { — } @else {
+                  {{ stagedProducts().length }} line(s), est. ₹{{ requirementTotal().toLocaleString('en-IN') }}
+                }
+              </dd>
+            </div>
+            <div>
+              <dt class="text-xs uppercase tracking-wide text-gray-400">Sales owner</dt>
+              <dd class="text-sm font-medium">
+                @for (u of users(); track u.id) { @if (u.id === form.get('assignedTo')?.value) { {{ u.firstName }} {{ u.lastName }} } }
+                @if (!form.get('assignedTo')?.value) { Unassigned }
+              </dd>
+            </div>
+            <div>
+              <dt class="text-xs uppercase tracking-wide text-gray-400">Next follow-up</dt>
+              <dd class="text-sm font-medium">{{ followUpForm.get('followUpDate')?.value || 'Not scheduled' }}</dd>
+            </div>
+          </dl>
+          @if (stagedFiles().length > 0) {
+            <p class="text-xs text-gray-400">{{ stagedFiles().length }} file(s) attached.</p>
+          }
+        </div>
+      }
+
+      @if (formError(); as message) {
+        <p class="text-sm text-red-600 dark:text-red-400">{{ message }}</p>
+      }
+
+      <div class="flex items-center justify-between">
+        <button type="button" class="btn-tertiary" [disabled]="stepIndex() === 0" (click)="previousStep()">
+          <mat-icon>arrow_back</mat-icon>
+          Back
+        </button>
+        @if (activeStep() !== 'review') {
+          <button type="button" class="btn-secondary" (click)="nextStep()">
+            Next
+            <mat-icon>arrow_forward</mat-icon>
+          </button>
+        }
+      </div>
+    </form>
+  </div>
+
+  <!-- Right rail: ~25% width, sticky, visible on desktop/tablet; collapses into the flow on mobile. -->
+  <aside class="w-full lg:w-72 lg:shrink-0">
+    <details class="theme-card bg-white text-sm dark:bg-gray-900 lg:sticky lg:top-24" open>
+      <summary class="cursor-pointer p-4 text-xs font-semibold uppercase tracking-wide text-gray-400 lg:pointer-events-none">Summary</summary>
+      <div class="flex flex-col gap-2 px-4 pb-4 text-sm">
+        <p><span class="text-gray-400">Lead Number:</span> Assigned on save</p>
+        <p><span class="text-gray-400">Lead Owner:</span>
+          @for (u of users(); track u.id) { @if (u.id === form.get('assignedTo')?.value) { {{ u.firstName }} {{ u.lastName }} } }
+          @if (!form.get('assignedTo')?.value) { Unassigned }
+        </p>
+        <p><span class="text-gray-400">Customer:</span>
+          @for (c of customers(); track c.id) { @if (c.id === form.get('customerId')?.value) { {{ c.customerName }} } }
+          @if (!form.get('customerId')?.value) { — }
+        </p>
+        <p><span class="text-gray-400">Division:</span>
+          @for (d of divisions(); track d.id) { @if (d.id === form.get('divisionId')?.value) { {{ d.divisionName }} } }
+          @if (!form.get('divisionId')?.value) { No Division }
+        </p>
+        <p><span class="text-gray-400">Lead Source:</span>
+          @for (s of leadSources(); track s.id) { @if (s.id === form.get('leadSourceId')?.value) { {{ s.name }} } }
+          @if (!form.get('leadSourceId')?.value) { — }
+        </p>
+        <p><span class="text-gray-400">Industry:</span>
+          @for (i of industries(); track i.id) { @if (i.id === form.get('industryId')?.value) { {{ i.name }} } }
+          @if (!form.get('industryId')?.value) { — }
+        </p>
+        <p><span class="text-gray-400">Priority:</span> {{ form.get('priority')?.value || '—' }}</p>
+        <p><span class="text-gray-400">Expected Value:</span> ₹{{ requirementTotal().toLocaleString('en-IN') }}</p>
+        <p><span class="text-gray-400">Product Requirements:</span> {{ stagedProducts().length }}</p>
+        <p><span class="text-gray-400">Attachments:</span> {{ stagedFiles().length }}</p>
+        <p><span class="text-gray-400">Next Follow-up:</span> {{ followUpForm.get('followUpDate')?.value || 'Not scheduled' }}</p>
+      </div>
+    </details>
+  </aside>
+</div>
+
+<!-- Sticky action footer: error summary on the left, primary actions on the right. -->
+<div class="fixed bottom-0 left-0 right-0 z-20 flex items-center justify-between gap-3 border-t border-gray-200 bg-white px-6 py-3 dark:border-gray-800 dark:bg-gray-900">
+  <span class="min-w-0 truncate text-sm text-red-600 dark:text-red-400">{{ formError() }}</span>
+  <div class="flex shrink-0 items-center gap-2">
+    <button type="button" class="btn-tertiary" [disabled]="saving()" (click)="cancel()">Cancel</button>
+    <button type="button" class="btn-secondary" [disabled]="saving()" (click)="saveDraftManually()">Save Draft</button>
+    <button type="button" class="btn-secondary" [disabled]="saving()" (click)="submitAndNew()" title="Create this lead, then start a fresh one">Create &amp; New</button>
+    <button type="button" class="btn-primary" [disabled]="saving()" (click)="submit()">
+      @if (saving()) { <mat-spinner diameter="16" class="mr-1 inline-block align-middle" /> }
+      {{ saving() ? 'Creating Lead...' : 'Create Lead' }}
+    </button>
+  </div>
+</div>

@@ -1,0 +1,97 @@
+<div class="relative flex flex-col gap-3">
+  @if (loading) {
+    <mat-progress-bar mode="indeterminate" class="absolute top-0 left-0 right-0 z-10" />
+  }
+
+  <div class="theme-card overflow-x-auto bg-white dark:bg-gray-900">
+    @if (loading && rows.length === 0) {
+      <div class="flex flex-col gap-2 p-4">
+        @for (row of skeletonRows; track row) {
+          <div class="h-10 animate-pulse rounded bg-gray-100 dark:bg-gray-800"></div>
+        }
+      </div>
+    } @else if (rows.length === 0) {
+      <div class="flex flex-col items-center gap-2 py-12 text-center text-sm text-gray-500 dark:text-gray-400">
+        <mat-icon class="opacity-40">{{ emptyIcon }}</mat-icon>
+        <span>{{ emptyMessage }}</span>
+      </div>
+    } @else {
+      <!-- No w-full: forcing the table to fit the container's width is what
+           squeezes columns until header/cell text wraps mid-word. Letting
+           it take its natural content width and scroll horizontally
+           (.theme-card above has overflow-x-auto) is the correct pattern
+           for a table with more columns than comfortably fit any viewport. -->
+      <table mat-table [dataSource]="rows" matSort (matSortChange)="onSort($event)" class="crm-table min-w-full">
+        @if (selectable) {
+          <ng-container matColumnDef="__select">
+            <th mat-header-cell *matHeaderCellDef class="w-12">
+              <mat-checkbox [checked]="allOnPageSelected()" (change)="toggleAllOnPage()" (click)="$event.stopPropagation()" />
+            </th>
+            <td mat-cell *matCellDef="let row" class="w-12">
+              <mat-checkbox [checked]="isSelected(row)" (change)="toggleRow(row)" (click)="$event.stopPropagation()" />
+            </td>
+          </ng-container>
+        }
+
+        @for (column of columns; track column.key) {
+          <ng-container [matColumnDef]="column.key">
+            <th mat-header-cell *matHeaderCellDef>
+              @if (column.sortable) {
+                <span mat-sort-header [id]="column.key">{{ column.label }}</span>
+              } @else {
+                {{ column.label }}
+              }
+            </th>
+            <td mat-cell *matCellDef="let row">
+              @if (templateFor(column.key); as tpl) {
+                <ng-container *ngTemplateOutlet="tpl; context: { $implicit: row }" />
+              } @else {
+                {{ cellValue(row, column.key) }}
+              }
+            </td>
+          </ng-container>
+        }
+
+        <tr mat-header-row *matHeaderRowDef="columnKeys; sticky: true"></tr>
+        <tr
+          mat-row
+          *matRowDef="let row; columns: columnKeys"
+          class="transition-colors"
+          [class.cursor-pointer]="rowClickable"
+          (click)="onRowClick(row)"
+        ></tr>
+      </table>
+    }
+  </div>
+
+  @if (rows.length > 0) {
+    <div class="flex flex-col items-center justify-between gap-3 sm:flex-row">
+      <div class="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+        <span>
+          Showing {{ (page - 1) * pageSize + 1 }} to {{ (page - 1) * pageSize + rows.length }} of {{ total }} entries
+        </span>
+        <select class="form-select form-select-sm w-auto text-xs" [value]="pageSize" (change)="onPageSizeChange($event)">
+          @for (size of pageSizeOptions; track size) {
+            <option [value]="size">{{ size }} / page</option>
+          }
+        </select>
+      </div>
+
+      <div class="flex items-center gap-1">
+        <button type="button" class="page-btn" [disabled]="page <= 1" (click)="goToPage(page - 1)" aria-label="Previous page">
+          <mat-icon class="text-[20px]">chevron_left</mat-icon>
+        </button>
+        @for (p of pageNumbers; track $index) {
+          @if (p === null) {
+            <span class="px-1 text-gray-400">…</span>
+          } @else {
+            <button type="button" class="page-btn" [class.page-btn-active]="p === page" (click)="goToPage(p)">{{ p }}</button>
+          }
+        }
+        <button type="button" class="page-btn" [disabled]="page >= totalPages" (click)="goToPage(page + 1)" aria-label="Next page">
+          <mat-icon class="text-[20px]">chevron_right</mat-icon>
+        </button>
+      </div>
+    </div>
+  }
+</div>

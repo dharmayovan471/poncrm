@@ -1,0 +1,459 @@
+@switch (state()) {
+  @case ('loading') {
+    <div class="screen-only flex items-center justify-center gap-3 py-16">
+      <mat-spinner diameter="32" />
+      <span>Loading invoice...</span>
+    </div>
+  }
+  @case ('error') {
+    <div class="screen-only theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+      <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+        <mat-icon>error_outline</mat-icon>
+        <span>{{ errorMessage() }}</span>
+      </div>
+      <button type="button" class="btn-secondary" (click)="load()">Retry</button>
+    </div>
+  }
+  @case ('ready') {
+    @if (invoice(); as inv) {
+      <!-- ============================ SCREEN ============================ -->
+      <div class="screen-only flex flex-col gap-4">
+        <app-breadcrumb
+          [items]="[
+            { label: 'Dashboard', route: '/dashboard' },
+            { label: 'Purchase' },
+            { label: 'Purchase Invoices', route: '/purchase/invoices' },
+            { label: inv.invoiceNumber },
+          ]"
+        />
+
+        <div class="theme-card flex flex-wrap items-center justify-between gap-4 bg-white p-4 dark:bg-gray-900">
+          <div class="flex flex-col gap-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="text-page-title">{{ inv.invoiceNumber }}</h1>
+              <span class="rounded-full px-2 py-0.5 text-[11px] font-semibold" [class]="statusClass(inv.status)">
+                {{ label(inv.status) }}
+              </span>
+              @if (inv.documentVersion > 1) {
+                <span class="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+                  V{{ inv.documentVersion }}
+                </span>
+              }
+            </div>
+            <p class="text-sm text-gray-500 dark:text-gray-400">
+              {{ inv.supplier?.supplierName }}
+              @if (inv.supplierInvoiceNumber) {
+                <span class="text-gray-300 dark:text-gray-700">&middot;</span> Their ref {{ inv.supplierInvoiceNumber }}
+              }
+              <span class="text-gray-300 dark:text-gray-700">&middot;</span>
+              {{ inv.invoiceDate | date: 'mediumDate' }}
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            @if (canVerify()) {
+              <button type="button" class="btn-primary" [disabled]="busy()" (click)="verify()">
+                <mat-icon>fact_check</mat-icon>
+                Verify
+              </button>
+            }
+            @if (canPay()) {
+              <button type="button" class="btn-primary" [disabled]="busy()" (click)="paymentPanelOpen.set(!paymentPanelOpen())">
+                <mat-icon>payments</mat-icon>
+                Record Payment
+              </button>
+            }
+            <button type="button" class="btn-secondary" (click)="print()">
+              <mat-icon>print</mat-icon>
+              Print / Save PDF
+            </button>
+            <button mat-icon-button type="button" [matMenuTriggerFor]="actionsMenu" aria-label="More actions" [disabled]="busy()">
+              <mat-icon>more_vert</mat-icon>
+            </button>
+            <mat-menu #actionsMenu="matMenu">
+              @if (inv.grnId) {
+                <a mat-menu-item [routerLink]="['/purchase/grns', inv.grnId]">
+                  <mat-icon>inventory</mat-icon>
+                  <span>View Goods Receipt</span>
+                </a>
+              }
+              @if (inv.purchaseOrderId) {
+                <a mat-menu-item [routerLink]="['/purchase/orders', inv.purchaseOrderId]">
+                  <mat-icon>receipt_long</mat-icon>
+                  <span>View Purchase Order</span>
+                </a>
+              }
+              <button mat-menu-item type="button" class="text-red-600!" [disabled]="!canCancel()" (click)="cancelInvoice()">
+                <mat-icon class="text-red-600!">block</mat-icon>
+                <span>Cancel invoice</span>
+              </button>
+            </mat-menu>
+          </div>
+        </div>
+
+        @if (!inv.taxSplitDetermined) {
+          <div class="theme-card flex items-start gap-2 border-l-4 border-amber-500 bg-white p-4 text-sm dark:bg-gray-900">
+            <mat-icon class="text-[20px] text-amber-600">info</mat-icon>
+            <div>
+              <p class="font-medium">Tax split defaulted to intra-state.</p>
+              <p class="text-gray-500 dark:text-gray-400">
+                The company's state or the supplier's state is not set, so CGST/SGST was applied. Set both to have genuine
+                inter-state purchases post to IGST instead.
+              </p>
+            </div>
+          </div>
+        }
+
+        @if (paymentPanelOpen()) {
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Record a payment</h2>
+            <form [formGroup]="paymentForm" (ngSubmit)="submitPayment()" class="grid grid-cols-1 items-end gap-4 md:grid-cols-5">
+              <div>
+                <label class="form-label" for="paymentDate">Date</label>
+                <input id="paymentDate" type="date" class="form-input" formControlName="paymentDate" />
+              </div>
+              <div>
+                <label class="form-label" for="payAmount">Amount</label>
+                <input id="payAmount" type="number" min="0.01" step="0.01" class="form-input" formControlName="amount" />
+                @if (fieldError(paymentForm.get('amount')); as message) {
+                  <p class="form-error-text">{{ message }}</p>
+                }
+              </div>
+              <div>
+                <label class="form-label" for="payMethod">Method</label>
+                <select id="payMethod" class="form-select" formControlName="method">
+                  @for (option of paymentMethods; track option) {
+                    <option [value]="option">{{ label(option) }}</option>
+                  }
+                </select>
+              </div>
+              <div>
+                <label class="form-label" for="payRef">Reference</label>
+                <input id="payRef" class="form-input" formControlName="referenceNumber" placeholder="UTR / cheque no." />
+              </div>
+              <div class="flex gap-2">
+                <button type="submit" class="btn-primary" [disabled]="busy()">Save</button>
+                <button type="button" class="btn-tertiary" (click)="paymentPanelOpen.set(false)">Close</button>
+              </div>
+            </form>
+            <p class="form-helper mt-2">Outstanding on this invoice: {{ inv.currency }} {{ inv.outstandingAmount }}</p>
+          </div>
+        }
+
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <div class="theme-card bg-white p-5 dark:bg-gray-900 lg:col-span-2">
+            <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Items</h2>
+            <div class="overflow-x-auto">
+              <table class="w-full min-w-[760px] text-sm">
+                <thead>
+                  <tr class="border-b border-gray-100 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:text-gray-400">
+                    <th class="pb-2 pr-2 font-medium">#</th>
+                    <th class="pb-2 pr-2 font-medium">Product</th>
+                    <th class="pb-2 pr-2 font-medium">HSN</th>
+                    <th class="pb-2 pr-2 text-right font-medium">Qty</th>
+                    <th class="pb-2 pr-2 text-right font-medium">Rate</th>
+                    <th class="pb-2 pr-2 text-right font-medium">Taxable</th>
+                    <th class="pb-2 pr-2 text-right font-medium">Tax</th>
+                    <th class="pb-2 text-right font-medium">Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (item of inv.items; track item.id) {
+                    <tr class="border-b border-gray-50 last:border-b-0 dark:border-gray-800/60">
+                      <td class="py-2.5 pr-2 text-gray-400">{{ item.lineNumber }}</td>
+                      <td class="py-2.5 pr-2">
+                        <div class="flex flex-col">
+                          <span class="font-medium text-gray-900 dark:text-gray-100">{{ item.productName }}</span>
+                          <span class="text-xs text-gray-500 dark:text-gray-400">{{ item.sku }}</span>
+                        </div>
+                      </td>
+                      <td class="py-2.5 pr-2">{{ item.hsnSacCode || '—' }}</td>
+                      <td class="py-2.5 pr-2 text-right">{{ item.quantity }}</td>
+                      <td class="py-2.5 pr-2 text-right">{{ item.unitRate }}</td>
+                      <td class="py-2.5 pr-2 text-right">{{ item.taxableAmount }}</td>
+                      <td class="py-2.5 pr-2 text-right">
+                        {{ isInterState() ? item.igstAmount : (+item.cgstAmount + +item.sgstAmount).toFixed(2) }}
+                      </td>
+                      <td class="py-2.5 text-right font-medium">{{ item.lineTotal }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-4">
+            <div class="theme-card bg-white p-5 dark:bg-gray-900">
+              <h2 class="text-section-heading mb-3">Summary</h2>
+              <div class="flex flex-col gap-1.5 text-sm">
+                <div class="flex justify-between"><span class="text-gray-500 dark:text-gray-400">Taxable</span><span>{{ inv.taxableAmount }}</span></div>
+                @if (isInterState()) {
+                  <div class="flex justify-between"><span class="text-gray-500 dark:text-gray-400">IGST</span><span>{{ inv.igstAmount }}</span></div>
+                } @else {
+                  <div class="flex justify-between"><span class="text-gray-500 dark:text-gray-400">CGST</span><span>{{ inv.cgstAmount }}</span></div>
+                  <div class="flex justify-between"><span class="text-gray-500 dark:text-gray-400">SGST</span><span>{{ inv.sgstAmount }}</span></div>
+                }
+                @if (+inv.cessAmount > 0) {
+                  <div class="flex justify-between"><span class="text-gray-500 dark:text-gray-400">Cess</span><span>{{ inv.cessAmount }}</span></div>
+                }
+                <div class="flex justify-between"><span class="text-gray-500 dark:text-gray-400">Freight</span><span>{{ inv.freightAmount }}</span></div>
+                <div class="flex justify-between"><span class="text-gray-500 dark:text-gray-400">Other charges</span><span>{{ inv.otherCharges }}</span></div>
+                <div class="flex justify-between"><span class="text-gray-500 dark:text-gray-400">Round off</span><span>{{ inv.roundOff }}</span></div>
+                <div class="mt-2 flex justify-between border-t border-gray-200 pt-2 text-base font-semibold dark:border-gray-700">
+                  <span>Invoice total</span><span>{{ inv.currency }} {{ inv.invoiceTotal }}</span>
+                </div>
+                <div class="flex justify-between text-green-700 dark:text-green-400"><span>Paid</span><span>{{ inv.paidAmount }}</span></div>
+                <div class="flex justify-between font-semibold" [class.text-red-700]="+inv.outstandingAmount > 0">
+                  <span>Outstanding</span><span>{{ inv.outstandingAmount }}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="theme-card bg-white p-5 dark:bg-gray-900">
+              <h2 class="text-section-heading mb-3">Payments</h2>
+              @if (inv.payments.length === 0) {
+                <p class="text-sm text-gray-500 dark:text-gray-400">No payments recorded.</p>
+              } @else {
+                <div class="flex flex-col gap-2">
+                  @for (payment of inv.payments; track payment.id) {
+                    <div class="flex items-start justify-between gap-2 border-t border-gray-100 pt-2 text-sm first:border-t-0 first:pt-0 dark:border-gray-800">
+                      <div class="flex flex-col">
+                        <span class="font-medium">{{ payment.paymentDate | date: 'mediumDate' }}</span>
+                        <span class="text-xs text-gray-500 dark:text-gray-400">
+                          {{ label(payment.method) }}@if (payment.referenceNumber) { &middot; {{ payment.referenceNumber }} }
+                        </span>
+                      </div>
+                      <span class="font-semibold">{{ payment.amount }}</span>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ========================= A4 INVOICE COPY ========================= -->
+      <!-- Hidden on screen; this is what the browser prints. Every figure below
+           comes straight from the server payload — nothing is recomputed here. -->
+      <div class="invoice-copy">
+        <!-- Header -->
+        <table style="width: 100%; border: none; margin-bottom: 4mm">
+          <tr>
+            <td style="border: none; vertical-align: top; width: 62%">
+              @if (inv.company?.logoUrl) {
+                <img [src]="inv.company!.logoUrl!" alt="" style="max-height: 18mm; margin-bottom: 2mm" />
+              }
+              <div style="font-size: 13pt; font-weight: 700">{{ inv.company?.legalName || inv.company?.companyName }}</div>
+              <div style="font-size: 9pt">{{ companyAddress() }}</div>
+              <div style="font-size: 9pt">
+                @if (inv.company?.mobile) { Phone: {{ inv.company!.mobile }} }
+                @if (inv.company?.email) { &nbsp;|&nbsp; {{ inv.company!.email }} }
+              </div>
+              @if (inv.company?.taxGstNumber) {
+                <div style="font-size: 9pt; font-weight: 600">GSTIN: {{ inv.company!.taxGstNumber }}</div>
+              }
+            </td>
+            <td style="border: none; vertical-align: top; text-align: right">
+              <div class="doc-heading">PURCHASE INVOICE</div>
+              @if (inv.status === 'CANCELLED') {
+                <div style="color: #b00; font-weight: 700; font-size: 11pt">CANCELLED</div>
+              }
+              <div style="font-size: 9pt; margin-top: 2mm">
+                <div><strong>Invoice No:</strong> {{ inv.invoiceNumber }}</div>
+                <div><strong>Invoice Date:</strong> {{ inv.invoiceDate | date: 'dd MMM yyyy' }}</div>
+                @if (inv.dueDate) {
+                  <div><strong>Due Date:</strong> {{ inv.dueDate | date: 'dd MMM yyyy' }}</div>
+                }
+                @if (inv.supplierInvoiceNumber) {
+                  <div><strong>Supplier Ref:</strong> {{ inv.supplierInvoiceNumber }}</div>
+                }
+                @if (inv.purchaseOrder) {
+                  <div><strong>PO:</strong> {{ inv.purchaseOrder.poNumber }} ({{ inv.purchaseOrder.poDate | date: 'dd MMM yyyy' }})</div>
+                }
+                @if (inv.grn) {
+                  <div><strong>GRN:</strong> {{ inv.grn.grnNumber }}</div>
+                }
+                <div><strong>Version:</strong> {{ inv.documentVersion }}</div>
+              </div>
+            </td>
+          </tr>
+        </table>
+
+        <!-- Supplier / Bill To / Ship To -->
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 3mm">
+          <tr>
+            <td class="doc-box" style="width: 34%">
+              <div style="font-weight: 700; font-size: 9pt; margin-bottom: 1mm">SUPPLIER</div>
+              <div style="font-weight: 600">{{ inv.supplier?.supplierName }}</div>
+              <div style="font-size: 9pt">{{ supplierAddress() }}</div>
+              @if (inv.supplier?.contactPerson) {
+                <div style="font-size: 9pt">Contact: {{ inv.supplier!.contactPerson }}</div>
+              }
+              @if (inv.supplier?.mobile) {
+                <div style="font-size: 9pt">Phone: {{ inv.supplier!.mobile }}</div>
+              }
+              @if (inv.supplier?.gstNumber) {
+                <div style="font-size: 9pt; font-weight: 600">GSTIN: {{ inv.supplier!.gstNumber }}</div>
+              }
+            </td>
+            <td class="doc-box" style="width: 33%">
+              <div style="font-weight: 700; font-size: 9pt; margin-bottom: 1mm">BILL TO</div>
+              <div style="font-weight: 600">{{ inv.company?.legalName || inv.company?.companyName }}</div>
+              <div style="font-size: 9pt">{{ companyAddress() }}</div>
+              @if (inv.company?.taxGstNumber) {
+                <div style="font-size: 9pt; font-weight: 600">GSTIN: {{ inv.company!.taxGstNumber }}</div>
+              }
+            </td>
+            <td class="doc-box" style="width: 33%">
+              <div style="font-weight: 700; font-size: 9pt; margin-bottom: 1mm">SHIP TO</div>
+              @if (inv.warehouse) {
+                <div style="font-weight: 600">{{ inv.warehouse.name }}</div>
+                <div style="font-size: 9pt">{{ warehouseAddress() }}</div>
+                @if (inv.warehouse.contactPerson) {
+                  <div style="font-size: 9pt">Contact: {{ inv.warehouse.contactPerson }}</div>
+                }
+              } @else {
+                <div style="font-size: 9pt">Same as Bill To</div>
+              }
+              @if (inv.placeOfSupply) {
+                <div style="font-size: 9pt; margin-top: 1mm"><strong>Place of Supply:</strong> {{ inv.placeOfSupply }}</div>
+              }
+            </td>
+          </tr>
+        </table>
+
+        <!-- Items -->
+        <table class="doc-table invoice-items">
+          <thead>
+            <tr>
+              <th style="width: 8mm">#</th>
+              <th style="width: 22mm">Code</th>
+              <th>Description</th>
+              <th style="width: 16mm">HSN/SAC</th>
+              <th style="width: 15mm" class="num">Qty</th>
+              <th style="width: 20mm" class="num">Rate</th>
+              <th style="width: 18mm" class="num">Disc</th>
+              <th style="width: 22mm" class="num">Taxable</th>
+              <th style="width: 13mm" class="num">Tax %</th>
+              @if (isInterState()) {
+                <th style="width: 22mm" class="num">IGST</th>
+              } @else {
+                <th style="width: 20mm" class="num">CGST</th>
+                <th style="width: 20mm" class="num">SGST</th>
+              }
+              <th style="width: 24mm" class="num">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of inv.items; track item.id) {
+              <tr>
+                <td>{{ item.lineNumber }}</td>
+                <td>{{ item.productCode }}</td>
+                <td>
+                  {{ item.productName }}
+                  @if (item.description) {
+                    <div style="font-size: 8pt; color: #444">{{ item.description }}</div>
+                  }
+                </td>
+                <td>{{ item.hsnSacCode || '—' }}</td>
+                <td class="num">{{ item.quantity }}</td>
+                <td class="num">{{ item.unitRate }}</td>
+                <td class="num">{{ item.discountAmount }}</td>
+                <td class="num">{{ item.taxableAmount }}</td>
+                <td class="num">{{ item.taxPercent }}</td>
+                @if (isInterState()) {
+                  <td class="num">{{ item.igstAmount }}</td>
+                } @else {
+                  <td class="num">{{ item.cgstAmount }}</td>
+                  <td class="num">{{ item.sgstAmount }}</td>
+                }
+                <td class="num">{{ item.lineTotal }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+
+        <!-- Totals + amount in words -->
+        <table class="invoice-totals" style="width: 100%; border-collapse: collapse; margin-top: 3mm">
+          <tr>
+            <td class="doc-box" style="width: 58%; vertical-align: top">
+              <div style="font-size: 9pt"><strong>Amount in words:</strong></div>
+              <div style="font-size: 9.5pt; font-weight: 600; margin-top: 1mm">{{ totalInWords() }}</div>
+
+              <div style="margin-top: 3mm; font-size: 9pt">
+                <strong>Payment Information</strong>
+                <div>Terms: {{ inv.paymentTerms || '—' }} @if (inv.creditDays) { ({{ inv.creditDays }} days) }</div>
+                @if (inv.dueDate) {
+                  <div>Due date: {{ inv.dueDate | date: 'dd MMM yyyy' }}</div>
+                }
+                <div>Status: {{ label(inv.status) }}</div>
+                @if (inv.supplier?.bankName) {
+                  <div style="margin-top: 1.5mm">
+                    <strong>Supplier Bank</strong>
+                    <div>{{ inv.supplier!.bankName }}@if (inv.supplier?.bankBranch) { , {{ inv.supplier!.bankBranch }} }</div>
+                    @if (inv.supplier?.bankAccountNumber) {
+                      <div>A/C: {{ inv.supplier!.bankAccountNumber }}</div>
+                    }
+                    @if (inv.supplier?.bankIfscSwift) {
+                      <div>IFSC/SWIFT: {{ inv.supplier!.bankIfscSwift }}</div>
+                    }
+                  </div>
+                }
+              </div>
+            </td>
+            <td style="width: 42%; vertical-align: top; padding-left: 3mm; border: none">
+              <table class="doc-table">
+                <tr><td>Sub total</td><td class="num">{{ inv.grossAmount }}</td></tr>
+                <tr><td>Discount</td><td class="num">−{{ inv.discountAmount }}</td></tr>
+                <tr><td>Taxable amount</td><td class="num">{{ inv.taxableAmount }}</td></tr>
+                @if (isInterState()) {
+                  <tr><td>IGST</td><td class="num">{{ inv.igstAmount }}</td></tr>
+                } @else {
+                  <tr><td>CGST</td><td class="num">{{ inv.cgstAmount }}</td></tr>
+                  <tr><td>SGST</td><td class="num">{{ inv.sgstAmount }}</td></tr>
+                }
+                @if (+inv.cessAmount > 0) {
+                  <tr><td>Cess</td><td class="num">{{ inv.cessAmount }}</td></tr>
+                }
+                <tr><td>Freight</td><td class="num">{{ inv.freightAmount }}</td></tr>
+                <tr><td>Other charges</td><td class="num">{{ inv.otherCharges }}</td></tr>
+                <tr><td>Round off</td><td class="num">{{ inv.roundOff }}</td></tr>
+                <tr style="background: #f1f1f1; font-weight: 700">
+                  <td>GRAND TOTAL</td><td class="num">{{ inv.currency }} {{ inv.invoiceTotal }}</td>
+                </tr>
+                <tr><td>Paid</td><td class="num">{{ inv.paidAmount }}</td></tr>
+                <tr style="font-weight: 700"><td>Outstanding</td><td class="num">{{ inv.outstandingAmount }}</td></tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+
+        <!-- Terms + signature -->
+        <table class="invoice-signature" style="width: 100%; border-collapse: collapse; margin-top: 3mm">
+          <tr>
+            <td class="doc-box invoice-terms" style="width: 62%; vertical-align: top">
+              <div style="font-weight: 700; font-size: 9pt">Terms &amp; Conditions</div>
+              <ol style="font-size: 8.5pt; margin: 1mm 0 0 4mm; padding: 0">
+                <li>Goods received are subject to company terms and inspection.</li>
+                <li>Payment will be made according to the agreed payment terms.</li>
+                <li>Tax information is based on the transaction configuration at the time of billing.</li>
+                <li>Disputes are subject to the applicable agreed terms.</li>
+              </ol>
+            </td>
+            <td class="doc-box" style="width: 38%; vertical-align: bottom; height: 30mm; text-align: center">
+              <div style="font-size: 9pt">For {{ inv.company?.legalName || inv.company?.companyName }}</div>
+              <div style="height: 16mm"></div>
+              <div style="border-top: 0.4pt solid #666; padding-top: 1mm; font-size: 9pt">Authorised Signatory</div>
+            </td>
+          </tr>
+        </table>
+
+        <div class="invoice-page-footer">
+          <span>{{ inv.invoiceNumber }} &middot; {{ inv.company?.companyName }}</span>
+          <span class="invoice-page-counter"></span>
+        </div>
+      </div>
+    }
+  }
+}

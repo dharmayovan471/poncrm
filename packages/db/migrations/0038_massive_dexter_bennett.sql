@@ -1,0 +1,2 @@
+DROP INDEX "contacts_customer_primary_idx";--> statement-breakpoint
+CREATE UNIQUE INDEX "contacts_customer_primary_idx" ON "contacts" USING btree ("customer_id") WHERE is_primary = true and deleted_at is null and customer_id is not null and division_id is null;

@@ -1,0 +1,639 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'Leads' }]" />
+
+  <!-- Header -->
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Leads</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">Manage, track and follow up your sales leads.</p>
+    </div>
+    <div class="flex items-center gap-2">
+      @if (permissions.has(P.LEAD_CREATE)) {
+        <button class="btn-secondary" type="button" (click)="openImportDialog()">
+          <mat-icon class="!text-[18px]">upload</mat-icon>
+          Import
+        </button>
+      }
+      <a class="btn-secondary" [href]="exportUrl()">
+        <mat-icon class="!text-[18px]">download</mat-icon>
+        Export
+      </a>
+      @if (permissions.has(P.LEAD_CREATE)) {
+        <button class="btn-primary" type="button" (click)="createLead()">
+          <mat-icon class="!text-[18px]">add</mat-icon>
+          Create Lead
+        </button>
+      }
+    </div>
+  </div>
+
+  <!-- Compact summary — not a dashboard, just the essentials at a glance. -->
+  @if (summary(); as s) {
+    <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+      <button type="button" class="kpi-card" (click)="applyKpiFilter('total')">
+        <span class="kpi-value">{{ s['total'] ?? 0 }}</span>
+        <span class="kpi-label">Total Leads</span>
+      </button>
+      <button type="button" class="kpi-card" (click)="applyKpiFilter('new')">
+        <span class="kpi-value">{{ s['new'] ?? 0 }}</span>
+        <span class="kpi-label">New</span>
+      </button>
+      <button type="button" class="kpi-card" (click)="applyQuickView('qualified')">
+        <span class="kpi-value">{{ s['qualified'] ?? 0 }}</span>
+        <span class="kpi-label">Qualified</span>
+      </button>
+      <button type="button" class="kpi-card kpi-hot" (click)="applyKpiFilter('hot')">
+        <span class="kpi-value">{{ s['hot'] ?? 0 }}</span>
+        <span class="kpi-label">Hot</span>
+      </button>
+      <button type="button" class="kpi-card kpi-overdue" (click)="applyKpiFilter('followUpsToday')">
+        <span class="kpi-value">{{ (s['followUpsToday'] ?? 0) + (s['overdue'] ?? 0) }}</span>
+        <span class="kpi-label">Follow-ups Due</span>
+      </button>
+    </div>
+  }
+
+  <!-- Quick Views — 9 built-in, fixed filter presets (no persisted "Saved Views" subsystem exists anywhere in this app). Also a drop target: drag a lead row here to reclassify it, Kanban-style. -->
+  <div class="flex flex-wrap gap-1.5 border-b border-gray-100 pb-2 dark:border-gray-800">
+    @for (view of quickViews; track view.key) {
+      <button
+        type="button"
+        class="quick-view-tab"
+        [class.quick-view-tab-active]="activeQuickView() === view.key"
+        [class.quick-view-tab-drop-target]="dragOverView() === view.key"
+        [title]="isDroppableQuickView(view.key) && draggedLeadId() ? 'Drop to move this lead to ' + view.label : ''"
+        (click)="applyQuickView(view.key)"
+        (dragover)="onQuickViewDragOver($event, view.key)"
+        (dragleave)="onQuickViewDragLeave(view.key)"
+        (drop)="onQuickViewDrop($event, view.key)"
+      >
+        <mat-icon class="!text-[16px]">{{ view.icon }}</mat-icon>
+        {{ view.label }}
+      </button>
+    }
+  </div>
+
+  <!-- Bulk action bar — appears only once rows are selected. -->
+  @if (selectedRows().length > 0) {
+    <div class="theme-card flex flex-wrap items-center gap-2 bg-white px-4 py-3 dark:bg-gray-900">
+      <span class="mr-1 text-sm font-medium">Selected: {{ selectedRows().length }}</span>
+
+      <button type="button" class="btn-tertiary btn-sm" [matMenuTriggerFor]="assignOwnerMenu" [disabled]="bulkActionBusy()">
+        <mat-icon class="!text-[16px]">person</mat-icon> Assign Owner
+      </button>
+      <mat-menu #assignOwnerMenu="matMenu">
+        @for (o of owners(); track o.id) {
+          <button mat-menu-item type="button" (click)="bulkAssignOwner(o.id)">{{ o.firstName }} {{ o.lastName }}</button>
+        }
+      </mat-menu>
+
+      <button type="button" class="btn-tertiary btn-sm" [matMenuTriggerFor]="bulkStatusMenu" [disabled]="bulkActionBusy()">
+        <mat-icon class="!text-[16px]">flag</mat-icon> Change Status
+      </button>
+      <mat-menu #bulkStatusMenu="matMenu">
+        @for (st of leadStatuses(); track st.id) {
+          <button mat-menu-item type="button" (click)="bulkChangeStatus(st.id)">{{ st.name }}</button>
+        }
+      </mat-menu>
+
+      <button type="button" class="btn-tertiary btn-sm" [matMenuTriggerFor]="bulkPriorityMenu" [disabled]="bulkActionBusy()">
+        <mat-icon class="!text-[16px]">flag_circle</mat-icon> Change Priority
+      </button>
+      <mat-menu #bulkPriorityMenu="matMenu">
+        @for (p of priorities; track p) {
+          <button mat-menu-item type="button" (click)="bulkChangePriority(p)">{{ priorityLabel(p) }}</button>
+        }
+      </mat-menu>
+
+      <a class="btn-tertiary btn-sm" [href]="bulkExportUrl()">
+        <mat-icon class="!text-[16px]">download</mat-icon> Export
+      </a>
+
+      <button class="btn-destructive btn-sm ml-auto" type="button" [disabled]="bulkDeleting()" (click)="bulkDelete()">
+        <mat-icon class="!text-[16px]">delete</mat-icon>
+        Delete
+      </button>
+    </div>
+  }
+
+  <!-- Toolbar -->
+  <div class="theme-card flex flex-col gap-3 bg-white p-4 dark:bg-gray-900">
+    <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <label class="form-field-icon w-full lg:w-96">
+        <mat-icon class="!text-[18px]">search</mat-icon>
+        <input
+          type="search"
+          class="form-input"
+          placeholder="Search by lead number, customer, division, contact, mobile or email..."
+          [value]="searchTerm()"
+          (input)="onSearchInput($any($event.target).value)"
+        />
+      </label>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" class="btn-tertiary btn-sm" [class.btn-tertiary-active]="showAdvancedFilters()" (click)="showAdvancedFilters.set(!showAdvancedFilters())">
+          <mat-icon class="!text-[18px]">tune</mat-icon> Filter
+        </button>
+        <button type="button" class="btn-tertiary btn-sm" [class.btn-tertiary-active]="showColumnsPanel()" (click)="toggleColumnsPanel()">
+          <mat-icon class="!text-[18px]">view_column</mat-icon> Columns
+        </button>
+        <button type="button" class="btn-tertiary btn-sm" [matMenuTriggerFor]="sortMenu">
+          <mat-icon class="!text-[18px]">swap_vert</mat-icon> Sort
+        </button>
+        <mat-menu #sortMenu="matMenu">
+          @for (option of sortOptions; track option.label) {
+            <button mat-menu-item type="button" (click)="applySortOption(option)">{{ option.label }}</button>
+          }
+        </mat-menu>
+        <button type="button" class="btn-tertiary btn-sm" (click)="refresh()">
+          <mat-icon class="!text-[18px]">refresh</mat-icon> Refresh
+        </button>
+      </div>
+    </div>
+
+    <!-- Primary filters — always visible. -->
+    <div class="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3 dark:border-gray-800">
+      <select class="form-select form-select-sm w-auto" aria-label="Filter by status" [ngModel]="leadStatusId()" [disabled]="lostOnly()" (ngModelChange)="leadStatusId.set($event); onFilterChange()">
+        <option value="">Status: All</option>
+        @for (option of leadStatuses(); track option.id) { <option [value]="option.id">{{ option.name }}</option> }
+      </select>
+
+      <select class="form-select form-select-sm w-auto" aria-label="Filter by priority" [ngModel]="priority()" (ngModelChange)="priority.set($event); onFilterChange()">
+        <option value="">Priority: All</option>
+        @for (p of priorities; track p) { <option [value]="p">{{ priorityLabel(p) }}</option> }
+      </select>
+
+      <select class="form-select form-select-sm w-auto" aria-label="Filter by temperature" [ngModel]="leadTemperatureId()" (ngModelChange)="leadTemperatureId.set($event); onFilterChange()">
+        <option value="">Temperature: All</option>
+        @for (option of leadTemperatures(); track option.id) { <option [value]="option.id">{{ option.name }}</option> }
+      </select>
+
+      <select class="form-select form-select-sm w-auto" aria-label="Filter by source" [ngModel]="leadSourceId()" (ngModelChange)="leadSourceId.set($event); onFilterChange()">
+        <option value="">Source: All</option>
+        @for (option of leadSources(); track option.id) { <option [value]="option.id">{{ option.name }}</option> }
+      </select>
+
+      <div class="segmented">
+        <button type="button" class="segmented-btn" [class.segmented-btn-active]="!lostOnly()" (click)="lostOnly() && toggleLostOnly()">All</button>
+        <button type="button" class="segmented-btn" [class.segmented-btn-active]="lostOnly()" (click)="!lostOnly() && toggleLostOnly()">Lost Leads</button>
+      </div>
+    </div>
+
+    <!-- Advanced filters — togglable, the less-frequently-used ones. -->
+    @if (showAdvancedFilters()) {
+      <div class="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3 dark:border-gray-800">
+        <select class="form-select form-select-sm w-auto" aria-label="Filter by industry" [ngModel]="industryId()" (ngModelChange)="industryId.set($event); onFilterChange()">
+          <option value="">Industry: All</option>
+          @for (option of industries(); track option.id) { <option [value]="option.id">{{ option.name }}</option> }
+        </select>
+
+        <select class="form-select form-select-sm w-auto" aria-label="Filter by CRM Product" [ngModel]="productId()" (ngModelChange)="productId.set($event); onFilterChange()">
+          <option value="">CRM Product: All</option>
+          @for (option of products(); track option.id) { <option [value]="option.id">{{ option.productName }}</option> }
+        </select>
+
+        <select class="form-select form-select-sm w-auto" aria-label="Filter by customer" [ngModel]="customerId()" (ngModelChange)="customerId.set($event); onCustomerFilterChanged()">
+          <option value="">Customer: All</option>
+          @for (option of customers(); track option.id) { <option [value]="option.id">{{ option.customerName }}</option> }
+        </select>
+
+        @if (customerId()) {
+          <select class="form-select form-select-sm w-auto" aria-label="Filter by division" [ngModel]="divisionId()" (ngModelChange)="divisionId.set($event); onFilterChange()">
+            <option value="">Division: All</option>
+            @for (option of divisionsForFilter(); track option.id) { <option [value]="option.id">{{ option.divisionName }}</option> }
+          </select>
+        }
+
+        <select class="form-select form-select-sm w-auto" aria-label="Filter by owner" [ngModel]="assignedTo()" (ngModelChange)="assignedTo.set($event); onFilterChange()">
+          <option value="">Owner: All</option>
+          @for (o of owners(); track o.id) { <option [value]="o.id">{{ o.firstName }} {{ o.lastName }}</option> }
+        </select>
+      </div>
+    }
+
+    @if (hasActiveFilters()) {
+      <div class="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3 dark:border-gray-800">
+        @for (chip of activeChips(); track chip.key) {
+          <span class="filter-chip">
+            {{ chip.label }}
+            <button type="button" (click)="removeChip(chip)" aria-label="Remove filter">
+              <mat-icon class="!text-sm">close</mat-icon>
+            </button>
+          </span>
+        }
+        @if (lostOnly()) { <span class="filter-chip">Lost Leads only</span> }
+        @if (behaviourFilter()) { <span class="filter-chip">{{ behaviourFilter() }} only</span> }
+        <button type="button" class="btn-tertiary btn-sm" (click)="clearAllFilters()">Clear All</button>
+      </div>
+    }
+  </div>
+
+  <!-- Columns panel — show/hide + drag-drop reorder, persisted to this browser. -->
+  @if (showColumnsPanel()) {
+    <div class="theme-card flex flex-col gap-2 bg-white p-4 dark:bg-gray-900">
+      <div class="flex items-center justify-between">
+        <h2 class="text-section-heading">Columns</h2>
+        <div class="flex items-center gap-2">
+          <button type="button" class="btn-tertiary btn-sm" (click)="resetColumns()">Reset Columns</button>
+          <button type="button" class="btn-tertiary btn-sm" (click)="toggleColumnsPanel()">
+            <mat-icon class="!text-[18px]">close</mat-icon>
+          </button>
+        </div>
+      </div>
+      <div cdkDropList class="flex max-w-sm flex-col gap-1" (cdkDropListDropped)="onColumnsDrop($event)">
+        @for (key of orderedDataColumnKeys; track key) {
+          <div cdkDrag class="flex items-center gap-2 rounded-md border border-gray-100 bg-white px-2.5 py-1.5 text-sm dark:border-gray-800 dark:bg-gray-900">
+            <mat-icon class="!text-[18px] cursor-move text-gray-400" cdkDragHandle>drag_indicator</mat-icon>
+            <label class="flex flex-1 items-center gap-2">
+              <input type="checkbox" class="form-checkbox" [checked]="isColumnVisible(key)" (change)="toggleColumnVisibility(key)" />
+              {{ columnLabel(key) }}
+            </label>
+          </div>
+        }
+      </div>
+    </div>
+  }
+
+  <!-- Desktop / tablet: table. -->
+  <div class="hidden sm:block">
+    <app-data-table
+      [columns]="columns()"
+      [rows]="rows()"
+      [loading]="loading()"
+      [total]="total()"
+      [page]="page()"
+      [pageSize]="pageSize()"
+      [rowClickable]="true"
+      [selectable]="true"
+      emptyIcon="search_off"
+      [emptyMessage]="hasActiveFilters() ? 'No leads match your current filters.' : 'No leads found. Create your first lead to start tracking your sales pipeline.'"
+      (pageChange)="onPageChange($event)"
+      (sortChange)="onSortChange($event)"
+      (rowClick)="onRowClick($event)"
+      (selectionChange)="selectedRows.set($event)"
+    >
+      <ng-template appDataTableCell="leadName" let-row>
+        <div
+          class="group/drag flex cursor-grab items-start gap-1.5 active:cursor-grabbing"
+          draggable="true"
+          title="Drag onto a Quick View tab above to reclassify this lead"
+          (dragstart)="onRowDragStart($event, row); $event.stopPropagation()"
+          (dragend)="onRowDragEnd()"
+        >
+          <mat-icon class="!text-[16px] mt-0.5 shrink-0 text-gray-300 opacity-0 transition-opacity group-hover/drag:opacity-100 dark:text-gray-600">drag_indicator</mat-icon>
+          <div class="flex flex-col">
+            <button type="button" class="text-left font-mono text-xs font-medium text-accent hover:underline" (click)="$event.stopPropagation(); onRowClick(row)">{{ row.leadNumber }}</button>
+            <span class="font-medium text-gray-900 dark:text-gray-100">{{ row.leadName }}</span>
+            <span class="text-[11px] text-gray-400 dark:text-gray-500">Created {{ row.createdAt | date: 'dd MMM yyyy' }}</span>
+          </div>
+        </div>
+      </ng-template>
+
+      <ng-template appDataTableCell="customer" let-row>
+        @if (row.customerName) {
+          <div class="flex flex-col">
+            <span class="font-medium text-gray-900 dark:text-gray-100">{{ row.customerName }}</span>
+            @if (row.customerCode) { <span class="text-[11px] text-gray-400 dark:text-gray-500">{{ row.customerCode }}</span> }
+          </div>
+        } @else {
+          <span class="text-xs text-gray-400">{{ row.companyName || '—' }}</span>
+        }
+      </ng-template>
+
+      <ng-template appDataTableCell="division" let-row>
+        @if (row.divisionName) {
+          <div class="flex flex-col">
+            <span class="font-medium text-gray-700 dark:text-gray-300">{{ row.divisionCode }}</span>
+            <span class="text-[11px] text-gray-400 dark:text-gray-500">{{ row.divisionName }}</span>
+          </div>
+        } @else {
+          <span class="text-xs text-gray-400">No Division</span>
+        }
+      </ng-template>
+
+      <ng-template appDataTableCell="contact" let-row>
+        @if (row.contactPerson || row.mobile) {
+          <div class="flex flex-col">
+            @if (row.contactPerson) { <span class="text-gray-900 dark:text-gray-100">{{ row.contactPerson }}</span> }
+            @if (row.mobile) { <span class="text-[11px] text-gray-400 dark:text-gray-500">{{ row.mobile }}</span> }
+          </div>
+        } @else {
+          <span class="text-xs text-gray-400">—</span>
+        }
+      </ng-template>
+
+      <ng-template appDataTableCell="owner" let-row>
+        @if (row.ownerName) {
+          <div class="flex items-center gap-2">
+            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-semibold text-primary">{{ initials(row.ownerName) }}</span>
+            <span class="text-xs text-gray-700 dark:text-gray-300">{{ row.ownerName }}</span>
+          </div>
+        } @else {
+          <span class="text-xs text-gray-400">Unassigned</span>
+        }
+      </ng-template>
+
+      <ng-template appDataTableCell="sourceName" let-row>
+        <span class="text-xs text-gray-600 dark:text-gray-300">{{ row.sourceName || '—' }}</span>
+      </ng-template>
+
+      <ng-template appDataTableCell="status" let-row>
+        @if (row.statusName) {
+          <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [style.background-color]="row.statusColour + '22'" [style.color]="row.statusColour">{{ row.statusName }}</span>
+        } @else { <span class="text-xs text-gray-400">&mdash;</span> }
+      </ng-template>
+
+      <ng-template appDataTableCell="priority" let-row>
+        @if (row.priority) {
+          <span class="priority-badge" [class]="'priority-' + row.priority.toLowerCase()">{{ priorityLabel(row.priority) }}</span>
+        } @else { <span class="text-xs text-gray-400">&mdash;</span> }
+      </ng-template>
+
+      <ng-template appDataTableCell="temperature" let-row>
+        @if (row.temperatureName) {
+          <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [style.background-color]="row.temperatureColour + '22'" [style.color]="row.temperatureColour">{{ row.temperatureName }}</span>
+        } @else { <span class="text-xs text-gray-400">&mdash;</span> }
+      </ng-template>
+
+      <ng-template appDataTableCell="expectedValue" let-row>
+        <span class="block text-right font-medium tabular-nums text-gray-900 dark:text-gray-100">{{ row.expectedValue === null ? '—' : formatCompactCurrency(row.expectedValue) }}</span>
+      </ng-template>
+
+      <ng-template appDataTableCell="nextFollowUp" let-row>
+        @if (row.nextFollowUpDate) {
+          <div class="flex flex-col">
+            <span class="text-xs font-medium" [class.text-red-600]="isFollowUpOverdue(row)" [class.dark:text-red-400]="isFollowUpOverdue(row)">
+              {{ row.nextFollowUpDate | date: 'dd MMM yyyy' }}
+            </span>
+            <span class="text-[11px] text-gray-500 dark:text-gray-400">{{ followUpTypeLabel(row.nextFollowUpType) }}</span>
+          </div>
+        } @else {
+          <span class="text-xs text-gray-400">No Follow-up</span>
+        }
+      </ng-template>
+
+      <ng-template appDataTableCell="createdAt" let-row>
+        <span class="text-xs text-gray-500 dark:text-gray-400">{{ row.createdAt | date: 'dd MMM yyyy' }}</span>
+      </ng-template>
+
+      <ng-template appDataTableCell="quickActions" let-row>
+        <div class="flex items-center gap-1" (click)="$event.stopPropagation()">
+          <button type="button" class="row-action" aria-label="Quick preview" title="Quick preview" (click)="openPreview(row, $event)">
+            <mat-icon class="!text-base">visibility</mat-icon>
+          </button>
+          @if (callHref(row); as href) {
+            <a [href]="href" class="row-action" aria-label="Call" title="Call"><mat-icon class="!text-base">call</mat-icon></a>
+          }
+          @if (whatsappHref(row); as href) {
+            <a [href]="href" target="_blank" rel="noopener" class="row-action" aria-label="WhatsApp" title="WhatsApp"><mat-icon class="!text-base">chat</mat-icon></a>
+          }
+          @if (emailHref(row); as href) {
+            <a [href]="href" class="row-action" aria-label="Email" title="Email"><mat-icon class="!text-base">mail</mat-icon></a>
+          }
+        </div>
+      </ng-template>
+
+      <ng-template appDataTableCell="actions" let-row>
+        <button mat-icon-button type="button" class="row-action" [matMenuTriggerFor]="rowMenu" (click)="$event.stopPropagation()" aria-label="Row actions">
+          <mat-icon>more_horiz</mat-icon>
+        </button>
+        <mat-menu #rowMenu="matMenu">
+          <button mat-menu-item type="button" (click)="onRowClick(row)">
+            <mat-icon>visibility</mat-icon><span>View Lead</span>
+          </button>
+          @if (permissions.has(P.LEAD_EDIT)) {
+            <button mat-menu-item type="button" (click)="editLead(row)">
+              <mat-icon>edit</mat-icon><span>Edit Lead</span>
+            </button>
+          }
+          @if (permissions.has(P.FOLLOWUP_CREATE)) {
+            <button mat-menu-item type="button" (click)="addFollowUpFor(row)">
+              <mat-icon>event_available</mat-icon><span>Add Follow-up</span>
+            </button>
+          }
+          @if (permissions.has(P.OPPORTUNITY_CREATE)) {
+            <button mat-menu-item type="button" (click)="createOpportunityFrom(row)">
+              <mat-icon>work</mat-icon><span>Create Opportunity</span>
+            </button>
+          }
+          @if (permissions.has(P.LEAD_ACTIVITY_MANAGE)) {
+            <button mat-menu-item type="button" (click)="addActivityFor(row)">
+              <mat-icon>bolt</mat-icon><span>Add Activity</span>
+            </button>
+          }
+          @if (permissions.has(P.ATTACHMENT_MANAGE)) {
+            <button mat-menu-item type="button" (click)="uploadAttachmentFor(row)">
+              <mat-icon>attach_file</mat-icon><span>Upload Attachment</span>
+            </button>
+          }
+          @if (permissions.has(P.LEAD_EDIT)) {
+            <button mat-menu-item type="button" [matMenuTriggerFor]="changeOwnerMenu">
+              <mat-icon>person</mat-icon><span>Change Owner</span>
+            </button>
+            <button mat-menu-item type="button" [matMenuTriggerFor]="changeStatusMenu">
+              <mat-icon>flag</mat-icon><span>Change Status</span>
+            </button>
+            <button mat-menu-item type="button" [matMenuTriggerFor]="changePriorityMenu">
+              <mat-icon>flag_circle</mat-icon><span>Change Priority</span>
+            </button>
+          }
+          @if (permissions.has(P.LEAD_DELETE)) {
+            <button mat-menu-item type="button" class="text-red-600!" (click)="deleteLead(row, $event)">
+              <mat-icon class="text-red-600!">delete</mat-icon><span>Delete</span>
+            </button>
+          }
+        </mat-menu>
+        <mat-menu #changeOwnerMenu="matMenu">
+          @for (o of owners(); track o.id) {
+            <button mat-menu-item type="button" (click)="changeOwnerFor(row, o.id)">{{ o.firstName }} {{ o.lastName }}</button>
+          }
+        </mat-menu>
+        <mat-menu #changeStatusMenu="matMenu">
+          @for (st of leadStatuses(); track st.id) {
+            <button mat-menu-item type="button" (click)="changeStatusFor(row, st.id)">{{ st.name }}</button>
+          }
+        </mat-menu>
+        <mat-menu #changePriorityMenu="matMenu">
+          @for (p of priorities; track p) {
+            <button mat-menu-item type="button" (click)="changePriorityFor(row, p)">{{ priorityLabel(p) }}</button>
+          }
+        </mat-menu>
+      </ng-template>
+    </app-data-table>
+
+    @if (rows().length === 0 && !loading()) {
+      <div class="mt-3 flex justify-center">
+        @if (hasActiveFilters()) {
+          <button type="button" class="btn-secondary" (click)="clearAllFilters()">Clear Filters</button>
+        } @else if (permissions.has(P.LEAD_CREATE)) {
+          <button type="button" class="btn-primary" (click)="createLead()">
+            <mat-icon>add</mat-icon> Create Lead
+          </button>
+        }
+      </div>
+    }
+  </div>
+
+  <!-- Mobile: cards. -->
+  <div class="flex flex-col gap-3 sm:hidden">
+    @if (loading()) {
+      <div class="flex flex-col gap-2">
+        @for (i of [1, 2, 3, 4]; track i) {
+          <div class="h-24 animate-pulse rounded-lg bg-gray-100 dark:bg-gray-800"></div>
+        }
+      </div>
+    } @else if (rows().length === 0) {
+      <div class="theme-card flex flex-col items-center gap-2 bg-white p-8 text-center dark:bg-gray-900">
+        <mat-icon class="opacity-40">search_off</mat-icon>
+        @if (hasActiveFilters()) {
+          <p class="text-sm text-gray-500 dark:text-gray-400">No leads match your current filters.</p>
+          <button type="button" class="btn-secondary btn-sm" (click)="clearAllFilters()">Clear Filters</button>
+        } @else {
+          <p class="text-sm text-gray-500 dark:text-gray-400">No Leads Found</p>
+          <p class="text-xs text-gray-400">Create your first lead to start tracking your sales pipeline.</p>
+          @if (permissions.has(P.LEAD_CREATE)) {
+            <button type="button" class="btn-primary btn-sm" (click)="createLead()"><mat-icon class="!text-base">add</mat-icon> Create Lead</button>
+          }
+        }
+      </div>
+    } @else {
+      @for (row of rows(); track row.id) {
+        <button type="button" class="lead-card" (click)="onRowClick(row)">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{{ initials(row.leadName) }}</span>
+              <div class="flex flex-col items-start">
+                <span class="font-medium text-gray-900 dark:text-gray-100">{{ row.leadName }}</span>
+                <span class="text-xs text-gray-500 dark:text-gray-400">{{ row.customerName || row.companyName || row.leadNumber }}</span>
+                @if (row.divisionName) { <span class="text-[11px] text-gray-400">{{ row.divisionCode }} — {{ row.divisionName }}</span> }
+              </div>
+            </div>
+            <div class="flex flex-col items-end gap-1">
+              @if (row.temperatureName) {
+                <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [style.background-color]="row.temperatureColour + '22'" [style.color]="row.temperatureColour">{{ row.temperatureName }}</span>
+              }
+              @if (row.priority) {
+                <span class="priority-badge" [class]="'priority-' + row.priority.toLowerCase()">{{ priorityLabel(row.priority) }}</span>
+              }
+            </div>
+          </div>
+
+          <div class="mt-2 flex items-center justify-between">
+            <span class="text-sm font-semibold">{{ row.expectedValue === null ? '—' : formatCompactCurrency(row.expectedValue) }}</span>
+            @if (row.statusName) {
+              <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [style.background-color]="row.statusColour + '22'" [style.color]="row.statusColour">{{ row.statusName }}</span>
+            }
+          </div>
+
+          <div class="mt-1 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+            <span>{{ row.ownerName || 'Unassigned' }}</span>
+            @if (row.nextFollowUpDate) {
+              <span [class.text-red-600]="isFollowUpOverdue(row)" [class.dark:text-red-400]="isFollowUpOverdue(row)">
+                {{ row.nextFollowUpDate | date: 'dd MMM yyyy' }}
+              </span>
+            } @else {
+              <span>No Follow-up</span>
+            }
+          </div>
+
+          <div class="mt-3 flex items-center gap-2" (click)="$event.stopPropagation()">
+            @if (callHref(row); as href) { <a [href]="href" class="btn-tertiary btn-sm"><mat-icon class="!text-base">call</mat-icon></a> }
+            @if (whatsappHref(row); as href) { <a [href]="href" target="_blank" rel="noopener" class="btn-tertiary btn-sm"><mat-icon class="!text-base">chat</mat-icon></a> }
+            @if (emailHref(row); as href) { <a [href]="href" class="btn-tertiary btn-sm"><mat-icon class="!text-base">mail</mat-icon></a> }
+            <span class="ml-auto text-sm font-medium text-primary">View →</span>
+          </div>
+        </button>
+      }
+    }
+  </div>
+
+  <!-- Import dialog -->
+  @if (showImportDialog()) {
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" (click)="closeImportDialog()">
+      <div class="theme-card w-full max-w-md bg-white p-5 dark:bg-gray-900" (click)="$event.stopPropagation()">
+        <div class="mb-3 flex items-center justify-between">
+          <h2 class="text-section-heading">Import Leads</h2>
+          <button type="button" class="btn-tertiary btn-sm" (click)="closeImportDialog()"><mat-icon>close</mat-icon></button>
+        </div>
+        <p class="mb-3 text-sm text-gray-500 dark:text-gray-400">
+          CSV with a header row using column names like <code>leadName</code>, <code>companyName</code>, <code>sourceName</code>, <code>statusName</code>, <code>priority</code>, <code>expectedValue</code>.
+        </p>
+        <label class="flex cursor-pointer flex-col items-center gap-2 rounded-md border-2 border-dashed border-gray-300 p-6 text-center hover:border-primary dark:border-gray-700">
+          <mat-icon class="!text-3xl text-gray-400">upload_file</mat-icon>
+          <span class="text-sm font-medium">Browse Files</span>
+          <input type="file" accept=".csv,text/csv" class="hidden" (change)="onImportFileSelected($event)" />
+        </label>
+        @if (importing()) {
+          <p class="mt-3 text-sm text-gray-500 dark:text-gray-400">Importing...</p>
+        }
+        @if (importResult(); as result) {
+          <div class="mt-3 flex flex-col gap-1 text-sm">
+            <p class="font-medium">{{ result.imported }} imported, {{ result.failed }} failed.</p>
+            @if (result.failed > 0) {
+              <div class="max-h-32 overflow-y-auto text-xs text-red-600 dark:text-red-400">
+                @for (r of result.results; track r.row) {
+                  @if (!r.success) { <p>Row {{ r.row }}: {{ r.message }}</p> }
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </div>
+  }
+
+  <!-- Quick Preview drawer -->
+  @if (previewLead(); as p) {
+    <div class="fixed inset-0 z-50 flex justify-end bg-black/30" (click)="closePreview()">
+      <div class="theme-card flex h-full w-full max-w-md flex-col gap-4 overflow-y-auto bg-white p-5 dark:bg-gray-900" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between">
+          <h2 class="text-section-heading">Lead Preview</h2>
+          <button type="button" class="btn-tertiary btn-sm" (click)="closePreview()"><mat-icon>close</mat-icon></button>
+        </div>
+
+        <div>
+          <p class="font-mono text-xs text-gray-400">{{ p.leadNumber }}</p>
+          <p class="text-lg font-semibold text-gray-900 dark:text-gray-100">{{ p.leadName }}</p>
+        </div>
+
+        <dl class="grid grid-cols-2 gap-3 text-sm">
+          <div><dt class="text-xs text-gray-400">Customer</dt><dd>{{ p.customerName || '—' }}</dd></div>
+          <div><dt class="text-xs text-gray-400">Division</dt><dd>{{ p.divisionName || 'No Division' }}</dd></div>
+          <div><dt class="text-xs text-gray-400">Contact</dt><dd>{{ p.contactPerson || '—' }}</dd></div>
+          <div><dt class="text-xs text-gray-400">Owner</dt><dd>{{ p.ownerName || 'Unassigned' }}</dd></div>
+          <div><dt class="text-xs text-gray-400">Source</dt><dd>{{ p.sourceName || '—' }}</dd></div>
+          <div><dt class="text-xs text-gray-400">Status</dt><dd>{{ p.statusName || '—' }}</dd></div>
+          <div><dt class="text-xs text-gray-400">Priority</dt><dd>{{ p.priority ? priorityLabel(p.priority) : '—' }}</dd></div>
+          <div><dt class="text-xs text-gray-400">Temperature</dt><dd>{{ p.temperatureName || '—' }}</dd></div>
+          <div><dt class="text-xs text-gray-400">Expected Value</dt><dd>{{ p.expectedValue === null ? '—' : formatCompactCurrency(p.expectedValue) }}</dd></div>
+          <div><dt class="text-xs text-gray-400">Next Follow-up</dt><dd>{{ p.nextFollowUpDate || 'No Follow-up' }}</dd></div>
+        </dl>
+
+        @if (p.remarks) {
+          <div>
+            <p class="text-xs text-gray-400">Requirement Summary</p>
+            <p class="text-sm">{{ p.remarks }}</p>
+          </div>
+        }
+        @if (productBadge(p); as badge) {
+          <div>
+            <p class="text-xs text-gray-400">Products</p>
+            <span class="inline-block rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">{{ badge }}</span>
+          </div>
+        }
+
+        <div class="mt-auto flex flex-wrap items-center gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
+          @if (permissions.has(P.LEAD_EDIT)) {
+            <button type="button" class="btn-secondary btn-sm" (click)="editLead(p)"><mat-icon class="!text-base">edit</mat-icon> Edit Lead</button>
+          }
+          @if (permissions.has(P.FOLLOWUP_CREATE)) {
+            <button type="button" class="btn-secondary btn-sm" (click)="addFollowUpFor(p)"><mat-icon class="!text-base">event_available</mat-icon> Add Follow-up</button>
+          }
+          @if (permissions.has(P.OPPORTUNITY_CREATE)) {
+            <button type="button" class="btn-primary btn-sm" (click)="createOpportunityFrom(p)"><mat-icon class="!text-base">work</mat-icon> Create Opportunity</button>
+          }
+        </div>
+      </div>
+    </div>
+  }
+</div>

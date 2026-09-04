@@ -1,0 +1,108 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'Purchase' }, { label: 'Requisitions' }]" />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Purchase Requisitions</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">Internal requests to buy. Approved requisitions can be sourced via an RFQ.</p>
+    </div>
+    <button class="btn-primary" type="button" (click)="createRequisition()">
+      <mat-icon>add</mat-icon>
+      New Requisition
+    </button>
+  </div>
+
+  <div class="theme-card flex flex-col gap-3 bg-white p-4 dark:bg-gray-900 lg:flex-row lg:items-center lg:justify-between">
+    <label class="form-field-icon w-full lg:w-80">
+      <mat-icon>search</mat-icon>
+      <input
+        type="search"
+        class="form-input"
+        placeholder="Search by requisition number..."
+        [value]="searchTerm()"
+        (input)="onSearchInput($any($event.target).value)"
+      />
+    </label>
+
+    <select
+      class="form-select form-select-sm w-auto"
+      aria-label="Filter by status"
+      [value]="status()"
+      (change)="status.set($any($event.target).value); onFilterChange()"
+    >
+      <option value="">Status: All</option>
+      @for (option of statuses; track option) {
+        <option [value]="option">{{ label(option) }}</option>
+      }
+    </select>
+  </div>
+
+  <app-data-table
+    [columns]="columns"
+    [rows]="rows()"
+    [loading]="loading()"
+    [total]="total()"
+    [page]="page()"
+    [pageSize]="pageSize()"
+    [rowClickable]="true"
+    emptyIcon="assignment"
+    emptyMessage="No requisitions yet. Raise one to request a purchase."
+    (pageChange)="onPageChange($event)"
+    (sortChange)="onSortChange($event)"
+    (rowClick)="onRowClick($event)"
+  >
+    <ng-template appDataTableCell="prNumber" let-row>
+      <span class="font-medium text-gray-900 dark:text-gray-100">{{ row.prNumber }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="prDate" let-row>{{ row.prDate | date: 'mediumDate' }}</ng-template>
+    <ng-template appDataTableCell="requiredDate" let-row>
+      {{ row.requiredDate ? (row.requiredDate | date: 'mediumDate') : '—' }}
+    </ng-template>
+    <ng-template appDataTableCell="priority" let-row>
+      <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [class]="priorityClass(row.priority)">
+        {{ row.priority }}
+      </span>
+    </ng-template>
+    <ng-template appDataTableCell="estimatedValue" let-row>
+      <span class="font-medium">{{ row.estimatedValue }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="status" let-row>
+      <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [class]="statusClass(row.status)">
+        {{ label(row.status) }}
+      </span>
+    </ng-template>
+    <ng-template appDataTableCell="actions" let-row>
+      <button mat-icon-button type="button" class="row-action" [matMenuTriggerFor]="rowMenu" (click)="$event.stopPropagation()" aria-label="Row actions">
+        <mat-icon>more_vert</mat-icon>
+      </button>
+      <mat-menu #rowMenu="matMenu">
+        <button mat-menu-item type="button" (click)="onRowClick(row)">
+          <mat-icon>visibility</mat-icon>
+          <span>View / Edit</span>
+        </button>
+        @if (row.status === 'DRAFT') {
+          <button mat-menu-item type="button" (click)="submit(row, $event)">
+            <mat-icon>send</mat-icon>
+            <span>Submit for approval</span>
+          </button>
+        }
+        @if (row.status === 'PENDING_APPROVAL') {
+          <button mat-menu-item type="button" (click)="decide(row, 'APPROVED', $event)">
+            <mat-icon>check</mat-icon>
+            <span>Approve</span>
+          </button>
+          <button mat-menu-item type="button" class="text-red-600!" (click)="decide(row, 'REJECTED', $event)">
+            <mat-icon class="text-red-600!">close</mat-icon>
+            <span>Reject</span>
+          </button>
+        }
+        @if (row.status === 'APPROVED') {
+          <button mat-menu-item type="button" (click)="raiseRfq(row, $event)">
+            <mat-icon>request_quote</mat-icon>
+            <span>Raise RFQ</span>
+          </button>
+        }
+      </mat-menu>
+    </ng-template>
+  </app-data-table>
+</div>

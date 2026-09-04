@@ -1,0 +1,103 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'CRM' }, { label: 'Customers' }]" />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Customers</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">Accounts you sell to. Shared with Sales — not a CRM-only copy.</p>
+    </div>
+    <button type="button" class="btn-primary" (click)="create()">
+      <mat-icon>add</mat-icon>
+      New Customer
+    </button>
+  </div>
+
+  <div class="theme-card flex flex-col gap-3 bg-white p-4 dark:bg-gray-900 lg:flex-row lg:items-center lg:justify-between">
+    <label class="form-field-icon w-full lg:w-80">
+      <mat-icon>search</mat-icon>
+      <input
+        type="search"
+        class="form-input"
+        placeholder="Search by name, code, email or mobile..."
+        [value]="searchTerm()"
+        (input)="onSearchInput($any($event.target).value)"
+      />
+    </label>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <select class="form-select form-select-sm w-auto" aria-label="Filter by type" [ngModel]="customerTypeId()" (ngModelChange)="customerTypeId.set($event); onFilterChange()">
+        <option value="">Type: All</option>
+        @for (type of customerTypes(); track type.id) {
+          <option [value]="type.id">{{ type.name }}</option>
+        }
+      </select>
+      <select class="form-select form-select-sm w-auto" aria-label="Filter by territory" [ngModel]="territoryId()" (ngModelChange)="territoryId.set($event); onFilterChange()">
+        <option value="">Territory: All</option>
+        @for (territory of territories(); track territory.id) {
+          <option [value]="territory.id">{{ territory.name }}</option>
+        }
+      </select>
+      <select class="form-select form-select-sm w-auto" aria-label="Filter by status" [ngModel]="status()" (ngModelChange)="status.set($event); onFilterChange()">
+        <option value="">Status: All</option>
+        @for (option of statuses; track option) {
+          <option [value]="option">{{ option }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  <app-data-table
+    [columns]="columns"
+    [rows]="rows()"
+    [loading]="loading()"
+    [total]="total()"
+    [page]="page()"
+    [pageSize]="pageSize()"
+    [rowClickable]="true"
+    emptyIcon="apartment"
+    emptyMessage="No customers yet."
+    (pageChange)="onPageChange($event)"
+    (sortChange)="onSortChange($event)"
+    (rowClick)="onRowClick($event)"
+  >
+    <ng-template appDataTableCell="customerCode" let-row>
+      <span class="font-mono text-xs text-gray-500 dark:text-gray-400">{{ row.customerCode }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="customerName" let-row>
+      <span class="flex flex-col">
+        <span class="font-medium text-gray-900 dark:text-gray-100">{{ row.customerName }}</span>
+        @if (row.convertedFromLeadId) {
+          <span class="text-[11px] text-gray-400">converted from a lead</span>
+        }
+      </span>
+    </ng-template>
+    <ng-template appDataTableCell="customerTypeName" let-row>
+      <span class="text-xs text-gray-500 dark:text-gray-400">{{ row.customerTypeName ?? '—' }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="industryName" let-row>
+      <span class="text-xs text-gray-500 dark:text-gray-400">{{ row.industryName ?? '—' }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="contact" let-row>
+      <span class="flex flex-col text-xs">
+        @if (row.email) {
+          <span class="text-gray-700 dark:text-gray-300">{{ row.email }}</span>
+        }
+        @if (row.mobile) {
+          <span class="text-gray-500 dark:text-gray-400">{{ row.mobile }}</span>
+        }
+        @if (!row.email && !row.mobile) {
+          <span class="text-gray-400">—</span>
+        }
+      </span>
+    </ng-template>
+    <ng-template appDataTableCell="contactCount" let-row>
+      <span class="text-sm tabular-nums">{{ row.contactCount ?? 0 }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="creditLimit" let-row>
+      <span class="tabular-nums">{{ row.creditLimit ? (row.currencyCode ?? '') + ' ' + row.creditLimit : '—' }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="status" let-row>
+      <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [class]="statusClass(row.status)">{{ row.status }}</span>
+    </ng-template>
+  </app-data-table>
+</div>

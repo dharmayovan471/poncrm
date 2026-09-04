@@ -1,0 +1,69 @@
+<div class="flex flex-col gap-6">
+  @if (complexLinks().length) {
+    <div class="theme-card bg-white p-4 dark:bg-gray-900">
+      <h3 class="text-section-heading mb-3">Full Screens</h3>
+      <p class="mb-3 text-sm text-gray-500 dark:text-gray-400">These already have their own dedicated screens — open them directly rather than duplicating them here.</p>
+      <div class="flex flex-wrap gap-2">
+        @for (link of complexLinks(); track link.route) {
+          <a class="btn-secondary inline-flex items-center gap-1" [routerLink]="link.route">
+            {{ link.label }}
+            <mat-icon class="text-base!" style="font-size: 16px; width: 16px; height: 16px;">open_in_new</mat-icon>
+          </a>
+        }
+      </div>
+    </div>
+  }
+
+  @switch (module) {
+    @case ('logistics') {
+      <div class="theme-card bg-white p-4 dark:bg-gray-900">
+        <h3 class="text-section-heading mb-3">Drivers, Vehicles & Transporters</h3>
+        <app-logistics-masters />
+      </div>
+    }
+    @case ('hrms') {
+      <div class="theme-card bg-white p-4 dark:bg-gray-900">
+        <h3 class="text-section-heading mb-3">Holidays & Salary Components</h3>
+        <app-hrms-masters />
+      </div>
+    }
+    @case ('finance') {
+      <div class="theme-card bg-white p-4 dark:bg-gray-900">
+        <h3 class="text-section-heading mb-3">Chart of Accounts, TDS, Banks</h3>
+        <app-finance-masters />
+      </div>
+    }
+    @case ('administration') {
+      <div class="theme-card bg-white p-4 dark:bg-gray-900">
+        <h3 class="text-section-heading mb-3">Approval Workflow & Templates</h3>
+        <app-administration-masters />
+      </div>
+    }
+  }
+
+  @if (masters().length) {
+    <div class="theme-card bg-white p-4 dark:bg-gray-900">
+      <h3 class="text-section-heading mb-3">Masters</h3>
+      <div class="mb-4 flex flex-wrap gap-2">
+        @for (m of masters(); track m.type) {
+          <button
+            type="button"
+            class="rounded-full border px-3 py-1.5 text-sm font-medium transition-colors"
+            [class.border-gray-900]="selectedType() === m.type"
+            [class.bg-gray-900]="selectedType() === m.type"
+            [class.text-white]="selectedType() === m.type"
+            [class.border-gray-200]="selectedType() !== m.type"
+            [class.dark:border-gray-700]="selectedType() !== m.type"
+            (click)="select(m)"
+          >
+            {{ m.label }}
+          </button>
+        }
+      </div>
+
+      @if (selected(); as s) {
+        <app-master-table [type]="s.type" [title]="s.label" [hasParent]="!!s.supportsParent" [hasRate]="!!s.supportsRate" />
+      }
+    </div>
+  }
+</div>

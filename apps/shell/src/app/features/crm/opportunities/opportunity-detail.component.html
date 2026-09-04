@@ -1,0 +1,203 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb
+    [items]="[
+      { label: 'Dashboard', route: '/dashboard' },
+      { label: 'CRM' },
+      { label: 'Sales Pipeline', route: '/crm/pipeline' },
+      { label: deal()?.opportunityNumber ?? 'Opportunity' },
+    ]"
+  />
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading...</span>
+      </div>
+    }
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn-secondary" (click)="back()">Back to Pipeline</button>
+      </div>
+    }
+    @case ('ready') {
+      @if (deal(); as d) {
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div class="flex flex-wrap items-center gap-3">
+              <h1 class="text-page-title">{{ d.opportunityName }}</h1>
+              <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [class]="behaviourClass(d.stageBehaviour)">
+                {{ d.stageName }}
+              </span>
+              @if (d.wonAt) {
+                <span class="rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-700 dark:bg-green-900/40 dark:text-green-300">
+                  WON
+                </span>
+              }
+              @if (d.lostAt) {
+                <span class="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-700 dark:bg-red-900/40 dark:text-red-300">
+                  LOST
+                </span>
+              }
+            </div>
+            <p class="font-mono text-sm text-gray-500 dark:text-gray-400">{{ d.opportunityNumber }}</p>
+          </div>
+
+          <div class="flex items-center gap-2">
+            @if (!isClosed()) {
+              <button type="button" class="btn-primary" [matMenuTriggerFor]="stageMenu" [disabled]="busy()">
+                <mat-icon>swap_horiz</mat-icon>
+                Move Stage
+              </button>
+              <mat-menu #stageMenu="matMenu">
+                @for (stage of moveTargets(); track stage.id) {
+                  <button mat-menu-item type="button" (click)="moveTo(stage)">
+                    @if (stage.colour) {
+                      <span class="mr-2 inline-block h-2 w-2 rounded-full" [style.background-color]="stage.colour"></span>
+                    }
+                    <span>{{ stage.name }}</span>
+                    <span class="ml-2 text-xs text-gray-400">{{ stage.probabilityPercent }}%</span>
+                  </button>
+                }
+              </mat-menu>
+            } @else {
+              <span class="rounded-md bg-gray-100 px-3 py-1.5 text-sm text-gray-500 dark:bg-gray-800 dark:text-gray-400">
+                Closed — stage changes are locked
+              </span>
+            }
+            <button type="button" class="btn-secondary" (click)="edit()">
+              <mat-icon>edit</mat-icon>
+              Edit
+            </button>
+            <button type="button" class="btn-secondary" (click)="remove()">
+              <mat-icon>delete_outline</mat-icon>
+              Delete
+            </button>
+          </div>
+        </div>
+
+        <!-- Numbers -->
+        <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <div class="theme-card bg-white p-4 dark:bg-gray-900">
+            <p class="text-xs uppercase tracking-wide text-gray-400">Expected value</p>
+            <p class="text-xl font-semibold tabular-nums">{{ d.expectedValue }}</p>
+          </div>
+          <div class="theme-card bg-white p-4 dark:bg-gray-900">
+            <p class="text-xs uppercase tracking-wide text-gray-400">Probability</p>
+            <p class="text-xl font-semibold tabular-nums">{{ d.probabilityPercent }}%</p>
+          </div>
+          <div class="theme-card bg-white p-4 dark:bg-gray-900">
+            <p class="text-xs uppercase tracking-wide text-gray-400">Weighted</p>
+            <p class="text-xl font-semibold tabular-nums text-[var(--app-accent)]">{{ weightedValue() }}</p>
+          </div>
+          <div class="theme-card bg-white p-4 dark:bg-gray-900">
+            <p class="text-xs uppercase tracking-wide text-gray-400">{{ d.wonAt ? 'Closed value' : 'Expected close' }}</p>
+            <p class="text-xl font-semibold tabular-nums">
+              {{ d.wonAt ? d.closedValue : (d.expectedClosingDate ?? '—') }}
+            </p>
+          </div>
+        </div>
+
+        <div class="theme-card bg-white dark:bg-gray-900">
+          <mat-tab-group animationDuration="0ms">
+            <mat-tab label="Overview">
+              <ng-template matTabContent>
+                <div class="grid grid-cols-1 gap-4 p-4 lg:grid-cols-3">
+                  <!-- Details -->
+                  <div class="theme-card bg-white p-5 dark:bg-gray-900">
+                    <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Details</h2>
+                    <dl class="flex flex-col gap-3 text-sm">
+                      <div>
+                        <dt class="text-xs uppercase tracking-wide text-gray-400">Customer</dt>
+                        <dd>{{ d.customerName ?? '—' }}</dd>
+                      </div>
+                      <div>
+                        <dt class="text-xs uppercase tracking-wide text-gray-400">Contact</dt>
+                        <dd>{{ d.contactName ?? '—' }}</dd>
+                      </div>
+                      <div>
+                        <dt class="text-xs uppercase tracking-wide text-gray-400">Owner</dt>
+                        <dd>{{ ownerName() }}</dd>
+                      </div>
+                      <div>
+                        <dt class="text-xs uppercase tracking-wide text-gray-400">Created</dt>
+                        <dd>{{ d.createdAt | date: 'medium' }}</dd>
+                      </div>
+                      @if (d.remarks) {
+                        <div>
+                          <dt class="text-xs uppercase tracking-wide text-gray-400">Remarks</dt>
+                          <dd>{{ d.remarks }}</dd>
+                        </div>
+                      }
+                    </dl>
+                  </div>
+
+                  <!-- Stage history -->
+                  <div class="theme-card bg-white p-5 dark:bg-gray-900 lg:col-span-2">
+                    <h2 class="text-section-heading mb-1">Stage History</h2>
+                    <p class="mb-4 text-xs text-gray-500 dark:text-gray-400">
+                      Every move, with the probability and value recorded at that moment.
+                    </p>
+
+                    <ol class="flex flex-col">
+                      @for (entry of d.stageHistory; track entry.id; let last = $last; let first = $first) {
+                        <li class="flex gap-3">
+                          <!-- Timeline rail -->
+                          <div class="flex flex-col items-center">
+                            <span
+                              class="mt-1 h-2.5 w-2.5 shrink-0 rounded-full"
+                              [style.background-color]="'var(--app-accent)'"
+                            ></span>
+                            @if (!last) {
+                              <span class="w-px flex-1 bg-gray-200 dark:bg-gray-700"></span>
+                            }
+                          </div>
+
+                          <div class="flex-1" [class.pb-4]="!last">
+                            <div class="flex flex-wrap items-baseline gap-2">
+                              <span class="text-sm font-medium text-gray-900 dark:text-gray-100">
+                                {{ first ? 'Entered ' + entry.toStageName : 'Moved to ' + entry.toStageName }}
+                              </span>
+                              <span class="text-xs text-gray-400">{{ entry.movedAt | date: 'medium' }}</span>
+                            </div>
+                            <p class="text-xs text-gray-500 dark:text-gray-400">
+                              {{ entry.expectedValue }} at {{ entry.probabilityPercent }}%
+                              @if (entry.daysInPreviousStage !== null) {
+                                · {{ entry.daysInPreviousStage }} day(s) in the previous stage
+                              }
+                            </p>
+                            @if (entry.comments) {
+                              <p class="mt-1 text-xs text-gray-600 dark:text-gray-300">{{ entry.comments }}</p>
+                            }
+                          </div>
+                        </li>
+                      }
+                    </ol>
+                  </div>
+                </div>
+              </ng-template>
+            </mat-tab>
+            <mat-tab label="CRM Products">
+              <ng-template matTabContent>
+                <div class="p-4">
+                  <app-products-tab [opportunityId]="id" />
+                </div>
+              </ng-template>
+            </mat-tab>
+            <mat-tab label="Follow-ups">
+              <ng-template matTabContent>
+                <div class="p-4">
+                  <app-follow-ups-tab [opportunityId]="id" />
+                </div>
+              </ng-template>
+            </mat-tab>
+          </mat-tab-group>
+        </div>
+      }
+    }
+  }
+</div>

@@ -1,0 +1,92 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { RouterLink } from '@angular/router';
+import type { ReportDefinition } from '@pon/shared';
+
+import { extractApiError } from '../../../core/api/api-error.util';
+import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
+import { ReportService } from '../services/report.service';
+
+type LoadState = 'loading' | 'ready' | 'error';
+
+/** The reports menu, built from the server's catalogue so it can never list a report that doesn't exist. */
+@Component({
+  selector: 'app-report-index',
+  imports: [RouterLink, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent],
+  templateUrl: './report-index.component.html',
+})
+export class ReportIndexComponent {
+  private readonly reportService = inject(ReportService);
+
+  protected readonly state = signal<LoadState>('loading');
+  protected readonly errorMessage = signal<string | null>(null);
+  protected readonly reports = signal<ReportDefinition[]>([]);
+  protected readonly search = signal('');
+
+  private readonly filtered = computed(() => {
+    const term = this.search().trim().toLowerCase();
+    if (!term) return this.reports();
+    return this.reports().filter(
+      (r) => r.name.toLowerCase().includes(term) || r.description.toLowerCase().includes(term),
+    );
+  });
+
+  /**
+   * Sections are derived from the groups present in the data, not hardcoded —
+   * adding a report group should not require touching this template.
+   */
+  private readonly GROUP_META: Record<string, { title: string; icon: string }> = {
+    CRM: { title: 'CRM & Sales Reports', icon: 'contacts' },
+    MARKETING: { title: 'Marketing Reports', icon: 'campaign' },
+    PURCHASE: { title: 'Purchase Reports', icon: 'shopping_cart' },
+    INVENTORY: { title: 'Stock & Inventory Reports', icon: 'warehouse' },
+  };
+
+  protected readonly sections = computed(() => {
+    const byGroup = new Map<string, ReportDefinition[]>();
+    for (const report of this.filtered()) {
+      const list = byGroup.get(report.group) ?? [];
+      list.push(report);
+      byGroup.set(report.group, list);
+    }
+    // Known groups first in a deliberate order; anything unrecognised still
+    // renders rather than silently disappearing.
+    const order = Object.keys(this.GROUP_META);
+    return [...byGroup.entries()]
+      .sort((a, b) => {
+        const ai = order.indexOf(a[0]);
+        const bi = order.indexOf(b[0]);
+        return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+      })
+      .map(([group, reports]) => ({
+        group,
+        title: this.GROUP_META[group]?.title ?? group,
+        icon: this.GROUP_META[group]?.icon ?? 'summarize',
+        reports,
+      }));
+  });
+
+  constructor() {
+    this.load();
+  }
+
+  protected load(): void {
+    this.state.set('loading');
+    this.reportService.catalogue().subscribe({
+      next: (res) => {
+        if (res.success) {
+          this.reports.set(res.data);
+          this.state.set('ready');
+        } else {
+          this.errorMessage.set(res.error.message);
+          this.state.set('error');
+        }
+      },
+      error: (err: unknown) => {
+        this.errorMessage.set(extractApiError(err).message);
+        this.state.set('error');
+      },
+    });
+  }
+}

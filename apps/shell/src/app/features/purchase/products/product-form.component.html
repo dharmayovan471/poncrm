@@ -1,0 +1,325 @@
+@switch (state()) {
+  @case ('loading') {
+    <div class="flex items-center justify-center gap-3 py-16">
+      <mat-spinner diameter="32" />
+      <span>Loading product...</span>
+    </div>
+  }
+  @case ('error') {
+    <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+      <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+        <mat-icon>error_outline</mat-icon>
+        <span>{{ errorMessage() }}</span>
+      </div>
+      <button type="button" class="btn-secondary" (click)="cancel()">Back to Products</button>
+    </div>
+  }
+  @case ('ready') {
+    <div class="flex flex-col gap-4">
+      <app-breadcrumb
+        [items]="[
+          { label: 'Dashboard', route: '/dashboard' },
+          { label: breadcrumbParent },
+          { label: 'Products', route: basePath },
+          { label: isEdit ? 'Edit' : 'New Product' },
+        ]"
+      />
+
+      <h1 class="text-page-title">{{ isEdit ? 'Edit Product' : 'New Product' }}</h1>
+
+      <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4 pb-20">
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Identification</h2>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <label class="form-label" for="productCode">Product code<span class="form-required">*</span></label>
+              <input id="productCode" class="form-input" [class.has-error]="hasError('productCode')" formControlName="productCode" placeholder="e.g. PRD-001" />
+              @if (fieldError(form.get('productCode')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="sku">SKU<span class="form-required">*</span></label>
+              <input id="sku" class="form-input" [class.has-error]="hasError('sku')" formControlName="sku" />
+              @if (fieldError(form.get('sku')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="productName">Product name<span class="form-required">*</span></label>
+              <input id="productName" class="form-input" [class.has-error]="hasError('productName')" formControlName="productName" />
+              @if (fieldError(form.get('productName')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="productType">Product type</label>
+              <select id="productType" class="form-select" formControlName="productType">
+                @for (option of productTypes; track option) {
+                  <option [value]="option">{{ option }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label class="form-label" for="hsnSacCode">HSN / SAC code</label>
+              <input id="hsnSacCode" class="form-input" formControlName="hsnSacCode" />
+            </div>
+            <div>
+              <label class="form-label" for="barcode">Barcode</label>
+              <input id="barcode" class="form-input" formControlName="barcode" />
+            </div>
+            <div class="md:col-span-2">
+              <label class="form-label" for="description">Description</label>
+              <textarea id="description" class="form-textarea" formControlName="description" rows="2"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Classification</h2>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div>
+              <label class="form-label" for="productCategoryId">Category</label>
+              <select id="productCategoryId" class="form-select" formControlName="productCategoryId" (change)="onCategoryChanged()">
+                <option value="">Not set</option>
+                @for (option of topCategories(); track option.id) {
+                  <option [value]="option.id">{{ option.name }}</option>
+                }
+              </select>
+              @if (topCategories().length === 0) {
+                <p class="form-helper">No categories yet — create them under Purchase &rsaquo; Product Categories.</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="subCategoryId">Sub category</label>
+              <select id="subCategoryId" class="form-select" formControlName="subCategoryId" [disabled]="subCategories().length === 0">
+                <option value="">Not set</option>
+                @for (option of subCategories(); track option.id) {
+                  <option [value]="option.id">{{ option.name }}</option>
+                }
+              </select>
+              @if (subCategories().length === 0) {
+                <p class="form-helper">Pick a category that has sub-categories first.</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="brandId">Brand</label>
+              <select id="brandId" class="form-select" formControlName="brandId">
+                <option value="">Not set</option>
+                @for (option of brands(); track option.id) {
+                  <option [value]="option.id">{{ option.name }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label class="form-label" for="crmProductTypeId">CRM Product Type</label>
+              <select id="crmProductTypeId" class="form-select" formControlName="crmProductTypeId">
+                <option value="">Not set</option>
+                @for (option of crmProductTypes(); track option.id) {
+                  <option [value]="option.id">{{ option.name }}</option>
+                }
+              </select>
+              <p class="form-helper">Groups this product for CRM requirement questionnaires (Software, Hardware, AMC…). Separate from Product type above.</p>
+            </div>
+            <div>
+              <label class="form-label" for="taxGroupId">Tax group</label>
+              <select id="taxGroupId" class="form-select" formControlName="taxGroupId">
+                <option value="">Not set</option>
+                @for (option of taxGroups(); track option.id) {
+                  <option [value]="option.id">{{ option.name }}@if (option.ratePercent) { — {{ option.ratePercent }}% }</option>
+                }
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Units</h2>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div>
+              <label class="form-label" for="uomId">Stocking UOM</label>
+              <select id="uomId" class="form-select" formControlName="uomId">
+                <option value="">Not set</option>
+                @for (option of uoms(); track option.id) {
+                  <option [value]="option.id">{{ option.name }} ({{ option.code }})</option>
+                }
+              </select>
+              @if (uoms().length === 0) {
+                <p class="form-helper">No units yet — create them under Purchase &rsaquo; Units of Measure.</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="purchaseUomId">Purchase UOM</label>
+              <select id="purchaseUomId" class="form-select" formControlName="purchaseUomId">
+                <option value="">Same as stocking</option>
+                @for (option of uoms(); track option.id) {
+                  <option [value]="option.id">{{ option.name }} ({{ option.code }})</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label class="form-label" for="salesUomId">Sales UOM</label>
+              <select id="salesUomId" class="form-select" formControlName="salesUomId">
+                <option value="">Same as stocking</option>
+                @for (option of uoms(); track option.id) {
+                  <option [value]="option.id">{{ option.name }} ({{ option.code }})</option>
+                }
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Pricing</h2>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div>
+              <label class="form-label" for="standardPurchasePrice">Standard purchase price</label>
+              <input id="standardPurchasePrice" type="number" min="0" step="0.01" class="form-input" [class.has-error]="hasError('standardPurchasePrice')" formControlName="standardPurchasePrice" />
+              @if (fieldError(form.get('standardPurchasePrice')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="standardSellingPrice">Standard selling price</label>
+              <input id="standardSellingPrice" type="number" min="0" step="0.01" class="form-input" [class.has-error]="hasError('standardSellingPrice')" formControlName="standardSellingPrice" />
+              @if (fieldError(form.get('standardSellingPrice')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="costPrice">Cost price</label>
+              <input id="costPrice" type="number" min="0" step="0.01" class="form-input" [class.has-error]="hasError('costPrice')" formControlName="costPrice" />
+              @if (fieldError(form.get('costPrice')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="conversionFactor">Conversion factor</label>
+              <input id="conversionFactor" type="number" min="0.0001" step="0.0001" class="form-input" [class.has-error]="hasError('conversionFactor')" formControlName="conversionFactor" />
+              <p class="form-helper">Purchase UOM to stocking UOM.</p>
+              @if (fieldError(form.get('conversionFactor')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="minimumSellingPrice">Minimum selling price</label>
+              <input id="minimumSellingPrice" type="number" min="0" step="0.01" class="form-input" [class.has-error]="hasError('minimumSellingPrice')" formControlName="minimumSellingPrice" />
+              <p class="form-helper">Leave blank for no floor.</p>
+              @if (fieldError(form.get('minimumSellingPrice')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="maximumSellingPrice">Maximum selling price</label>
+              <input id="maximumSellingPrice" type="number" min="0" step="0.01" class="form-input" [class.has-error]="hasError('maximumSellingPrice')" formControlName="maximumSellingPrice" />
+              <p class="form-helper">Leave blank for no ceiling.</p>
+              @if (fieldError(form.get('maximumSellingPrice')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+          </div>
+        </div>
+
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Stock Levels</h2>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
+            <div>
+              <label class="form-label" for="minimumStock">Minimum stock</label>
+              <input id="minimumStock" type="number" min="0" step="0.0001" class="form-input" [class.has-error]="hasError('minimumStock')" formControlName="minimumStock" />
+              @if (fieldError(form.get('minimumStock')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="maximumStock">Maximum stock</label>
+              <input id="maximumStock" type="number" min="0" step="0.0001" class="form-input" [class.has-error]="hasError('maximumStock')" formControlName="maximumStock" />
+              @if (fieldError(form.get('maximumStock')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="reorderLevel">Reorder level</label>
+              <input id="reorderLevel" type="number" min="0" step="0.0001" class="form-input" [class.has-error]="hasError('reorderLevel')" formControlName="reorderLevel" />
+              @if (fieldError(form.get('reorderLevel')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="reorderQuantity">Reorder quantity</label>
+              <input id="reorderQuantity" type="number" min="0" step="0.0001" class="form-input" [class.has-error]="hasError('reorderQuantity')" formControlName="reorderQuantity" />
+              @if (fieldError(form.get('reorderQuantity')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+          </div>
+        </div>
+
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Tracking</h2>
+          <div class="flex flex-wrap gap-6">
+            <label class="flex items-center gap-2 text-sm">
+              <input type="checkbox" formControlName="batchEnabled" class="h-4 w-4 accent-[var(--app-accent)]" />
+              Batch tracked
+            </label>
+            <label class="flex items-center gap-2 text-sm">
+              <input type="checkbox" formControlName="serialEnabled" class="h-4 w-4 accent-[var(--app-accent)]" />
+              Serial number tracked
+            </label>
+            <label class="flex items-center gap-2 text-sm">
+              <input type="checkbox" formControlName="expiryEnabled" class="h-4 w-4 accent-[var(--app-accent)]" />
+              Expiry tracked
+            </label>
+            <label class="flex items-center gap-2 text-sm">
+              <input type="checkbox" formControlName="isActive" class="h-4 w-4 accent-[var(--app-accent)]" />
+              Active
+            </label>
+          </div>
+          @if (fieldError(form.get('expiryEnabled')); as message) {
+            <p class="form-error-text">{{ message }}</p>
+          }
+          <p class="form-helper mt-3">
+            Batch, serial and expiry values are captured on goods receipt now, but are not enforced against these flags until the
+            batch &amp; serial phase.
+          </p>
+        </div>
+
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Usage</h2>
+          <div class="flex flex-wrap gap-6">
+            <label class="flex items-center gap-2 text-sm">
+              <input type="checkbox" formControlName="isCrmProduct" class="h-4 w-4 accent-[var(--app-accent)]" />
+              CRM Product
+            </label>
+            <label class="flex items-center gap-2 text-sm">
+              <input type="checkbox" formControlName="isPurchaseItem" class="h-4 w-4 accent-[var(--app-accent)]" />
+              Purchase Item
+            </label>
+            <label class="flex items-center gap-2 text-sm">
+              <input type="checkbox" formControlName="isInventoryItem" class="h-4 w-4 accent-[var(--app-accent)]" />
+              Inventory Item
+            </label>
+          </div>
+          <p class="form-helper mt-3">
+            Where this product can be selected. Uncheck "CRM Product" to keep a Purchase-only item out of the Lead/Opportunity product picker, or uncheck "Purchase Item" for a sales-only product not meant for procurement.
+          </p>
+        </div>
+
+        @if (isEdit) {
+          <div class="theme-card bg-white p-5 pb-24 dark:bg-gray-900">
+            <app-question-editor [productId]="productId!" />
+          </div>
+        }
+
+        <div class="fixed bottom-0 left-0 right-0 z-20 flex flex-wrap items-center gap-3 border-t border-gray-200 bg-white px-6 py-3 dark:border-gray-800 dark:bg-gray-900">
+          <button type="submit" class="btn-primary" [disabled]="saving()">
+            @if (saving()) {
+              <mat-spinner diameter="16" />
+            }
+            {{ isEdit ? 'Save Changes' : 'Create Product' }}
+          </button>
+          <button type="button" class="btn-tertiary" (click)="cancel()" [disabled]="saving()">Cancel</button>
+        </div>
+      </form>
+    </div>
+  }
+}

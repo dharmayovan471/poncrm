@@ -1,0 +1,206 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb
+    [items]="[
+      { label: 'Dashboard', route: '/dashboard' },
+      { label: 'Purchase' },
+      { label: 'Goods Receipts', route: '/purchase/grns' },
+      { label: 'New GRN' },
+    ]"
+  />
+
+  <h1 class="text-page-title">New Goods Receipt</h1>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading...</span>
+      </div>
+    }
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn-secondary" (click)="cancel()">Back to Goods Receipts</button>
+      </div>
+    }
+    @case ('selecting-po') {
+      <div class="theme-card bg-white p-5 dark:bg-gray-900">
+        <h2 class="text-section-heading mb-2">Select a purchase order</h2>
+        <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">
+          Goods can only be received against an approved purchase order that still has outstanding quantity.
+        </p>
+        @if (receivablePos().length === 0) {
+          <div class="flex flex-col items-start gap-3 py-6">
+            <p class="text-sm text-gray-500 dark:text-gray-400">
+              No purchase orders are ready to receive. Approve a purchase order first.
+            </p>
+            <button type="button" class="btn-secondary" (click)="cancel()">Back to Goods Receipts</button>
+          </div>
+        } @else {
+          <div class="max-w-md">
+            <label class="form-label" for="poSelect">Purchase order</label>
+            <select id="poSelect" class="form-select" (change)="selectPo($any($event.target).value)">
+              <option value="">Select a purchase order</option>
+              @for (po of receivablePos(); track po.id) {
+                <option [value]="po.id">{{ po.poNumber }} — {{ po.supplierName }} ({{ po.currency }} {{ po.grandTotal }})</option>
+              }
+            </select>
+          </div>
+        }
+      </div>
+    }
+    @case ('ready') {
+      <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4 pb-20">
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">
+            Receipt against {{ poNumber() }}
+          </h2>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div>
+              <label class="form-label" for="grnDate">GRN date<span class="form-required">*</span></label>
+              <input id="grnDate" type="date" class="form-input" formControlName="grnDate" />
+              @if (fieldError(form.get('grnDate')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="warehouseId">Receiving warehouse<span class="form-required">*</span></label>
+              <select id="warehouseId" class="form-select" formControlName="warehouseId">
+                <option value="">Select a warehouse</option>
+                @for (warehouse of warehouses(); track warehouse.id) {
+                  <option [value]="warehouse.id">{{ warehouse.name }} ({{ warehouse.code }})</option>
+                }
+              </select>
+              @if (fieldError(form.get('warehouseId')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="supplierInvoiceNumber">Supplier invoice no.</label>
+              <input id="supplierInvoiceNumber" class="form-input" formControlName="supplierInvoiceNumber" />
+            </div>
+            <div>
+              <label class="form-label" for="deliveryNoteNumber">Delivery note no.</label>
+              <input id="deliveryNoteNumber" class="form-input" formControlName="deliveryNoteNumber" />
+            </div>
+            <div>
+              <label class="form-label" for="vehicleNumber">Vehicle number</label>
+              <input id="vehicleNumber" class="form-input" formControlName="vehicleNumber" />
+            </div>
+            <div>
+              <label class="form-label" for="remarks">Remarks</label>
+              <input id="remarks" class="form-input" formControlName="remarks" />
+            </div>
+          </div>
+        </div>
+
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-1 border-b border-gray-100 pb-2 dark:border-gray-800">Received Items</h2>
+          <p class="mb-4 mt-2 text-xs text-gray-500 dark:text-gray-400">
+            Accepted + rejected + damaged must equal the received quantity. Only accepted units enter stock.
+          </p>
+
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-[1000px] text-sm">
+              <thead>
+                <tr class="border-b border-gray-100 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:text-gray-400">
+                  <th class="pb-2 pr-2 font-medium">Product</th>
+                  <th class="w-24 pb-2 pr-2 text-right font-medium">Pending</th>
+                  <th class="w-24 pb-2 pr-2 font-medium">Received</th>
+                  <th class="w-24 pb-2 pr-2 font-medium">Accepted</th>
+                  <th class="w-24 pb-2 pr-2 font-medium">Rejected</th>
+                  <th class="w-24 pb-2 pr-2 font-medium">Damaged</th>
+                  <th class="w-28 pb-2 pr-2 font-medium">Rate</th>
+                  <th class="w-32 pb-2 font-medium">Batch</th>
+                </tr>
+              </thead>
+              <tbody formArrayName="items">
+                @for (line of items.controls; track $index; let i = $index) {
+                  <tr [formGroupName]="i" class="border-b border-gray-50 align-top dark:border-gray-800/60">
+                    <td class="py-2 pr-2">
+                      <div class="flex flex-col">
+                        <span class="font-medium text-gray-900 dark:text-gray-100">{{ productName(lines()[i].productId) }}</span>
+                        <span class="text-xs text-gray-500 dark:text-gray-400">{{ productSku(lines()[i].productId) }}</span>
+                      </div>
+                    </td>
+                    <td class="py-2 pr-2 text-right text-gray-600 dark:text-gray-300">{{ lines()[i].pendingQuantity }}</td>
+                    <td class="py-2 pr-2">
+                      <input
+                        type="number" min="0" step="0.0001"
+                        class="form-input form-input-sm"
+                        [class.has-error]="lineOverPending(i)"
+                        aria-label="Received quantity"
+                        formControlName="receivedQuantity"
+                        (input)="onReceivedChanged(i)"
+                      />
+                      @if (lineOverPending(i)) {
+                        <p class="form-error-text">Exceeds pending</p>
+                      }
+                    </td>
+                    <td class="py-2 pr-2">
+                      <input
+                        type="number" min="0" step="0.0001"
+                        class="form-input form-input-sm"
+                        [class.has-error]="!lineBalanced(i)"
+                        aria-label="Accepted quantity"
+                        formControlName="acceptedQuantity"
+                        (input)="onLineChanged()"
+                      />
+                    </td>
+                    <td class="py-2 pr-2">
+                      <input type="number" min="0" step="0.0001" class="form-input form-input-sm" aria-label="Rejected quantity" formControlName="rejectedQuantity" (input)="onLineChanged()" />
+                    </td>
+                    <td class="py-2 pr-2">
+                      <input type="number" min="0" step="0.0001" class="form-input form-input-sm" aria-label="Damaged quantity" formControlName="damagedQuantity" (input)="onLineChanged()" />
+                    </td>
+                    <td class="py-2 pr-2">
+                      <input type="number" min="0" step="0.01" class="form-input form-input-sm" aria-label="Unit rate" formControlName="unitRate" (input)="onLineChanged()" />
+                    </td>
+                    <td class="py-2">
+                      <input class="form-input form-input-sm" aria-label="Batch number" formControlName="batchNumber" placeholder="Optional" />
+                    </td>
+                  </tr>
+                  @if (!lineBalanced(i)) {
+                    <tr [formGroupName]="i">
+                      <td colspan="8" class="pb-2">
+                        <p class="form-error-text">Accepted + rejected + damaged must equal the received quantity for this line.</p>
+                      </td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-3">Summary</h2>
+          <div class="flex flex-col gap-1.5 text-sm sm:max-w-xs">
+            <div class="flex justify-between"><span class="text-gray-500 dark:text-gray-400">Total received</span><span>{{ totals().received }}</span></div>
+            <div class="flex justify-between"><span class="text-gray-500 dark:text-gray-400">Total accepted</span><span>{{ totals().accepted }}</span></div>
+            <div class="mt-2 flex justify-between border-t border-gray-200 pt-2 text-base font-semibold dark:border-gray-700">
+              <span>Accepted value</span><span>{{ totals().value }}</span>
+            </div>
+          </div>
+          <p class="form-helper mt-3">
+            Posting is atomic: the GRN, the stock ledger entries, the stock balances and the purchase order's received quantities
+            all commit together, or none of them do.
+          </p>
+        </div>
+
+        <div class="fixed bottom-0 left-0 right-0 z-20 flex flex-wrap items-center gap-3 border-t border-gray-200 bg-white px-6 py-3 dark:border-gray-800 dark:bg-gray-900">
+          <button type="submit" class="btn-primary" [disabled]="saving()">
+            @if (saving()) {
+              <mat-spinner diameter="16" />
+            }
+            Post Goods Receipt
+          </button>
+          <button type="button" class="btn-tertiary" (click)="cancel()" [disabled]="saving()">Cancel</button>
+        </div>
+      </form>
+    }
+  }
+</div>

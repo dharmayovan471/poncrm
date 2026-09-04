@@ -1,0 +1,188 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'CRM' }, { label: 'Tasks' }]" />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Tasks</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">
+        General reminders — optionally tied to a lead, opportunity or customer. A scheduled follow-up on a lead lives on the lead itself.
+      </p>
+    </div>
+    @if (can(P.TASK_CREATE)) {
+      <button type="button" class="btn-primary" (click)="toggleCreate()">
+        <mat-icon>add_task</mat-icon>
+        New Task
+      </button>
+    }
+  </div>
+
+  @if (showCreate()) {
+    <div class="theme-card bg-white p-5 dark:bg-gray-900">
+      <div class="grid grid-cols-1 gap-3 md:grid-cols-4">
+        <div class="md:col-span-2">
+          <label class="form-label" for="newTitle">Title<span class="form-required">*</span></label>
+          <input id="newTitle" class="form-input" [ngModel]="newTitle()" (ngModelChange)="newTitle.set($event)" placeholder="e.g. Prepare board deck" />
+        </div>
+        <div>
+          <label class="form-label" for="newDueDate">Due date</label>
+          <input id="newDueDate" type="date" class="form-input" [ngModel]="newDueDate()" (ngModelChange)="newDueDate.set($event)" />
+        </div>
+        <div>
+          <label class="form-label" for="newDueTime">Due time</label>
+          <input id="newDueTime" type="time" class="form-input" [ngModel]="newDueTime()" (ngModelChange)="newDueTime.set($event)" />
+        </div>
+        <div>
+          <label class="form-label" for="newPriority">Priority</label>
+          <select id="newPriority" class="form-select" [ngModel]="newPriority()" (ngModelChange)="newPriority.set($event)">
+            @for (p of priorities; track p) { <option [value]="p">{{ label(p) }}</option> }
+          </select>
+        </div>
+        @if (users().length > 0) {
+          <div>
+            <label class="form-label" for="newAssignee">Assign to</label>
+            <select id="newAssignee" class="form-select" [ngModel]="newAssignedTo()" (ngModelChange)="newAssignedTo.set($event)">
+              <option value="">Myself</option>
+              @for (u of users(); track u.id) { <option [value]="u.id">{{ u.firstName }} {{ u.lastName }}</option> }
+            </select>
+          </div>
+        }
+        <div class="md:col-span-2">
+          <label class="form-label" for="newDescription">Notes</label>
+          <input id="newDescription" class="form-input" [ngModel]="newDescription()" (ngModelChange)="newDescription.set($event)" />
+        </div>
+      </div>
+      <div class="mt-4 flex justify-end gap-2">
+        <button type="button" class="btn-secondary" (click)="showCreate.set(false)">Cancel</button>
+        <button type="button" class="btn-primary" [disabled]="busy()" (click)="createTask()">
+          @if (busy()) { <mat-spinner diameter="18" /> } @else { <mat-icon>save</mat-icon> }
+          Create Task
+        </button>
+      </div>
+    </div>
+  }
+
+  <div class="theme-card flex flex-wrap items-center justify-between gap-3 bg-white p-4 dark:bg-gray-900">
+    <div class="flex flex-wrap gap-1.5">
+      @for (f of quickFilters; track f.code) {
+        <button
+          type="button"
+          class="rounded-full px-3 py-1 text-xs font-medium transition-colors"
+          [class]="quickFilter() === f.code
+            ? 'bg-[var(--app-accent)] text-white'
+            : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300'"
+          (click)="setQuickFilter(f.code)"
+        >{{ f.label }}</button>
+      }
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <label class="form-field-icon w-56">
+        <mat-icon>search</mat-icon>
+        <input type="search" class="form-input" placeholder="Search tasks..." [value]="searchTerm()" (input)="onSearchInput($any($event.target).value)" />
+      </label>
+      <select class="form-select form-select-sm w-auto" aria-label="Filter by status" [ngModel]="status()" (ngModelChange)="status.set($event); onFilterChange()">
+        <option value="">Status: All</option>
+        @for (st of statuses; track st) { <option [value]="st">{{ label(st) }}</option> }
+      </select>
+      <select class="form-select form-select-sm w-auto" aria-label="Filter by priority" [ngModel]="priority()" (ngModelChange)="priority.set($event); onFilterChange()">
+        <option value="">Priority: All</option>
+        @for (p of priorities; track p) { <option [value]="p">{{ label(p) }}</option> }
+      </select>
+    </div>
+  </div>
+
+  <div class="theme-card bg-white p-2 dark:bg-gray-900">
+    @if (loading()) {
+      <div class="flex items-center justify-center gap-2 py-12">
+        <mat-spinner diameter="24" />
+        <span class="text-sm">Loading...</span>
+      </div>
+    } @else if (rows().length === 0) {
+      <div class="flex flex-col items-center gap-2 py-12 text-gray-400">
+        <mat-icon class="!h-10 !w-10 !text-4xl">task_alt</mat-icon>
+        <p class="text-sm">No tasks match those filters.</p>
+      </div>
+    } @else {
+      <table class="w-full text-sm">
+        <thead class="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-700 dark:text-gray-400">
+          <tr>
+            <th class="px-3 py-2">Task</th>
+            <th class="px-3 py-2">Related</th>
+            <th class="px-3 py-2">Assignee</th>
+            <th class="px-3 py-2">Priority</th>
+            <th class="px-3 py-2">Due</th>
+            <th class="px-3 py-2">Status</th>
+            <th class="px-3 py-2 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (task of rows(); track task.id) {
+            <tr class="border-b border-gray-100 last:border-0 dark:border-gray-800">
+              <td class="px-3 py-2">
+                <div class="flex flex-col">
+                  <span class="font-medium">{{ task.title }}</span>
+                  @if (task.description) { <span class="text-xs text-gray-500 dark:text-gray-400">{{ task.description }}</span> }
+                </div>
+              </td>
+              <td class="px-3 py-2">
+                @if (task.relatedLabel) {
+                  <button type="button" class="text-xs text-[var(--app-accent)] hover:underline" (click)="openRelated(task)">{{ task.relatedLabel }}</button>
+                } @else {
+                  <span class="text-xs text-gray-400">—</span>
+                }
+              </td>
+              <td class="px-3 py-2 text-xs text-gray-500 dark:text-gray-400">{{ task.assigneeName ?? '—' }}</td>
+              <td class="px-3 py-2">
+                <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [class]="priorityClass(task.priority)">{{ label(task.priority) }}</span>
+              </td>
+              <td class="px-3 py-2 text-xs" [class.text-red-600]="isOverdue(task)" [class.font-medium]="isOverdue(task)">
+                {{ day(task.dueDate) }}@if (task.dueTime) { <span> {{ task.dueTime }}</span> }
+                @if (isOverdue(task)) { <span> · overdue</span> }
+              </td>
+              <td class="px-3 py-2">
+                <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [class]="statusClass(task.status)">{{ label(task.status) }}</span>
+              </td>
+              <td class="px-3 py-2">
+                <div class="flex items-center justify-end gap-1">
+                  @if (task.status === 'PENDING' || task.status === 'IN_PROGRESS') {
+                    @if (can(P.TASK_COMPLETE)) {
+                      <button type="button" class="btn-tertiary text-xs" (click)="complete(task)">Complete</button>
+                      <button type="button" class="btn-tertiary text-xs !text-red-600" (click)="openCancel(task)">Cancel</button>
+                    }
+                  }
+                  @if (can(P.TASK_DELETE)) {
+                    <button type="button" class="btn-tertiary" (click)="remove(task)" title="Delete">
+                      <mat-icon>delete_outline</mat-icon>
+                    </button>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+
+      <div class="flex items-center justify-between border-t border-gray-100 px-3 py-3 text-xs text-gray-500 dark:border-gray-800 dark:text-gray-400">
+        <span>{{ total() }} task{{ total() === 1 ? '' : 's' }}</span>
+        <div class="flex items-center gap-2">
+          <button type="button" class="btn-secondary" [disabled]="page() <= 1" (click)="onPageChange(page() - 1, pageSize())">Prev</button>
+          <span>Page {{ page() }}</span>
+          <button type="button" class="btn-secondary" [disabled]="page() * pageSize() >= total()" (click)="onPageChange(page() + 1, pageSize())">Next</button>
+        </div>
+      </div>
+    }
+  </div>
+
+  @if (cancellingId(); as id) {
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" (click)="cancellingId.set(null)">
+      <div class="theme-card w-full max-w-md bg-white p-5 dark:bg-gray-900" (click)="$event.stopPropagation()">
+        <h3 class="text-section-heading mb-3">Cancel this task</h3>
+        <label class="form-label" for="cancelReason">Reason<span class="form-required">*</span></label>
+        <input id="cancelReason" class="form-input" [ngModel]="cancelReason()" (ngModelChange)="cancelReason.set($event)" placeholder="Why is this being cancelled?" />
+        <div class="mt-4 flex justify-end gap-2">
+          <button type="button" class="btn-secondary" (click)="cancellingId.set(null)">Back</button>
+          <button type="button" class="btn-primary !bg-red-600" (click)="submitCancel()">Confirm Cancel</button>
+        </div>
+      </div>
+    </div>
+  }
+</div>

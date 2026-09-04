@@ -1,0 +1,45 @@
+<div class="flex flex-col gap-2">
+  @if (canManage) {
+    <div class="flex items-center gap-2">
+      <input #fileInput type="file" class="hidden" [multiple]="config.allowMultiple" (change)="onFilesPicked(fileInput)" />
+      <button type="button" class="btn-secondary btn-sm" [disabled]="uploading()" (click)="fileInput.click()">
+        @if (uploading()) {
+          <mat-spinner diameter="14" class="mr-1 inline-block align-middle" />
+        } @else {
+          <mat-icon class="!text-base">upload</mat-icon>
+        }
+        Upload File
+      </button>
+      <span class="text-[11px] text-gray-400">
+        {{ config.allowedExtensions.join(', ').toUpperCase() }} · up to {{ config.maxSizeMb }} MB{{ config.allowMultiple ? '' : ' · one file' }}
+      </span>
+    </div>
+  }
+
+  @if (loading()) {
+    <p class="text-xs text-gray-400">Loading files...</p>
+  } @else if (files().length === 0) {
+    <p class="text-xs text-gray-400">No files uploaded yet.</p>
+  } @else {
+    <ul class="flex flex-col gap-1.5">
+      @for (file of files(); track file.id) {
+        <li class="flex items-center gap-2 rounded-md border border-gray-200 px-2.5 py-1.5 text-sm dark:border-gray-700">
+          @if (isImage(file)) {
+            <img [src]="downloadUrl(file)" [alt]="file.fileName" class="h-8 w-8 shrink-0 rounded object-cover" />
+          } @else {
+            <mat-icon class="!text-lg text-gray-400">description</mat-icon>
+          }
+          <div class="flex min-w-0 flex-1 flex-col">
+            <a [href]="downloadUrl(file)" target="_blank" rel="noopener" class="truncate font-medium text-[var(--app-accent)] hover:underline">{{ file.fileName }}</a>
+            <span class="text-[11px] text-gray-400">{{ formatSize(file.fileSizeBytes) }}</span>
+          </div>
+          @if (canManage) {
+            <button type="button" class="btn-tertiary !p-1" (click)="remove(file)" title="Remove">
+              <mat-icon class="!text-base">delete_outline</mat-icon>
+            </button>
+          }
+        </li>
+      }
+    </ul>
+  }
+</div>

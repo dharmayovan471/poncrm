@@ -1,0 +1,269 @@
+<div class="flex flex-col gap-4">
+  <div class="theme-card p-4">
+    <h3 class="mb-2 text-sm font-semibold">Common Attachments</h3>
+    <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">GST certificate, company profile, general requirement documents — not tied to any one product.</p>
+    <app-file-upload [parent]="commonAttachmentParent()" [canManage]="can('ATTACHMENT_MANAGE')" />
+  </div>
+
+  <div class="flex items-center justify-between">
+    <h3 class="text-sm font-semibold">CRM Products</h3>
+    @if (can('PRODUCT_REQUIREMENT_MANAGE')) {
+      <button type="button" class="btn-secondary btn-sm" (click)="toggleAddForm()">
+        <mat-icon class="!text-base">{{ showAddForm() ? 'close' : 'add' }}</mat-icon>
+        {{ showAddForm() ? 'Cancel' : 'Add CRM Product' }}
+      </button>
+    }
+  </div>
+
+  @if (showAddForm()) {
+    <div class="theme-card flex flex-col gap-3 p-4">
+      <p class="text-xs text-gray-500 dark:text-gray-400">
+        Know the Product Type but not the exact product yet? Select just the type — the specific product can be added later, once the requirement is understood.
+      </p>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div>
+          <label class="form-label" for="newProductType">Product Type</label>
+          <select id="newProductType" class="form-select" [(ngModel)]="newProductTypeId">
+            <option value="">Not yet known</option>
+            @for (t of productTypes(); track t.id) { <option [value]="t.id">{{ t.name }}</option> }
+          </select>
+        </div>
+        <div>
+          <label class="form-label" for="newProduct">CRM Product</label>
+          <select id="newProduct" class="form-select" [(ngModel)]="newProductId">
+            <option value="">Not yet known</option>
+            @for (p of products(); track p.id) { <option [value]="p.id">{{ p.productName }} ({{ p.productCode }})</option> }
+          </select>
+        </div>
+        <div>
+          <label class="form-label" for="newQty">Quantity</label>
+          <input id="newQty" type="number" min="0" step="0.01" class="form-input" [(ngModel)]="newQuantity" />
+        </div>
+        <div>
+          <label class="form-label" for="newUom">UOM</label>
+          <select id="newUom" class="form-select" [(ngModel)]="newUomId">
+            <option value="">—</option>
+            @for (u of uoms(); track u.id) { <option [value]="u.id">{{ u.name }}</option> }
+          </select>
+        </div>
+        <div>
+          <label class="form-label" for="newReqDate">Requirement date</label>
+          <input id="newReqDate" type="date" class="form-input" [(ngModel)]="newRequirementDate" />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="form-label" for="newDesc">Product Description</label>
+          <textarea id="newDesc" class="form-textarea" rows="3" maxlength="500" placeholder="Customer requirement..." [(ngModel)]="newDescription"></textarea>
+          <p class="mt-0.5 text-right text-[11px] text-gray-400">{{ newDescription.length }} / 500</p>
+        </div>
+        <div class="sm:col-span-3">
+          <label class="form-label" for="newRemarks">Remarks</label>
+          <input id="newRemarks" class="form-input" [(ngModel)]="newRemarks" />
+        </div>
+      </div>
+      <div>
+        <button type="button" class="btn-primary" [disabled]="saving()" (click)="addProduct()">
+          @if (saving()) { <mat-spinner diameter="16" class="mr-1 inline-block align-middle" /> }
+          Add
+        </button>
+      </div>
+    </div>
+  }
+
+  @if (loading()) {
+    <p class="text-sm text-gray-500 dark:text-gray-400">Loading products...</p>
+  } @else if (requirements().length === 0) {
+    <p class="text-sm text-gray-500 dark:text-gray-400">No products added yet. Product selection is optional — add one once the requirement is understood.</p>
+  } @else {
+    <ul class="flex flex-col gap-2">
+      @for (r of requirements(); track r.id) {
+        <li class="theme-card overflow-hidden">
+          <button type="button" class="flex w-full items-center justify-between gap-3 p-4 text-left" (click)="toggleExpand(r)">
+            <div class="flex flex-col">
+              <span class="font-medium">{{ productLabel(r) }}</span>
+              <span class="text-xs text-gray-500 dark:text-gray-400">
+                @if (r.quantity) { Qty: {{ r.quantity }}{{ r.uomName ? ' ' + r.uomName : '' }} }
+                @if (lineValue(r); as value) { · ₹{{ value.toLocaleString('en-IN') }} }
+                @if (r.description) { · {{ r.description }} }
+              </span>
+            </div>
+            <div class="flex items-center gap-2">
+              <app-status-chip [status]="r.feasibilityStatus" variant="feasibility-status" />
+              @if (can('PRODUCT_REQUIREMENT_MANAGE')) {
+                <button type="button" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200" aria-label="Edit product requirement" (click)="startEditCore(r, $event)">
+                  <mat-icon class="!text-base">edit</mat-icon>
+                </button>
+              }
+              <mat-icon class="!text-base text-gray-400">{{ expandedId() === r.id ? 'expand_less' : 'expand_more' }}</mat-icon>
+            </div>
+          </button>
+
+          @if (expandedId() === r.id) {
+            <div class="flex flex-col gap-4 border-t border-gray-100 p-4 dark:border-gray-800">
+              @if (editingCoreId() === r.id) {
+                <div class="rounded-md border border-gray-200 p-3 dark:border-gray-700">
+                  <h4 class="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Edit Product Requirement</h4>
+                  <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div>
+                      <label class="form-label" for="editProductType-{{ r.id }}">Product Type</label>
+                      <select id="editProductType-{{ r.id }}" class="form-select" [(ngModel)]="editProductTypeId">
+                        <option value="">Not yet known</option>
+                        @for (t of productTypes(); track t.id) { <option [value]="t.id">{{ t.name }}</option> }
+                      </select>
+                    </div>
+                    <div>
+                      <label class="form-label" for="editProduct-{{ r.id }}">CRM Product</label>
+                      <select id="editProduct-{{ r.id }}" class="form-select" [(ngModel)]="editProductId">
+                        <option value="">Not yet known</option>
+                        @for (p of products(); track p.id) { <option [value]="p.id">{{ p.productName }} ({{ p.productCode }})</option> }
+                      </select>
+                    </div>
+                    <div>
+                      <label class="form-label" for="editQty-{{ r.id }}">Quantity</label>
+                      <input id="editQty-{{ r.id }}" type="number" min="0" step="0.01" class="form-input" [(ngModel)]="editQuantity" />
+                    </div>
+                    <div>
+                      <label class="form-label" for="editUom-{{ r.id }}">UOM</label>
+                      <select id="editUom-{{ r.id }}" class="form-select" [(ngModel)]="editUomId">
+                        <option value="">—</option>
+                        @for (u of uoms(); track u.id) { <option [value]="u.id">{{ u.name }}</option> }
+                      </select>
+                    </div>
+                    <div>
+                      <label class="form-label" for="editPrice-{{ r.id }}">Est. Unit Price</label>
+                      <input id="editPrice-{{ r.id }}" type="number" min="0" step="0.01" class="form-input" [(ngModel)]="editEstimatedUnitPrice" />
+                    </div>
+                    <div>
+                      <label class="form-label" for="editReqDate-{{ r.id }}">Requirement date</label>
+                      <input id="editReqDate-{{ r.id }}" type="date" class="form-input" [(ngModel)]="editRequirementDate" />
+                    </div>
+                    <div class="sm:col-span-2">
+                      <label class="form-label" for="editDesc-{{ r.id }}">Product Description</label>
+                      <textarea id="editDesc-{{ r.id }}" class="form-textarea" rows="3" maxlength="500" [(ngModel)]="editDescription"></textarea>
+                      <p class="mt-0.5 text-right text-[11px] text-gray-400">{{ editDescription.length }} / 500</p>
+                    </div>
+                    <div class="sm:col-span-3">
+                      <label class="form-label" for="editRemarks-{{ r.id }}">Remarks</label>
+                      <input id="editRemarks-{{ r.id }}" class="form-input" [(ngModel)]="editRemarks" />
+                    </div>
+                  </div>
+                  <div class="mt-3 flex items-center gap-3">
+                    <button type="button" class="btn-primary btn-sm" [disabled]="savingCore()" (click)="saveEditCore(r)">
+                      @if (savingCore()) { <mat-spinner diameter="14" class="mr-1 inline-block align-middle" /> }
+                      Save Changes
+                    </button>
+                    <button type="button" class="btn-tertiary btn-sm" [disabled]="savingCore()" (click)="cancelEditCore()">Cancel</button>
+                  </div>
+                </div>
+              }
+
+              @if (r.remarks && editingCoreId() !== r.id) {
+                <p class="text-xs text-gray-500 dark:text-gray-400">Remarks: {{ r.remarks }}</p>
+              }
+
+              @if (!hasProduct(r) && editingCoreId() !== r.id && can('PRODUCT_REQUIREMENT_MANAGE')) {
+                <div class="rounded-md border border-dashed border-gray-300 p-3 dark:border-gray-700">
+                  @if (addingProductTo() === r.id) {
+                    <div class="flex flex-wrap items-end gap-2">
+                      <div>
+                        <label class="form-label" for="addProduct-{{ r.id }}">CRM Product</label>
+                        <select id="addProduct-{{ r.id }}" class="form-select" [(ngModel)]="addProductId">
+                          <option value="">Select a product</option>
+                          @for (p of products(); track p.id) { <option [value]="p.id">{{ p.productName }} ({{ p.productCode }})</option> }
+                        </select>
+                      </div>
+                      <button type="button" class="btn-primary btn-sm" (click)="confirmAddProduct(r)">Attach</button>
+                      <button type="button" class="btn-tertiary btn-sm" (click)="cancelAddProduct()">Cancel</button>
+                    </div>
+                  } @else {
+                    <button type="button" class="btn-secondary btn-sm" (click)="startAddProduct(r)">
+                      <mat-icon class="!text-base">add</mat-icon>
+                      Add CRM Product
+                    </button>
+                    <p class="mt-1 text-[11px] text-gray-400">Requirement identified as {{ r.productTypeName }} — attach the specific product once known.</p>
+                  }
+                </div>
+              }
+
+              <div>
+                <h4 class="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Product Attachments</h4>
+                <app-file-upload [parent]="productAttachmentParent(r.id)" [canManage]="can('ATTACHMENT_MANAGE')" />
+              </div>
+
+              @if (loadingLine()) {
+                <p class="text-xs text-gray-400">Loading questions...</p>
+              } @else if (lineQuestions().length > 0) {
+                @if (typeTierQuestions().length > 0) {
+                  <div>
+                    <h4 class="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                      General {{ r.productTypeName ?? 'product type' }} questions
+                    </h4>
+                    <app-product-question-fields
+                      [questions]="typeTierQuestions()"
+                      [answers]="answerDrafts"
+                      [canManage]="can('PRODUCT_REQUIREMENT_MANAGE')"
+                      [fileUploadParent]="questionAttachmentParentFn(r.id)"
+                    />
+                  </div>
+                }
+                @if (productTierQuestions().length > 0) {
+                  <div>
+                    <h4 class="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                      {{ r.productName ?? 'Product' }}-specific questions
+                    </h4>
+                    <app-product-question-fields
+                      [questions]="productTierQuestions()"
+                      [answers]="answerDrafts"
+                      [canManage]="can('PRODUCT_REQUIREMENT_MANAGE')"
+                      [fileUploadParent]="questionAttachmentParentFn(r.id)"
+                    />
+                  </div>
+                }
+
+                @if (can('PRODUCT_REQUIREMENT_MANAGE')) {
+                  <div class="mt-1">
+                    <button type="button" class="btn-secondary btn-sm" [disabled]="savingAnswers()" (click)="saveAnswers(r.id)">
+                      @if (savingAnswers()) { <mat-spinner diameter="14" class="mr-1 inline-block align-middle" /> }
+                      Save Answers
+                    </button>
+                  </div>
+                }
+              }
+
+              <div>
+                <h4 class="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Feasibility</h4>
+                <div class="flex flex-wrap items-end gap-3">
+                  <div>
+                    <label class="form-label" for="feasStatus-{{ r.id }}">Status</label>
+                    <select id="feasStatus-{{ r.id }}" class="form-select" [(ngModel)]="feasibilityDraft" [disabled]="!can('PRODUCT_REQUIREMENT_MANAGE')">
+                      @for (s of feasibilityStatuses; track s) { <option [value]="s">{{ typeLabel(s) }}</option> }
+                    </select>
+                  </div>
+                  <div class="flex-1">
+                    <label class="form-label" for="feasNotes-{{ r.id }}">Notes</label>
+                    <input id="feasNotes-{{ r.id }}" class="form-input" [(ngModel)]="feasibilityNotesDraft" [disabled]="!can('PRODUCT_REQUIREMENT_MANAGE')" />
+                  </div>
+                  @if (can('PRODUCT_REQUIREMENT_MANAGE')) {
+                    <button type="button" class="btn-primary btn-sm" [disabled]="savingFeasibility()" (click)="saveFeasibility(r)">
+                      @if (savingFeasibility()) { <mat-spinner diameter="14" class="mr-1 inline-block align-middle" /> }
+                      Save Feasibility
+                    </button>
+                  }
+                </div>
+                <p class="mt-1 text-[11px] text-gray-400">Moving beyond "Not Started" / "In Review" requires every required question above to be answered first.</p>
+              </div>
+
+              @if (can('PRODUCT_REQUIREMENT_MANAGE')) {
+                <div>
+                  <button type="button" class="btn-tertiary btn-sm !text-red-600" (click)="removeProduct(r)">
+                    <mat-icon class="!text-base">delete_outline</mat-icon>
+                    Remove
+                  </button>
+                </div>
+              }
+            </div>
+          }
+        </li>
+      }
+    </ul>
+  }
+</div>

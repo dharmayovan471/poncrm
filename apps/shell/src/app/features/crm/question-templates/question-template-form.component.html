@@ -1,0 +1,118 @@
+@switch (state()) {
+  @case ('loading') {
+    <div class="flex items-center justify-center gap-3 py-16">
+      <mat-spinner diameter="32" />
+      <span>Loading template...</span>
+    </div>
+  }
+  @case ('error') {
+    <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+      <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+        <mat-icon>error_outline</mat-icon>
+        <span>{{ errorMessage() }}</span>
+      </div>
+      <button type="button" class="btn-secondary" (click)="cancel()">Back to Question Templates</button>
+    </div>
+  }
+  @case ('ready') {
+    <div class="flex flex-col gap-4">
+      <app-breadcrumb
+        [items]="[
+          { label: 'Dashboard', route: '/dashboard' },
+          { label: 'CRM' },
+          { label: 'Question Templates', route: '/crm/question-templates' },
+          { label: isEdit ? 'Edit' : 'New Template' },
+        ]"
+      />
+
+      <h1 class="text-page-title">{{ isEdit ? 'Edit Question Template' : 'New Question Template' }}</h1>
+
+      <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4 pb-6">
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Applies to</h2>
+
+          @if (!isEdit) {
+            <div class="mb-4 flex gap-2">
+              <button type="button" class="btn-sm" [class.btn-primary]="appliesTo() === 'PRODUCT_TYPE'" [class.btn-secondary]="appliesTo() !== 'PRODUCT_TYPE'" (click)="setAppliesTo('PRODUCT_TYPE')">
+                Product Type (generic)
+              </button>
+              <button type="button" class="btn-sm" [class.btn-primary]="appliesTo() === 'PRODUCT'" [class.btn-secondary]="appliesTo() !== 'PRODUCT'" (click)="setAppliesTo('PRODUCT')">
+                Specific Product
+              </button>
+            </div>
+          } @else {
+            <p class="form-helper mb-4">
+              Applies to:
+              @if (template()?.productName) { {{ template()?.productName }} ({{ template()?.productCode }}) — specific product }
+              @else { {{ template()?.productTypeName }} — Product Type, generic }
+            </p>
+          }
+
+          @if (!isEdit && appliesTo() === 'PRODUCT_TYPE') {
+            <div>
+              <label class="form-label" for="productTypeId">Product Type<span class="form-required">*</span></label>
+              <select id="productTypeId" class="form-select" [class.has-error]="hasError('productTypeId')" formControlName="productTypeId">
+                <option value="">Select a product type</option>
+                @for (t of productTypes(); track t.id) { <option [value]="t.id">{{ t.name }}</option> }
+              </select>
+              @if (fieldError(form.get('productTypeId')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+          }
+          @if (!isEdit && appliesTo() === 'PRODUCT') {
+            <div>
+              <label class="form-label" for="productId">Product<span class="form-required">*</span></label>
+              <select id="productId" class="form-select" [class.has-error]="hasError('productId')" formControlName="productId">
+                <option value="">Select a product</option>
+                @for (p of products(); track p.id) { <option [value]="p.id">{{ p.productName }} ({{ p.productCode }})</option> }
+              </select>
+              @if (fieldError(form.get('productId')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+          }
+        </div>
+
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Template</h2>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <label class="form-label" for="templateName">Template name<span class="form-required">*</span></label>
+              <input id="templateName" class="form-input" [class.has-error]="hasError('templateName')" formControlName="templateName" />
+              @if (fieldError(form.get('templateName')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="flex items-center gap-2 text-sm mt-6">
+                <input type="checkbox" formControlName="isActive" class="h-4 w-4 accent-[var(--app-accent)]" />
+                Active
+              </label>
+            </div>
+            <div class="md:col-span-2">
+              <label class="form-label" for="description">Description</label>
+              <textarea id="description" class="form-textarea" formControlName="description" rows="2"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <button type="submit" class="btn-primary" [disabled]="saving() || !can(P.PRODUCT_QUESTION_TEMPLATE_MANAGE)">
+            @if (saving()) {
+              <mat-spinner diameter="16" />
+            }
+            {{ isEdit ? 'Save Changes' : 'Create Template' }}
+          </button>
+          <button type="button" class="btn-tertiary" (click)="cancel()" [disabled]="saving()">Cancel</button>
+        </div>
+      </form>
+
+      @if (isEdit) {
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <app-question-editor [templateId]="templateId!" heading="Requirement Questions" subtitle="Shown on a Lead/Opportunity's Products tab when this template's Product Type or Product resolves for a requirement line." />
+        </div>
+      }
+    </div>
+  }
+}

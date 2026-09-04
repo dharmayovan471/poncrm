@@ -1,0 +1,119 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'CRM' }, { label: 'Opportunities' }]" />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Opportunities</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">
+        Every deal in a table. Use the board when you want to move them.
+      </p>
+    </div>
+    <div class="flex items-center gap-2">
+      <button type="button" class="btn-secondary" (click)="toBoard()">
+        <mat-icon>view_kanban</mat-icon>
+        Board
+      </button>
+      <button type="button" class="btn-primary" (click)="create()">
+        <mat-icon>add</mat-icon>
+        New Opportunity
+      </button>
+    </div>
+  </div>
+
+  <div class="theme-card flex flex-col gap-3 bg-white p-4 dark:bg-gray-900 lg:flex-row lg:items-center lg:justify-between">
+    <label class="form-field-icon w-full lg:w-80">
+      <mat-icon>search</mat-icon>
+      <input
+        type="search"
+        class="form-input"
+        placeholder="Search by name or number..."
+        [value]="searchTerm()"
+        (input)="onSearchInput($any($event.target).value)"
+      />
+    </label>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <select class="form-select form-select-sm w-auto" aria-label="Filter by stage" [ngModel]="stageId()" (ngModelChange)="stageId.set($event); onFilterChange()">
+        <option value="">Stage: All</option>
+        @for (stage of stages(); track stage.id) {
+          <option [value]="stage.id">{{ stage.name }}</option>
+        }
+      </select>
+
+      <select class="form-select form-select-sm w-auto" aria-label="Filter by outcome" [ngModel]="behaviour()" (ngModelChange)="behaviour.set($event); onFilterChange()">
+        <option value="">Outcome: All</option>
+        @for (option of behaviours; track option) {
+          <option [value]="option">{{ label(option) }}</option>
+        }
+      </select>
+
+      <select class="form-select form-select-sm w-auto" aria-label="Filter by customer" [ngModel]="customerId()" (ngModelChange)="customerId.set($event); onCustomerFilterChanged()">
+        <option value="">Customer: All</option>
+        @for (customer of customers(); track customer.id) {
+          <option [value]="customer.id">{{ customer.customerName }}</option>
+        }
+      </select>
+
+      @if (customerId() && divisionsForFilter().length) {
+        <select class="form-select form-select-sm w-auto" aria-label="Filter by division" [ngModel]="divisionId()" (ngModelChange)="divisionId.set($event); onFilterChange()">
+          <option value="">Division: All</option>
+          @for (division of divisionsForFilter(); track division.id) {
+            <option [value]="division.id">{{ division.divisionName }}</option>
+          }
+        </select>
+      }
+
+      <label class="flex items-center gap-2 text-sm">
+        <input type="checkbox" class="form-checkbox" [ngModel]="openOnly()" (ngModelChange)="openOnly.set($event); onFilterChange()" />
+        Open only
+      </label>
+    </div>
+  </div>
+
+  <app-data-table
+    [columns]="columns"
+    [rows]="rows()"
+    [loading]="loading()"
+    [total]="total()"
+    [page]="page()"
+    [pageSize]="pageSize()"
+    [rowClickable]="true"
+    emptyIcon="view_kanban"
+    emptyMessage="No opportunities match those filters."
+    (pageChange)="onPageChange($event)"
+    (sortChange)="onSortChange($event)"
+    (rowClick)="onRowClick($event)"
+  >
+    <ng-template appDataTableCell="opportunityNumber" let-row>
+      <span class="font-mono text-xs text-gray-500 dark:text-gray-400">{{ row.opportunityNumber }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="opportunityName" let-row>
+      <span class="font-medium text-gray-900 dark:text-gray-100">{{ row.opportunityName }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="customerName" let-row>
+      <span class="text-xs text-gray-500 dark:text-gray-400">{{ row.customerName ?? '—' }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="stageName" let-row>
+      <span class="flex items-center gap-1.5">
+        @if (row.stageColour) {
+          <span class="inline-block h-2 w-2 shrink-0 rounded-full" [style.background-color]="row.stageColour"></span>
+        }
+        <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [class]="behaviourClass(row.stageBehaviour)">
+          {{ row.stageName }}
+        </span>
+      </span>
+    </ng-template>
+    <ng-template appDataTableCell="expectedValue" let-row>
+      <span class="tabular-nums">{{ row.expectedValue }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="probabilityPercent" let-row>
+      <span class="tabular-nums text-gray-500 dark:text-gray-400">{{ row.probabilityPercent }}%</span>
+    </ng-template>
+    <ng-template appDataTableCell="weighted" let-row>
+      <span class="tabular-nums font-medium text-[var(--app-accent)]">{{ weighted(row) }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="expectedClosingDate" let-row>
+      <span class="text-xs">{{ row.expectedClosingDate ?? '—' }}</span>
+    </ng-template>
+  </app-data-table>
+</div>

@@ -1,0 +1,345 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb
+    [items]="[
+      { label: 'Dashboard', route: '/dashboard' },
+      { label: 'CRM' },
+      { label: 'Customers', route: '/crm/customers' },
+      { label: isEdit ? 'Edit' : 'New Customer' },
+    ]"
+  />
+
+  <h1 class="text-page-title">{{ isEdit ? 'Edit Customer' : 'New Customer' }}</h1>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading...</span>
+      </div>
+    }
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn-secondary" (click)="cancel()">Back to Customers</button>
+      </div>
+    }
+    @case ('ready') {
+      <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4 pb-20">
+        <!-- Identity -->
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Identity</h2>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div class="md:col-span-2">
+              <label class="form-label" for="customerName">Customer name<span class="form-required">*</span></label>
+              <input id="customerName" class="form-input" [class.has-error]="hasError('customerName')" formControlName="customerName" (blur)="suggestShortCode()" />
+              @if (fieldError(form.get('customerName')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+
+            <div>
+              <label class="form-label" for="customerCode">Customer code</label>
+              <input id="customerCode" class="form-input" formControlName="customerCode" placeholder="Auto" />
+              <p class="form-helper">
+                {{ isEdit ? 'Fixed once assigned — documents reference it.' : 'Leave blank to number it automatically.' }}
+              </p>
+            </div>
+
+            <div>
+              <label class="form-label" for="legalName">Legal name</label>
+              <input id="legalName" class="form-input" formControlName="legalName" placeholder="Registered entity name" />
+            </div>
+            <div>
+              <label class="form-label" for="tradeName">Trade name</label>
+              <input id="tradeName" class="form-input" formControlName="tradeName" />
+            </div>
+            <div>
+              <label class="form-label" for="shortCode">Short code</label>
+              <input id="shortCode" class="form-input" formControlName="shortCode" placeholder="Auto-suggested" />
+              <p class="form-helper">Suggested from the name — edit freely, must be unique.</p>
+            </div>
+
+            <div>
+              <label class="form-label" for="customerTypeId">Customer type</label>
+              <select id="customerTypeId" class="form-select" formControlName="customerTypeId">
+                <option value="">Not specified</option>
+                @for (type of customerTypes(); track type.id) {
+                  <option [value]="type.id">{{ type.name }}</option>
+                }
+              </select>
+            </div>
+
+            <div>
+              <label class="form-label" for="industryId">Industry</label>
+              <select id="industryId" class="form-select" formControlName="industryId">
+                <option value="">Not specified</option>
+                @for (industry of industries(); track industry.id) {
+                  <option [value]="industry.id">{{ industry.name }}</option>
+                }
+              </select>
+            </div>
+
+            <div>
+              <label class="form-label" for="status">Status</label>
+              <select id="status" class="form-select" formControlName="status">
+                @for (option of statuses; track option) {
+                  <option [value]="option">{{ option }}</option>
+                }
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Contact -->
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Contact</h2>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div>
+              <label class="form-label" for="email">Email</label>
+              <input id="email" type="email" class="form-input" [class.has-error]="hasError('email')" formControlName="email" />
+              @if (fieldError(form.get('email')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="mobile">Mobile</label>
+              <input id="mobile" class="form-input" formControlName="mobile" />
+            </div>
+            <div>
+              <label class="form-label" for="phone">Phone</label>
+              <input id="phone" class="form-input" formControlName="phone" />
+            </div>
+            <div>
+              <label class="form-label" for="website">Website</label>
+              <input id="website" class="form-input" formControlName="website" />
+            </div>
+            <div>
+              <label class="form-label" for="taxNumber">Tax number</label>
+              <input id="taxNumber" class="form-input" formControlName="taxNumber" />
+            </div>
+            <div>
+              <label class="form-label" for="gstNumber">GSTIN</label>
+              <input id="gstNumber" class="form-input uppercase" [class.has-error]="hasError('gstNumber')" formControlName="gstNumber" placeholder="27AAACP1234B1ZX" />
+              @if (fieldError(form.get('gstNumber')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="panNumber">PAN</label>
+              <input id="panNumber" class="form-input uppercase" [class.has-error]="hasError('panNumber')" formControlName="panNumber" placeholder="AAACP1234B" />
+              @if (fieldError(form.get('panNumber')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="territoryId">Territory</label>
+              <select id="territoryId" class="form-select" formControlName="territoryId">
+                <option value="">Not specified</option>
+                @for (territory of territories(); track territory.id) {
+                  <option [value]="territory.id">{{ territory.name }}</option>
+                }
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Contact Address -->
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Contact Address</h2>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div class="md:col-span-3">
+              <label class="form-label" for="addressLine1">Address line 1</label>
+              <input id="addressLine1" class="form-input" formControlName="addressLine1" />
+            </div>
+            <div class="md:col-span-3">
+              <label class="form-label" for="addressLine2">Address line 2</label>
+              <input id="addressLine2" class="form-input" formControlName="addressLine2" />
+            </div>
+            <div>
+              <label class="form-label" for="countryId">Country</label>
+              <select id="countryId" class="form-select" formControlName="countryId" (change)="onCountryChanged('contact')">
+                <option value="">Not specified</option>
+                @for (c of countries(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }
+              </select>
+            </div>
+            <div>
+              <label class="form-label" for="stateId">State</label>
+              @if (contactStates().length > 0) {
+                <select id="stateId" class="form-select" formControlName="stateId">
+                  <option value="">Not specified</option>
+                  @for (s of contactStates(); track s.id) { <option [value]="s.id">{{ s.name }}</option> }
+                </select>
+              } @else {
+                <input id="stateFree" class="form-input" formControlName="state" placeholder="State / province" />
+              }
+            </div>
+            <div>
+              <label class="form-label" for="district">District</label>
+              <input id="district" class="form-input" formControlName="district" />
+            </div>
+            <div>
+              <label class="form-label" for="city">City</label>
+              <input id="city" class="form-input" formControlName="city" />
+            </div>
+            <div>
+              <label class="form-label" for="postalCode">Pincode</label>
+              <input id="postalCode" class="form-input" [class.has-error]="hasError('postalCode')" formControlName="postalCode" />
+              @if (fieldError(form.get('postalCode')); as message) { <p class="form-error-text">{{ message }}</p> }
+            </div>
+            <div>
+              <label class="form-label" for="addressContactNumber">Contact number</label>
+              <input id="addressContactNumber" class="form-input" formControlName="addressContactNumber" />
+            </div>
+            <div>
+              <label class="form-label" for="addressEmail">Email</label>
+              <input id="addressEmail" type="email" class="form-input" [class.has-error]="hasError('addressEmail')" formControlName="addressEmail" />
+              @if (fieldError(form.get('addressEmail')); as message) { <p class="form-error-text">{{ message }}</p> }
+            </div>
+            <div>
+              <label class="form-label" for="latitude">Latitude</label>
+              <input id="latitude" type="number" step="0.0000001" class="form-input" formControlName="latitude" />
+            </div>
+            <div>
+              <label class="form-label" for="longitude">Longitude</label>
+              <input id="longitude" type="number" step="0.0000001" class="form-input" formControlName="longitude" />
+            </div>
+            <div class="flex items-end">
+              @if (mapsUrl('contact'); as url) {
+                <a [href]="url" target="_blank" rel="noopener" class="btn-secondary btn-sm">
+                  <mat-icon class="!text-base">map</mat-icon>
+                  Open in Google Maps
+                </a>
+              }
+            </div>
+          </div>
+          <p class="form-helper mt-2">No interactive map picker yet — enter latitude/longitude manually, or use the link above once an address is filled in.</p>
+        </div>
+
+        <!-- Factory Address -->
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <div class="mb-4 flex items-center justify-between border-b border-gray-100 pb-2 dark:border-gray-800">
+            <h2 class="text-section-heading">Factory Address</h2>
+            <label class="flex items-center gap-2 text-sm">
+              <input type="checkbox" class="h-4 w-4 accent-[var(--app-accent)]" [checked]="sameAsContact()" (change)="onSameAsContactChanged($any($event.target).checked)" />
+              Same as Contact Address
+            </label>
+          </div>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div class="md:col-span-3">
+              <label class="form-label" for="factoryAddressLine1">Address line 1</label>
+              <input id="factoryAddressLine1" class="form-input" formControlName="factoryAddressLine1" />
+            </div>
+            <div class="md:col-span-3">
+              <label class="form-label" for="factoryAddressLine2">Address line 2</label>
+              <input id="factoryAddressLine2" class="form-input" formControlName="factoryAddressLine2" />
+            </div>
+            <div>
+              <label class="form-label" for="factoryCountryId">Country</label>
+              <select id="factoryCountryId" class="form-select" formControlName="factoryCountryId" (change)="onCountryChanged('factory')">
+                <option value="">Not specified</option>
+                @for (c of countries(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }
+              </select>
+            </div>
+            <div>
+              <label class="form-label" for="factoryStateId">State</label>
+              @if (factoryStates().length > 0) {
+                <select id="factoryStateId" class="form-select" formControlName="factoryStateId">
+                  <option value="">Not specified</option>
+                  @for (s of factoryStates(); track s.id) { <option [value]="s.id">{{ s.name }}</option> }
+                </select>
+              } @else {
+                <p class="form-helper">Select a country with states configured, or leave blank.</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="factoryDistrict">District</label>
+              <input id="factoryDistrict" class="form-input" formControlName="factoryDistrict" />
+            </div>
+            <div>
+              <label class="form-label" for="factoryCity">City</label>
+              <input id="factoryCity" class="form-input" formControlName="factoryCity" />
+            </div>
+            <div>
+              <label class="form-label" for="factoryPostalCode">Pincode</label>
+              <input id="factoryPostalCode" class="form-input" [class.has-error]="hasError('factoryPostalCode')" formControlName="factoryPostalCode" />
+              @if (fieldError(form.get('factoryPostalCode')); as message) { <p class="form-error-text">{{ message }}</p> }
+            </div>
+            <div>
+              <label class="form-label" for="factoryContactNumber">Contact number</label>
+              <input id="factoryContactNumber" class="form-input" formControlName="factoryContactNumber" />
+            </div>
+            <div>
+              <label class="form-label" for="factoryEmail">Email</label>
+              <input id="factoryEmail" type="email" class="form-input" [class.has-error]="hasError('factoryEmail')" formControlName="factoryEmail" />
+              @if (fieldError(form.get('factoryEmail')); as message) { <p class="form-error-text">{{ message }}</p> }
+            </div>
+            <div>
+              <label class="form-label" for="factoryLatitude">Latitude</label>
+              <input id="factoryLatitude" type="number" step="0.0000001" class="form-input" formControlName="factoryLatitude" />
+            </div>
+            <div>
+              <label class="form-label" for="factoryLongitude">Longitude</label>
+              <input id="factoryLongitude" type="number" step="0.0000001" class="form-input" formControlName="factoryLongitude" />
+            </div>
+            <div class="flex items-end">
+              @if (mapsUrl('factory'); as url) {
+                <a [href]="url" target="_blank" rel="noopener" class="btn-secondary btn-sm">
+                  <mat-icon class="!text-base">map</mat-icon>
+                  Open in Google Maps
+                </a>
+              }
+            </div>
+          </div>
+        </div>
+
+        <!-- Commercial -->
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Commercial</h2>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div>
+              <label class="form-label" for="currencyId">Currency</label>
+              <select id="currencyId" class="form-select" formControlName="currencyId">
+                <option value="">Not specified</option>
+                @for (currency of currencies(); track currency.id) {
+                  <option [value]="currency.id">{{ currency.code }} — {{ currency.name }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label class="form-label" for="paymentTermId">Payment terms</label>
+              <select id="paymentTermId" class="form-select" formControlName="paymentTermId">
+                <option value="">Not specified</option>
+                @for (term of paymentTerms(); track term.id) {
+                  <option [value]="term.id">{{ term.name }} ({{ term.days }} days)</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label class="form-label" for="creditLimit">Credit limit</label>
+              <input id="creditLimit" type="number" min="0" step="0.01" class="form-input" formControlName="creditLimit" />
+            </div>
+            <div class="md:col-span-3">
+              <label class="form-label" for="remarks">Remarks</label>
+              <textarea id="remarks" rows="2" class="form-input" formControlName="remarks"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="fixed bottom-0 left-0 right-0 z-10 flex flex-wrap items-center gap-3 border-t border-gray-200 bg-white px-6 py-3 dark:border-gray-800 dark:bg-gray-900">
+          <button type="submit" class="btn-primary" [disabled]="saving()">
+            @if (saving()) {
+              <mat-spinner diameter="16" />
+            } @else {
+              <mat-icon>save</mat-icon>
+            }
+            {{ isEdit ? 'Save Changes' : 'Create Customer' }}
+          </button>
+          <button type="button" class="btn-secondary" (click)="cancel()">Cancel</button>
+        </div>
+      </form>
+    }
+  }
+</div>

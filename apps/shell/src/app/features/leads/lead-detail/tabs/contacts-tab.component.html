@@ -1,0 +1,83 @@
+<div class="flex flex-col gap-4">
+  @if (addingContact()) {
+    <div class="theme-card flex flex-wrap items-end gap-2 border border-dashed border-gray-300 p-3 dark:border-gray-700">
+      <div class="min-w-40 flex-1">
+        <label class="form-label" for="lctName">Name<span class="form-required">*</span></label>
+        <input id="lctName" class="form-input form-input-sm" [ngModel]="contactName()" (ngModelChange)="contactName.set($event)" />
+      </div>
+      <div class="min-w-32 flex-1">
+        <label class="form-label" for="lctDesig">Designation</label>
+        <input id="lctDesig" class="form-input form-input-sm" [ngModel]="designation()" (ngModelChange)="designation.set($event)" />
+      </div>
+      <div class="w-40">
+        <label class="form-label" for="lctRoleSel">Role</label>
+        <select id="lctRoleSel" class="form-select form-select-sm" [ngModel]="contactRole()" (ngModelChange)="contactRole.set($event)">
+          @for (r of contactRoles; track r) { <option [value]="r">{{ r }}</option> }
+        </select>
+      </div>
+      <div class="min-w-40 flex-1">
+        <label class="form-label" for="lctEmail">Email</label>
+        <input id="lctEmail" type="email" class="form-input form-input-sm" [ngModel]="contactEmail()" (ngModelChange)="contactEmail.set($event)" />
+      </div>
+      <div class="w-36">
+        <label class="form-label" for="lctMobile">Mobile</label>
+        <input id="lctMobile" class="form-input form-input-sm" [ngModel]="contactMobile()" (ngModelChange)="contactMobile.set($event)" />
+      </div>
+      <div class="w-36">
+        <label class="form-label" for="lctWhatsapp">WhatsApp</label>
+        <input id="lctWhatsapp" class="form-input form-input-sm" [ngModel]="contactWhatsapp()" (ngModelChange)="contactWhatsapp.set($event)" />
+      </div>
+      <button type="button" class="btn-primary btn-sm" [disabled]="busy()" (click)="saveContact()">Save</button>
+      <button type="button" class="btn-secondary btn-sm" (click)="addingContact.set(false)">Cancel</button>
+    </div>
+  }
+
+  @if (loading()) {
+    <p class="text-sm text-gray-500 dark:text-gray-400">Loading contacts...</p>
+  }
+
+  @for (section of [
+    { title: 'Commercial Contact', role: 'COMMERCIAL', list: commercialContacts(), empty: 'No commercial contact on file.' },
+    { title: 'Technical Contact', role: 'TECHNICAL', list: technicalContacts(), empty: 'No technical contact on file.' },
+    { title: 'Other Contacts', role: 'GENERAL', list: generalContacts(), empty: 'No other contacts.' }
+  ]; track section.role) {
+    <div class="theme-card p-4">
+      <div class="mb-3 flex items-center justify-between border-b border-gray-100 pb-2 dark:border-gray-800">
+        <h3 class="text-sm font-semibold">{{ section.title }}</h3>
+        <button type="button" class="btn-secondary btn-sm" (click)="startAddContact($any(section.role))">
+          <mat-icon class="!text-base">person_add</mat-icon>
+          Add
+        </button>
+      </div>
+      @if (section.list.length === 0) {
+        <p class="py-2 text-sm text-gray-500 dark:text-gray-400">{{ section.empty }}</p>
+      } @else {
+        <ul class="flex flex-col gap-2">
+          @for (contact of section.list; track contact.id) {
+            <li class="group flex items-center justify-between gap-3 rounded-md border border-gray-100 px-3 py-2 dark:border-gray-800">
+              <div class="flex flex-col">
+                <span class="flex items-center gap-2 font-medium">
+                  {{ contact.contactName }}
+                  @if (contact.isPrimary) {
+                    <span class="rounded-full bg-purple-50 px-2 py-0.5 text-[10px] font-medium text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">PRIMARY</span>
+                  }
+                </span>
+                <span class="text-xs text-gray-500 dark:text-gray-400">
+                  {{ contact.designation ?? '—' }} · {{ contact.email ?? '—' }} · {{ contact.mobile ?? '—' }}
+                  @if (contact.whatsappNumber) { · WA: {{ contact.whatsappNumber }} }
+                </span>
+              </div>
+              <span class="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                @if (!contact.isPrimary) {
+                  <button type="button" class="text-gray-400 hover:text-purple-600" (click)="makePrimary(contact)"><mat-icon class="text-[16px]">star_outline</mat-icon></button>
+                }
+                <button type="button" class="text-gray-400 hover:text-[var(--app-accent)]" (click)="startEditContact(contact)"><mat-icon class="text-[16px]">edit</mat-icon></button>
+                <button type="button" class="text-gray-400 hover:text-red-600" (click)="removeContact(contact)"><mat-icon class="text-[16px]">delete_outline</mat-icon></button>
+              </span>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  }
+</div>

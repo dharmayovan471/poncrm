@@ -1,0 +1,231 @@
+@switch (state()) {
+  @case ('loading') {
+    <div class="flex items-center justify-center gap-3 py-16">
+      <mat-spinner diameter="32" />
+      <span>Loading supplier...</span>
+    </div>
+  }
+  @case ('error') {
+    <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+      <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+        <mat-icon>error_outline</mat-icon>
+        <span>{{ errorMessage() }}</span>
+      </div>
+      <button type="button" class="btn-secondary" (click)="cancel()">Back to Suppliers</button>
+    </div>
+  }
+  @case ('ready') {
+    <div class="flex flex-col gap-4">
+      <app-breadcrumb
+        [items]="[
+          { label: 'Dashboard', route: '/dashboard' },
+          { label: 'Purchase' },
+          { label: 'Suppliers', route: '/purchase/suppliers' },
+          { label: isEdit ? 'Edit' : 'New Supplier' },
+        ]"
+      />
+
+      <h1 class="text-page-title">{{ isEdit ? 'Edit Supplier' : 'New Supplier' }}</h1>
+
+      <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4 pb-20">
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Basic Information</h2>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <label class="form-label" for="supplierCode">Supplier code<span class="form-required">*</span></label>
+              <input id="supplierCode" class="form-input" [class.has-error]="hasError('supplierCode')" formControlName="supplierCode" placeholder="e.g. SUP-001" />
+              @if (fieldError(form.get('supplierCode')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="supplierName">Supplier name<span class="form-required">*</span></label>
+              <input id="supplierName" class="form-input" [class.has-error]="hasError('supplierName')" formControlName="supplierName" />
+              @if (fieldError(form.get('supplierName')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="supplierCategoryId">Category</label>
+              <select id="supplierCategoryId" class="form-select" formControlName="supplierCategoryId">
+                <option value="">Not set</option>
+                @for (option of supplierCategories(); track option.id) {
+                  <option [value]="option.id">{{ option.name }}</option>
+                }
+              </select>
+              @if (supplierCategories().length === 0) {
+                <p class="form-helper">No categories yet — create them under Purchase &rsaquo; Supplier Categories.</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="supplierTypeId">Type</label>
+              <select id="supplierTypeId" class="form-select" formControlName="supplierTypeId">
+                <option value="">Not set</option>
+                @for (option of supplierTypes(); track option.id) {
+                  <option [value]="option.id">{{ option.name }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label class="form-label" for="contactPerson">Contact person</label>
+              <input id="contactPerson" class="form-input" formControlName="contactPerson" />
+            </div>
+            <div>
+              <label class="form-label" for="email">Email</label>
+              <input id="email" type="email" class="form-input" [class.has-error]="hasError('email')" formControlName="email" />
+              @if (fieldError(form.get('email')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="mobile">Mobile</label>
+              <input id="mobile" class="form-input" [class.has-error]="hasError('mobile')" formControlName="mobile" />
+              @if (fieldError(form.get('mobile')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="alternateMobile">Alternate mobile</label>
+              <input id="alternateMobile" class="form-input" formControlName="alternateMobile" />
+            </div>
+            <div>
+              <label class="form-label" for="website">Website</label>
+              <input id="website" class="form-input" [class.has-error]="hasError('website')" formControlName="website" placeholder="https://" />
+              @if (fieldError(form.get('website')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="status">Status</label>
+              <select id="status" class="form-select" formControlName="status">
+                @for (option of supplierStatuses; track option) {
+                  <option [value]="option">{{ option }}</option>
+                }
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Address</h2>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <label class="form-label" for="addressLine1">Address line 1</label>
+              <input id="addressLine1" class="form-input" formControlName="addressLine1" />
+            </div>
+            <div>
+              <label class="form-label" for="addressLine2">Address line 2</label>
+              <input id="addressLine2" class="form-input" formControlName="addressLine2" />
+            </div>
+            <div>
+              <label class="form-label" for="city">City</label>
+              <input id="city" class="form-input" formControlName="city" />
+            </div>
+            <div>
+              <label class="form-label" for="state">State</label>
+              <input id="state" class="form-input" formControlName="state" />
+            </div>
+            <div>
+              <label class="form-label" for="country">Country</label>
+              <input id="country" class="form-input" formControlName="country" />
+            </div>
+            <div>
+              <label class="form-label" for="postalCode">Postal code</label>
+              <input id="postalCode" class="form-input" formControlName="postalCode" />
+            </div>
+          </div>
+        </div>
+
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Tax &amp; Commercial</h2>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <label class="form-label" for="gstNumber">GST / VAT number</label>
+              <input id="gstNumber" class="form-input" [class.has-error]="hasError('gstNumber')" formControlName="gstNumber" />
+              @if (fieldError(form.get('gstNumber')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="panNumber">PAN / Tax number</label>
+              <input id="panNumber" class="form-input" [class.has-error]="hasError('panNumber')" formControlName="panNumber" />
+              @if (fieldError(form.get('panNumber')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="taxCategory">Tax category</label>
+              <input id="taxCategory" class="form-input" formControlName="taxCategory" />
+            </div>
+            <div>
+              <label class="form-label" for="currency">Currency</label>
+              <input id="currency" class="form-input" [class.has-error]="hasError('currency')" formControlName="currency" maxlength="3" placeholder="INR" />
+              @if (fieldError(form.get('currency')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="paymentTerms">Payment terms</label>
+              <select id="paymentTerms" class="form-select" formControlName="paymentTerms">
+                <option value="">Not set</option>
+                @for (option of paymentTermOptions; track option) {
+                  <option [value]="option">{{ option }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label class="form-label" for="creditDays">Credit days</label>
+              <input id="creditDays" type="number" min="0" class="form-input" [class.has-error]="hasError('creditDays')" formControlName="creditDays" />
+              @if (fieldError(form.get('creditDays')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="creditLimit">Credit limit</label>
+              <input id="creditLimit" type="number" min="0" step="0.01" class="form-input" [class.has-error]="hasError('creditLimit')" formControlName="creditLimit" />
+              @if (fieldError(form.get('creditLimit')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+          </div>
+        </div>
+
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Bank Details</h2>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <label class="form-label" for="bankName">Bank name</label>
+              <input id="bankName" class="form-input" formControlName="bankName" />
+            </div>
+            <div>
+              <label class="form-label" for="bankAccountNumber">Account number</label>
+              <input id="bankAccountNumber" class="form-input" formControlName="bankAccountNumber" />
+            </div>
+            <div>
+              <label class="form-label" for="bankIfscSwift">IFSC / SWIFT</label>
+              <input id="bankIfscSwift" class="form-input" formControlName="bankIfscSwift" />
+            </div>
+            <div>
+              <label class="form-label" for="bankBranch">Branch</label>
+              <input id="bankBranch" class="form-input" formControlName="bankBranch" />
+            </div>
+            <div class="md:col-span-2">
+              <label class="form-label" for="remarks">Remarks</label>
+              <textarea id="remarks" class="form-textarea" formControlName="remarks" rows="3"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="fixed bottom-0 left-0 right-0 z-20 flex flex-wrap items-center gap-3 border-t border-gray-200 bg-white px-6 py-3 dark:border-gray-800 dark:bg-gray-900">
+          <button type="submit" class="btn-primary" [disabled]="saving()">
+            @if (saving()) {
+              <mat-spinner diameter="16" />
+            }
+            {{ isEdit ? 'Save Changes' : 'Create Supplier' }}
+          </button>
+          <button type="button" class="btn-tertiary" (click)="cancel()" [disabled]="saving()">Cancel</button>
+        </div>
+      </form>
+    </div>
+  }
+}

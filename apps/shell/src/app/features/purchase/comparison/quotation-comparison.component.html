@@ -1,0 +1,235 @@
+@switch (state()) {
+  @case ('loading') {
+    <div class="flex items-center justify-center gap-3 py-16">
+      <mat-spinner diameter="32" />
+      <span>Loading comparison...</span>
+    </div>
+  }
+  @case ('error') {
+    <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+      <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+        <mat-icon>error_outline</mat-icon>
+        <span>{{ errorMessage() }}</span>
+      </div>
+      <button type="button" class="btn-secondary" (click)="load()">Retry</button>
+    </div>
+  }
+  @case ('ready') {
+    @if (comparison(); as data) {
+      <div class="flex flex-col gap-4">
+        <app-breadcrumb
+          [items]="[
+            { label: 'Dashboard', route: '/dashboard' },
+            { label: 'Purchase' },
+            { label: 'RFQs', route: '/purchase/rfqs' },
+            { label: data.rfq.rfqNumber, route: '/purchase/rfqs/' + data.rfq.id },
+            { label: 'Comparison' },
+          ]"
+        />
+
+        <div>
+          <h1 class="text-page-title">Quotation Comparison</h1>
+          <p class="text-sm text-gray-500 dark:text-gray-400">
+            {{ data.rfq.rfqNumber }} &middot; {{ data.quotations.length }} quotation(s) received
+          </p>
+        </div>
+
+        @if (data.quotations.length === 0) {
+          <div class="theme-card flex flex-col items-center gap-2 bg-white py-16 text-center dark:bg-gray-900">
+            <mat-icon class="opacity-40">request_quote</mat-icon>
+            <p class="text-sm text-gray-500 dark:text-gray-400">
+              No quotations recorded against this RFQ yet — there is nothing to compare.
+            </p>
+            <a class="btn-secondary mt-2" [routerLink]="['/purchase/quotations', 'new']" [queryParams]="{ rfqId: data.rfq.id }">
+              <mat-icon>add</mat-icon>
+              Record a quotation
+            </a>
+          </div>
+        } @else {
+          <!-- Supplier summary cards -->
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            @for (quotation of data.quotations; track quotation.id) {
+              <div
+                class="theme-card flex flex-col gap-3 bg-white p-4 dark:bg-gray-900"
+                [class.ring-2]="isBestOverall(quotation.id)"
+                [class.ring-green-500]="isBestOverall(quotation.id)"
+              >
+                <div class="flex items-start justify-between gap-2">
+                  <div class="flex flex-col">
+                    <span class="font-semibold text-gray-900 dark:text-gray-100">{{ quotation.supplierName }}</span>
+                    <span class="text-xs text-gray-500 dark:text-gray-400">{{ quotation.quotationNumber }}</span>
+                  </div>
+                  @if (isBestOverall(quotation.id)) {
+                    <span class="shrink-0 rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-semibold text-green-700 dark:bg-green-900/40 dark:text-green-300">
+                      Lowest total
+                    </span>
+                  }
+                  @if (quotation.status === 'SELECTED') {
+                    <span class="shrink-0 rounded-full bg-purple-50 px-2 py-0.5 text-[11px] font-semibold text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">
+                      Awarded
+                    </span>
+                  }
+                  @if (quotation.status === 'CONVERTED_TO_PO') {
+                    <span class="shrink-0 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
+                      Ordered
+                    </span>
+                  }
+                  @if (quotation.status === 'REJECTED') {
+                    <span class="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+                      Not selected
+                    </span>
+                  }
+                </div>
+
+                <div class="text-2xl font-bold text-gray-900 dark:text-gray-100">
+                  {{ quotation.currency }} {{ quotation.grandTotal }}
+                </div>
+
+                <dl class="grid grid-cols-2 gap-2 text-xs">
+                  <div>
+                    <dt class="text-gray-500 dark:text-gray-400">Delivery</dt>
+                    <dd class="mt-0.5 font-medium">{{ quotation.deliveryDays !== null ? quotation.deliveryDays + ' days' : '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt class="text-gray-500 dark:text-gray-400">Payment terms</dt>
+                    <dd class="mt-0.5 font-medium">{{ quotation.paymentTerms || '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt class="text-gray-500 dark:text-gray-400">Valid until</dt>
+                    <dd class="mt-0.5 font-medium">{{ quotation.validUntil ? (quotation.validUntil | date: 'mediumDate') : '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt class="text-gray-500 dark:text-gray-400">Best on</dt>
+                    <dd class="mt-0.5 font-medium">{{ wins(quotation.id) }} of {{ data.rows.length }} line(s)</dd>
+                  </div>
+                </dl>
+
+                <div class="mt-auto flex flex-wrap items-center gap-2 pt-2">
+                  @if (quotation.status === 'CONVERTED_TO_PO') {
+                    <span class="text-xs text-gray-500 dark:text-gray-400">A purchase order already exists for this quotation.</span>
+                  } @else if (quotation.status === 'SELECTED') {
+                    <button type="button" class="btn-primary" [disabled]="busy()" (click)="convert(quotation.id, quotation.supplierName)">
+                      <mat-icon>receipt_long</mat-icon>
+                      Create PO
+                    </button>
+                  } @else if (!alreadyAwarded()) {
+                    <button type="button" class="btn-secondary" [disabled]="busy()" (click)="select(quotation.id, quotation.supplierName)">
+                      <mat-icon>check</mat-icon>
+                      Award
+                    </button>
+                  }
+                  <a class="btn-tertiary" [routerLink]="['/purchase/quotations', quotation.id]">View</a>
+                </div>
+              </div>
+            }
+          </div>
+
+          <!-- Line-by-line matrix -->
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-2 dark:border-gray-800">
+              <h2 class="text-section-heading">Line-by-line comparison</h2>
+              <span class="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+                <mat-icon class="text-[16px] text-green-600">check_circle</mat-icon>
+                Cheapest by line total
+              </span>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm">
+                <thead>
+                  <tr class="border-b border-gray-100 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:text-gray-400">
+                    <th class="pb-2 pr-4 font-medium">Product</th>
+                    <th class="w-20 pb-2 pr-4 text-right font-medium">Qty</th>
+                    @for (quotation of data.quotations; track quotation.id) {
+                      <th class="pb-2 pr-4 text-right font-medium">{{ quotation.supplierName }}</th>
+                    }
+                    <th class="pb-2 font-medium">Best</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of data.rows; track row.productId) {
+                    <tr class="border-b border-gray-50 last:border-b-0 dark:border-gray-800/60">
+                      <td class="py-3 pr-4">
+                        <div class="flex flex-col">
+                          <span class="font-medium text-gray-900 dark:text-gray-100">{{ row.productName }}</span>
+                          <span class="text-xs text-gray-500 dark:text-gray-400">{{ row.sku }}</span>
+                        </div>
+                      </td>
+                      <td class="py-3 pr-4 text-right text-gray-600 dark:text-gray-300">{{ row.quantity }}</td>
+
+                      @for (quotation of data.quotations; track quotation.id) {
+                        <td
+                          class="py-3 pr-4 text-right"
+                          [class.bg-green-50]="isBest(row, quotation.id)"
+                          [class.dark:bg-green-900/20]="isBest(row, quotation.id)"
+                        >
+                          @if (cellFor(row.cells, quotation.id); as cell) {
+                            <div class="flex flex-col items-end">
+                              <span class="font-semibold" [class.text-green-700]="isBest(row, quotation.id)" [class.dark:text-green-400]="isBest(row, quotation.id)">
+                                {{ cell.lineTotal }}
+                              </span>
+                              <span
+                                class="text-xs text-gray-500 dark:text-gray-400"
+                                matTooltip="Unit rate before discount, tax and freight"
+                                matTooltipPosition="above"
+                              >
+                                @ {{ cell.unitRate }}
+                              </span>
+                              @if (cell.freight > 0) {
+                                <span class="text-[11px] text-amber-600 dark:text-amber-400">+{{ cell.freight }} freight</span>
+                              }
+                            </div>
+                          } @else {
+                            <span class="text-gray-300 dark:text-gray-700">not quoted</span>
+                          }
+                        </td>
+                      }
+
+                      <td class="py-3">
+                        @if (row.tied) {
+                          <span class="text-xs text-amber-600 dark:text-amber-400">Tied</span>
+                        } @else if (row.bestSupplierId) {
+                          <span class="flex items-center gap-1 text-xs font-medium text-green-700 dark:text-green-400">
+                            <mat-icon class="text-[16px]">check_circle</mat-icon>
+                            {{ row.bestLineTotal }}
+                          </span>
+                        } @else {
+                          <span class="text-gray-400">—</span>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+                <tfoot>
+                  <tr class="border-t-2 border-gray-200 dark:border-gray-700">
+                    <td class="pt-3 pr-4 font-semibold">Grand total</td>
+                    <td class="pt-3 pr-4"></td>
+                    @for (quotation of data.quotations; track quotation.id) {
+                      <td
+                        class="pt-3 pr-4 text-right font-semibold"
+                        [class.text-green-700]="isBestOverall(quotation.id)"
+                        [class.dark:text-green-400]="isBestOverall(quotation.id)"
+                      >
+                        {{ quotation.grandTotal }}
+                      </td>
+                    }
+                    <td class="pt-3"></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+
+            <p class="form-helper mt-4">
+              Rows are marked best on <strong>line total</strong> — quantity × rate, less discount, plus tax and freight — not on the
+              headline unit rate. A supplier can quote the lowest rate and still cost more once freight and tax land, so comparing
+              on rate alone would point at the wrong supplier.
+              @if (data.bestOverall?.tied) {
+                Two or more suppliers tie on grand total, so there is no single lowest bid.
+              }
+            </p>
+          </div>
+        }
+      </div>
+    }
+  }
+}

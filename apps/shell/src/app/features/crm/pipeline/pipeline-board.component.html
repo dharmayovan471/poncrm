@@ -1,0 +1,172 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'CRM' }, { label: 'Sales Pipeline' }]" />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Sales Pipeline</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">
+        Drag a deal to move it. Every move is recorded with the probability and value at that moment.
+      </p>
+    </div>
+    <div class="flex items-center gap-2">
+      @if (moving()) {
+        <span class="flex items-center gap-2 text-sm text-gray-500">
+          <mat-spinner diameter="16" />
+          Moving...
+        </span>
+      }
+      <button type="button" class="btn-secondary" (click)="load()">
+        <mat-icon>refresh</mat-icon>
+        Refresh
+      </button>
+      <button type="button" class="btn-primary" (click)="createDeal()">
+        <mat-icon>add</mat-icon>
+        New Opportunity
+      </button>
+    </div>
+  </div>
+
+  <!-- Metrics -->
+  @if (metrics(); as m) {
+    <div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+      <div class="theme-card bg-white p-4 dark:bg-gray-900">
+        <p class="text-xs uppercase tracking-wide text-gray-400">Open pipeline</p>
+        <p class="text-xl font-semibold tabular-nums">{{ m.pipelineValue }}</p>
+        <p class="text-[11px] text-gray-400">{{ m.openCount }} open deal(s)</p>
+      </div>
+      <div class="theme-card bg-white p-4 dark:bg-gray-900">
+        <p class="text-xs uppercase tracking-wide text-gray-400">Weighted</p>
+        <p class="text-xl font-semibold tabular-nums text-[var(--app-accent)]">{{ m.weightedPipelineValue }}</p>
+        <p class="text-[11px] text-gray-400">value × probability</p>
+      </div>
+      <div class="theme-card bg-white p-4 dark:bg-gray-900">
+        <p class="text-xs uppercase tracking-wide text-gray-400">Won</p>
+        <p class="text-xl font-semibold tabular-nums text-green-600">{{ m.wonValue }}</p>
+        <p class="text-[11px] text-gray-400">{{ m.wonCount }} deal(s)</p>
+      </div>
+      <div class="theme-card bg-white p-4 dark:bg-gray-900">
+        <p class="text-xs uppercase tracking-wide text-gray-400">Lost</p>
+        <p class="text-xl font-semibold tabular-nums text-red-600">{{ m.lostValue }}</p>
+        <p class="text-[11px] text-gray-400">{{ m.lostCount }} deal(s)</p>
+      </div>
+      <div class="theme-card bg-white p-4 dark:bg-gray-900">
+        <p class="text-xs uppercase tracking-wide text-gray-400">Conversion</p>
+        <p class="text-xl font-semibold tabular-nums">{{ m.conversionRate }}%</p>
+        <p class="text-[11px] text-gray-400">of decided deals</p>
+      </div>
+      <div class="theme-card bg-white p-4 dark:bg-gray-900">
+        <p class="text-xs uppercase tracking-wide text-gray-400">Avg deal / cycle</p>
+        <p class="text-xl font-semibold tabular-nums">{{ m.averageDealSize }}</p>
+        <p class="text-[11px] text-gray-400">
+          {{ m.averageSalesCycleDays === null ? 'no won deals yet' : m.averageSalesCycleDays + ' day cycle' }}
+        </p>
+      </div>
+    </div>
+  }
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading pipeline...</span>
+      </div>
+    }
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn-secondary" (click)="load()">Retry</button>
+      </div>
+    }
+    @case ('ready') {
+      @if (totalDeals() === 0) {
+        <div class="theme-card flex flex-col items-center gap-2 bg-white p-12 text-center dark:bg-gray-900">
+          <mat-icon class="text-[40px] text-gray-300">view_kanban</mat-icon>
+          <p class="text-gray-500 dark:text-gray-400">No opportunities yet.</p>
+          <p class="text-sm text-gray-400">Convert a qualified lead, or create a deal directly.</p>
+        </div>
+      } @else {
+        <div class="pipeline-scroll flex gap-3 overflow-x-auto pb-4">
+          @for (column of columns(); track column.stage.id) {
+            <section
+              class="pipeline-column theme-card flex shrink-0 flex-col bg-gray-50 dark:bg-gray-900/60"
+              [class.drop-target]="dragOverStageId() === column.stage.id"
+              (dragover)="onDragOver(column.stage.id, $event)"
+              (dragleave)="onDragLeave(column.stage.id)"
+              (drop)="onDrop(column, $event)"
+            >
+              <header class="flex flex-col gap-1 border-b border-gray-200 px-3 py-2.5 dark:border-gray-800">
+                <div class="flex items-center gap-2">
+                  @if (column.stage.colour) {
+                    <span class="inline-block h-2.5 w-2.5 shrink-0 rounded-full" [style.background-color]="column.stage.colour"></span>
+                  }
+                  <span class="truncate text-sm font-semibold text-gray-900 dark:text-gray-100">{{ column.stage.name }}</span>
+                  <span class="ml-auto rounded-full bg-gray-200 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+                    {{ column.totalCount }}
+                  </span>
+                </div>
+                <div class="flex items-baseline justify-between text-[11px]">
+                  <span class="tabular-nums text-gray-600 dark:text-gray-300">{{ column.totalValue }}</span>
+                  <span class="tabular-nums text-gray-400">w. {{ column.weightedValue }}</span>
+                </div>
+              </header>
+
+              <div class="flex flex-1 flex-col gap-2 overflow-y-auto p-2">
+                @for (deal of column.deals; track deal.id) {
+                  <article
+                    class="pipeline-card cursor-grab rounded-md border border-gray-200 bg-white p-2.5 dark:border-gray-800 dark:bg-gray-900"
+                    [class.dragging]="draggingId() === deal.id"
+                    draggable="true"
+                    (dragstart)="onDragStart(deal, $event)"
+                    (dragend)="onDragEnd()"
+                    (click)="openDeal(deal)"
+                  >
+                    <p class="truncate text-sm font-medium text-gray-900 dark:text-gray-100">{{ deal.opportunityName }}</p>
+                    <p class="truncate text-[11px] text-gray-500 dark:text-gray-400">
+                      {{ deal.customerName ?? deal.opportunityNumber }}
+                    </p>
+
+                    <div class="mt-2 flex items-center justify-between">
+                      <span class="text-sm font-semibold tabular-nums">{{ deal.expectedValue }}</span>
+                      <span class="rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+                        {{ deal.probabilityPercent }}%
+                      </span>
+                    </div>
+
+                    <div class="mt-1.5 flex items-center justify-between">
+                      <!-- An avatar only where there is a person; a filled chip
+                           with a dash in it reads as a broken image. -->
+                      @if (deal.assignedTo) {
+                        <span
+                          class="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--app-accent)] text-[9px] font-semibold text-white"
+                          [title]="ownerName(deal)"
+                        >{{ ownerInitials(deal) }}</span>
+                      } @else {
+                        <span class="text-[10px] italic text-gray-400">Unassigned</span>
+                      }
+                      @if (deal.expectedClosingDate) {
+                        <span class="text-[10px] text-gray-400">{{ deal.expectedClosingDate }}</span>
+                      }
+                    </div>
+                  </article>
+                }
+
+                @if (column.deals.length === 0) {
+                  <p class="px-1 py-6 text-center text-[11px] text-gray-400">Drop a deal here</p>
+                }
+
+                @if (column.totalCount > column.deals.length) {
+                  <p class="px-1 pt-1 text-center text-[11px] text-gray-400">
+                    +{{ column.totalCount - column.deals.length }} more not shown
+                  </p>
+                }
+              </div>
+            </section>
+          }
+        </div>
+      }
+    }
+  }
+</div>

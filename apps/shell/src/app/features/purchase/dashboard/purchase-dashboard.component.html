@@ -1,0 +1,327 @@
+<div class="flex flex-col gap-5">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'Purchase' }, { label: 'Purchase Dashboard' }]" />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Purchase Dashboard</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">Committed spend, supplier mix and receipt status.</p>
+    </div>
+    <div class="segmented">
+      @for (option of ranges; track option.key) {
+        <button type="button" class="segmented-btn" [class.segmented-btn-active]="range() === option.key" (click)="setRange(option.key)">
+          {{ option.label }}
+        </button>
+      }
+    </div>
+  </div>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading dashboard...</span>
+      </div>
+    }
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn-secondary" (click)="load()">Retry</button>
+      </div>
+    }
+    @case ('ready') {
+      @if (data(); as d) {
+        <!-- Cards -->
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div class="theme-card stat-card bg-brand! p-4 text-on-brand">
+            <div class="flex items-center gap-3">
+              <span class="stat-icon bg-white/15 text-white"><mat-icon>payments</mat-icon></span>
+              <div class="flex flex-col">
+                <span class="text-xs font-medium uppercase tracking-wide text-white/70">Total Purchase</span>
+                <span class="text-2xl font-bold leading-tight">{{ compact(d.summary.totalPurchase) }}</span>
+                <span class="text-[11px] text-white/60">{{ d.summary.committedOrderCount }} committed order(s)</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="theme-card stat-card bg-white p-4 dark:bg-gray-900">
+            <div class="flex items-center gap-3">
+              <span class="stat-icon bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300"><mat-icon>calendar_month</mat-icon></span>
+              <div class="flex flex-col">
+                <span class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">This Month</span>
+                <span class="text-2xl font-bold leading-tight">{{ compact(d.summary.currentMonthPurchase) }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="theme-card stat-card bg-white p-4 dark:bg-gray-900">
+            <div class="flex items-center gap-3">
+              <span class="stat-icon bg-amber-100 text-amber-600 dark:bg-amber-900/40 dark:text-amber-300"><mat-icon>pending_actions</mat-icon></span>
+              <div class="flex flex-col">
+                <span class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Pending Approval</span>
+                <span class="text-2xl font-bold leading-tight">{{ d.summary.pendingApprovalOrders }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="theme-card stat-card bg-white p-4 dark:bg-gray-900">
+            <div class="flex items-center gap-3">
+              <span class="stat-icon bg-purple-100 text-purple-600 dark:bg-purple-900/40 dark:text-purple-300"><mat-icon>verified</mat-icon></span>
+              <div class="flex flex-col">
+                <span class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Approved Orders</span>
+                <span class="text-2xl font-bold leading-tight">{{ d.summary.approvedOrders }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="theme-card stat-card bg-white p-4 dark:bg-gray-900">
+            <div class="flex items-center gap-3">
+              <span class="stat-icon bg-orange-100 text-orange-600 dark:bg-orange-900/40 dark:text-orange-300"><mat-icon>local_shipping</mat-icon></span>
+              <div class="flex flex-col">
+                <span class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Awaiting Receipt</span>
+                <span class="text-2xl font-bold leading-tight">{{ d.summary.awaitingReceiptOrders }}</span>
+                <span class="text-[11px] text-gray-400">goods still owed</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="theme-card stat-card bg-white p-4 dark:bg-gray-900">
+            <div class="flex items-center gap-3">
+              <span class="stat-icon bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-300"><mat-icon>assignment_return</mat-icon></span>
+              <div class="flex flex-col">
+                <span class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Purchase Returns</span>
+                <span class="text-2xl font-bold leading-tight">{{ compact(d.summary.purchaseReturnValue) }}</span>
+                <span class="text-[11px] text-gray-400">{{ d.summary.purchaseReturnCount }} return(s)</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="theme-card stat-card bg-white p-4 dark:bg-gray-900">
+            <div class="flex items-center gap-3">
+              <span class="stat-icon bg-green-100 text-green-600 dark:bg-green-900/40 dark:text-green-300"><mat-icon>groups</mat-icon></span>
+              <div class="flex flex-col">
+                <span class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Active Suppliers</span>
+                <span class="text-2xl font-bold leading-tight">{{ d.summary.activeSuppliers }}</span>
+              </div>
+            </div>
+          </div>
+
+          <a class="theme-card stat-card bg-white p-4 dark:bg-gray-900" routerLink="/purchase/invoices">
+            <div class="flex items-center gap-3">
+              <span class="stat-icon bg-rose-100 text-rose-600 dark:bg-rose-900/40 dark:text-rose-300"><mat-icon>account_balance</mat-icon></span>
+              <div class="flex flex-col">
+                <span class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Outstanding to Suppliers</span>
+                <span class="text-2xl font-bold leading-tight">{{ compact(d.summary.supplierOutstanding) }}</span>
+                <span class="text-[11px] text-gray-400">
+                  {{ d.summary.outstandingInvoiceCount }} unpaid invoice(s)
+                  @if (d.summary.supplierOverdue > 0) {
+                    <span class="font-medium text-red-600 dark:text-red-400">&middot; {{ compact(d.summary.supplierOverdue) }} overdue</span>
+                  }
+                </span>
+              </div>
+            </div>
+          </a>
+        </div>
+
+        <!-- Trend + supplier mix -->
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <div class="theme-card bg-white p-5 dark:bg-gray-900 lg:col-span-2">
+            <h2 class="text-section-heading mb-4 flex items-center gap-2">
+              <mat-icon class="text-accent">trending_up</mat-icon>
+              Monthly purchase trend
+            </h2>
+            @if (d.trend.length === 0) {
+              <p class="py-8 text-center text-sm text-gray-500 dark:text-gray-400">No committed purchases in this period.</p>
+            } @else {
+              <div class="relative flex h-64 gap-2 pt-2">
+                <div class="flex h-full flex-col justify-between pb-6 text-right">
+                  @for (label of trendAxis(); track $index) {
+                    <span class="text-xs text-gray-400 dark:text-gray-600">{{ compact(label) }}</span>
+                  }
+                </div>
+                <div class="relative flex flex-1 items-end justify-between gap-2 border-l border-gray-100 pb-6 dark:border-gray-800">
+                  @for (label of trendAxis(); track $index; let i = $index) {
+                    <div class="pointer-events-none absolute left-0 right-0 border-t border-gray-100 dark:border-gray-800" [style.bottom.%]="(4 - i) * 20"></div>
+                  }
+                  @for (point of d.trend; track point.month) {
+                    <div class="group relative flex h-full flex-1 flex-col items-center justify-end">
+                      <span class="mb-1 text-xs font-medium text-gray-600 opacity-0 transition-opacity group-hover:opacity-100 dark:text-gray-300">
+                        {{ compact(point.value) }}
+                      </span>
+                      <div class="chart-bar-vertical w-full max-w-10 rounded-t" [style.height]="barHeight(point.value)"></div>
+                      <span class="absolute -bottom-6 text-xs text-gray-500 dark:text-gray-400">{{ point.month }}</span>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-4 flex items-center gap-2">
+              <mat-icon class="text-accent">donut_large</mat-icon>
+              Supplier mix
+            </h2>
+            @if (supplierSegments().length === 0) {
+              <p class="py-8 text-center text-sm text-gray-500 dark:text-gray-400">No supplier spend in this period.</p>
+            } @else {
+              <div class="flex flex-col items-center gap-4">
+                <div class="relative h-40 w-40 shrink-0">
+                  <svg class="h-full w-full -rotate-90" viewBox="0 0 100 100">
+                    <circle cx="50" cy="50" r="40" fill="none" stroke="currentColor" stroke-width="16" class="text-gray-100 dark:text-gray-800" />
+                    @for (segment of supplierSegments(); track segment.name) {
+                      <circle
+                        cx="50" cy="50" r="40" fill="none"
+                        [attr.stroke]="segment.color"
+                        stroke-width="16"
+                        [attr.stroke-dasharray]="segment.dashArray"
+                        [attr.stroke-dashoffset]="segment.dashOffset"
+                      />
+                    }
+                  </svg>
+                  <div class="absolute inset-0 flex flex-col items-center justify-center">
+                    <span class="text-xl font-bold text-gray-900 dark:text-gray-100">{{ compact(supplierTotal()) }}</span>
+                    <span class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Total</span>
+                  </div>
+                </div>
+                <div class="flex w-full flex-col gap-1.5">
+                  @for (segment of supplierSegments(); track segment.name) {
+                    <div class="flex items-center justify-between gap-2 text-sm">
+                      <div class="flex min-w-0 items-center gap-2">
+                        <span class="h-2.5 w-2.5 shrink-0 rounded-full" [style.background-color]="segment.color"></span>
+                        <span class="truncate text-gray-700 dark:text-gray-300">{{ segment.name }}</span>
+                      </div>
+                      <span class="shrink-0 font-semibold text-gray-900 dark:text-gray-100">{{ segment.percent }}%</span>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+
+        <!-- Category / warehouse / product -->
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-4">Purchase by category</h2>
+            @if (d.byCategory.length === 0) {
+              <p class="text-sm text-gray-500 dark:text-gray-400">No data.</p>
+            } @else {
+              <div class="flex flex-col gap-3">
+                @for (row of d.byCategory; track row.categoryName) {
+                  <div class="flex flex-col gap-1">
+                    <div class="flex items-center justify-between text-sm">
+                      <span class="truncate text-gray-700 dark:text-gray-300">{{ row.categoryName }}</span>
+                      <span class="font-medium text-gray-900 dark:text-gray-100">{{ compact(row.value) }}</span>
+                    </div>
+                    <div class="h-2 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                      <div class="chart-bar-h" [style.width]="barWidth(row.value, categoryMax())"></div>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-4">Purchase by warehouse</h2>
+            @if (d.byWarehouse.length === 0) {
+              <p class="text-sm text-gray-500 dark:text-gray-400">No data.</p>
+            } @else {
+              <div class="flex flex-col gap-3">
+                @for (row of d.byWarehouse; track row.warehouseId) {
+                  <div class="flex flex-col gap-1">
+                    <div class="flex items-center justify-between text-sm">
+                      <span class="truncate text-gray-700 dark:text-gray-300">{{ row.warehouseName }}</span>
+                      <span class="font-medium text-gray-900 dark:text-gray-100">{{ compact(row.value) }}</span>
+                    </div>
+                    <div class="h-2 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                      <div class="chart-bar-h" [style.width]="barWidth(row.value, warehouseMax())"></div>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-4">Purchase return trend</h2>
+            @if (d.returnTrend.length === 0) {
+              <p class="py-4 text-sm text-gray-500 dark:text-gray-400">No returns recorded — nothing has been sent back.</p>
+            } @else {
+              <div class="flex flex-col gap-3">
+                @for (row of d.returnTrend; track row.month) {
+                  <div class="flex flex-col gap-1">
+                    <div class="flex items-center justify-between text-sm">
+                      <span class="text-gray-700 dark:text-gray-300">{{ row.month }}</span>
+                      <span class="font-medium text-gray-900 dark:text-gray-100">{{ compact(row.value) }}</span>
+                    </div>
+                    <div class="h-2 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                      <div class="chart-bar-h chart-bar-h-muted" [style.width]="barWidth(row.value, returnMax())"></div>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </div>
+
+        <!-- Top products + PO pipeline -->
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <div class="theme-card bg-white p-5 dark:bg-gray-900 lg:col-span-2">
+            <div class="mb-4 flex items-center justify-between">
+              <h2 class="text-section-heading">Top products by spend</h2>
+              <a class="text-xs font-medium text-accent hover:underline" routerLink="/purchase/products">View all</a>
+            </div>
+            @if (d.byProduct.length === 0) {
+              <p class="text-sm text-gray-500 dark:text-gray-400">No data.</p>
+            } @else {
+              <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                  <thead>
+                    <tr class="border-b border-gray-100 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:text-gray-400">
+                      <th class="pb-2 pr-3 font-medium">Product</th>
+                      <th class="pb-2 pr-3 text-right font-medium">Quantity</th>
+                      <th class="pb-2 text-right font-medium">Value</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of d.byProduct; track row.productId) {
+                      <tr class="border-b border-gray-50 last:border-b-0 dark:border-gray-800/60">
+                        <td class="py-2.5 pr-3">
+                          <div class="flex flex-col">
+                            <span class="font-medium text-gray-900 dark:text-gray-100">{{ row.productName }}</span>
+                            <span class="text-xs text-gray-500 dark:text-gray-400">{{ row.sku }}</span>
+                          </div>
+                        </td>
+                        <td class="py-2.5 pr-3 text-right">{{ row.quantity }}</td>
+                        <td class="py-2.5 text-right font-medium">{{ compact(row.value) }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </div>
+
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-4">Order pipeline</h2>
+            <div class="flex flex-col gap-2">
+              @for (row of d.statusBreakdown; track row.status) {
+                <div class="flex items-center justify-between rounded-theme bg-gray-50 px-3 py-2 text-sm dark:bg-gray-800/60">
+                  <span class="text-gray-700 dark:text-gray-300">{{ label(row.status) }}</span>
+                  <span class="font-semibold text-gray-900 dark:text-gray-100">{{ row.count }}</span>
+                </div>
+              }
+              @if (d.statusBreakdown.length === 0) {
+                <p class="text-sm text-gray-500 dark:text-gray-400">No purchase orders yet.</p>
+              }
+            </div>
+          </div>
+        </div>
+      }
+    }
+  }
+</div>

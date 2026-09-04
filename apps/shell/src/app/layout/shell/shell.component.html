@@ -1,0 +1,57 @@
+<div class="flex h-screen flex-col">
+  <header class="app-header">
+    <a routerLink="/crm/dashboard" class="flex items-center gap-2 pr-4 text-on-brand no-underline">
+      <app-brand-logo [pixelSize]="28" />
+      <!-- Wordmark yields to the module names when the bar gets tight; the
+           logo alone still identifies the product. -->
+      <span class="brand-wordmark text-lg font-semibold tracking-tight">
+        SAARC<span class="font-normal opacity-90"> Cases</span>
+      </span>
+    </a>
+
+    <app-top-nav class="min-w-0 flex-1" />
+
+    <div class="flex shrink-0 items-center gap-1 pl-3 text-on-brand">
+      <app-theme-customizer />
+      @if (can(P.NOTIFICATION_VIEW)) {
+        <app-notification-bell />
+      }
+
+      <!-- Account menu. The name and sign-out used to sit loose in the bar and
+           cost it roughly 120px it did not have. -->
+      <button type="button" class="account-trigger" [matMenuTriggerFor]="accountMenu" aria-label="Account menu">
+        <span class="account-avatar">{{ initials() }}</span>
+        <!-- Name yields before the module names do — the avatar and the menu
+             still carry the identity. -->
+        <span class="account-name max-w-32 truncate text-sm">{{ displayName() }}</span>
+        <mat-icon class="account-caret">expand_more</mat-icon>
+      </button>
+
+      <mat-menu #accountMenu="matMenu" xPosition="before">
+        @if (currentUser(); as user) {
+          <div class="flex flex-col px-4 py-3">
+            <span class="text-sm font-medium text-gray-900 dark:text-gray-100">{{ displayName() }}</span>
+            <span class="text-xs text-gray-500 dark:text-gray-400">{{ user.email }}</span>
+          </div>
+          <hr class="my-1 border-gray-100 dark:border-gray-800" />
+        }
+        @if (can(P.NOTIFICATION_VIEW)) {
+          <a mat-menu-item routerLink="/notifications">
+            <mat-icon>notifications</mat-icon>
+            <span>Notifications</span>
+          </a>
+        }
+        <button mat-menu-item type="button" class="text-red-600!" (click)="logout()">
+          <mat-icon class="text-red-600!">logout</mat-icon>
+          <span>Sign out</span>
+        </button>
+      </mat-menu>
+    </div>
+  </header>
+
+  <!-- `isolate` contains page-level z-indexes (Material's sticky table header
+       uses 100) so they can never escape and paint over the app chrome. -->
+  <main class="isolate flex-1 overflow-auto bg-slate-50 p-6 dark:bg-slate-950">
+    <router-outlet />
+  </main>
+</div>

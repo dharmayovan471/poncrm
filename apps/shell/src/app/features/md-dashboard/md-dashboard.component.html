@@ -1,0 +1,564 @@
+<div class="flex flex-col gap-4 print:gap-2">
+  <div class="print:hidden">
+    <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'MD 360° Executive Dashboard' }]" />
+  </div>
+
+  <!-- Header -->
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">MD 360° Executive Dashboard</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">
+        {{ data()?.fyLabel }} · Last updated {{ time(lastUpdated()) }}
+      </p>
+    </div>
+    <div class="flex items-center gap-2 print:hidden">
+      <button type="button" class="btn-secondary" [disabled]="refreshing()" (click)="refresh()">
+        @if (refreshing()) { <mat-spinner diameter="16" /> } @else { <mat-icon>refresh</mat-icon> }
+        Refresh
+      </button>
+      <button type="button" class="btn-secondary" (click)="exportCsv()">
+        <mat-icon>download</mat-icon>
+        Export CSV
+      </button>
+      <button type="button" class="btn-secondary" (click)="print()">
+        <mat-icon>print</mat-icon>
+        Print
+      </button>
+    </div>
+  </div>
+
+  <!-- Global filter bar -->
+  <div class="theme-card flex flex-wrap items-end gap-3 bg-white p-4 dark:bg-gray-900 print:hidden">
+    <div>
+      <label class="form-label" for="range">Period</label>
+      <select id="range" class="form-select form-select-sm" [ngModel]="range()" (ngModelChange)="range.set($event); onFilterChange()">
+        @for (option of rangePresets; track option.code) {
+          <option [value]="option.code">{{ option.label }}</option>
+        }
+      </select>
+    </div>
+    @if (range() === 'CUSTOM') {
+      <div>
+        <label class="form-label" for="customFrom">From</label>
+        <input id="customFrom" type="date" class="form-input" [ngModel]="customFrom()" (ngModelChange)="customFrom.set($event); onFilterChange()" />
+      </div>
+      <div>
+        <label class="form-label" for="customTo">To</label>
+        <input id="customTo" type="date" class="form-input" [ngModel]="customTo()" (ngModelChange)="customTo.set($event); onFilterChange()" />
+      </div>
+    }
+    <div>
+      <label class="form-label" for="warehouseFilter">Warehouse</label>
+      <select id="warehouseFilter" class="form-select form-select-sm" [ngModel]="warehouseId()" (ngModelChange)="warehouseId.set($event); onFilterChange()">
+        <option value="">All warehouses</option>
+        @for (w of warehouses(); track w.id) {
+          <option [value]="w.id">{{ w.name }}</option>
+        }
+      </select>
+    </div>
+    <div>
+      <label class="form-label" for="teamFilter">Sales Team</label>
+      <select id="teamFilter" class="form-select form-select-sm" [ngModel]="salesTeamId()" (ngModelChange)="salesTeamId.set($event); onFilterChange()">
+        <option value="">All teams</option>
+        @for (t of salesTeams(); track t.id) {
+          <option [value]="t.id">{{ t.name }}</option>
+        }
+      </select>
+    </div>
+    <div>
+      <label class="form-label" for="ownerFilter">Salesperson</label>
+      <select id="ownerFilter" class="form-select form-select-sm" [ngModel]="assignedTo()" (ngModelChange)="assignedTo.set($event); onFilterChange()">
+        <option value="">Everyone</option>
+        @for (u of users(); track u.id) {
+          <option [value]="u.id">{{ u.firstName }} {{ u.lastName }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-24">
+        <mat-spinner diameter="36" />
+        <span>Loading the executive dashboard...</span>
+      </div>
+    }
+    @case ('error') {
+      <div class="theme-card flex items-center gap-2 border-l-4 border-red-500 bg-white p-4 text-red-600 dark:bg-gray-900 dark:text-red-400">
+        <mat-icon>error_outline</mat-icon>
+        <span>{{ errorMessage() }}</span>
+      </div>
+    }
+    @case ('ready') {
+      @if (data(); as d) {
+        <!-- ================= EXECUTIVE KPI CARDS ================= -->
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <button type="button" class="theme-card cursor-pointer bg-white p-4 text-left dark:bg-gray-900" (click)="navigateTo('/crm/pipeline')">
+            <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Revenue</p>
+            <p class="text-2xl font-semibold tabular-nums">₹{{ d.executiveKpis.revenue.total }}</p>
+            <p class="mt-1 text-xs">
+              @if (d.executiveKpis.revenue.growthPercent === null) {
+                <span class="text-gray-400">no prior period to compare</span>
+              } @else {
+                <span [class]="d.executiveKpis.revenue.growthPercent >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'">
+                  {{ d.executiveKpis.revenue.growthPercent >= 0 ? '+' : '' }}{{ d.executiveKpis.revenue.growthPercent }}%
+                </span>
+                <span class="text-gray-400"> vs previous period</span>
+              }
+            </p>
+          </button>
+
+          <button type="button" class="theme-card cursor-pointer bg-white p-4 text-left dark:bg-gray-900" (click)="navigateTo('/crm/pipeline')">
+            <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Sales</p>
+            <p class="text-2xl font-semibold tabular-nums">{{ d.salesPerformance.kpis.wonDeals }} <span class="text-sm font-normal text-gray-400">won</span></p>
+            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              Avg order ₹{{ d.salesPerformance.kpis.averageOrderValue ?? '—' }} · {{ d.salesPerformance.kpis.conversionRate }}% conversion
+            </p>
+          </button>
+
+          @if (d.executiveKpis.grossProfitApprox; as gp) {
+            <div class="theme-card bg-white p-4 dark:bg-gray-900" title="Revenue minus purchase spend in the same window — not a formal COGS-matched figure.">
+              <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Gross Profit (approx.)</p>
+              <p class="text-2xl font-semibold tabular-nums">₹{{ gp.approxGrossProfit }}</p>
+              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                {{ gp.approxMarginPercent ?? '—' }}% margin · revenue − purchase spend
+              </p>
+            </div>
+          }
+
+          @if (d.executiveKpis.purchase; as p) {
+            <button type="button" class="theme-card cursor-pointer bg-white p-4 text-left dark:bg-gray-900" (click)="navigateTo('/purchase/orders')">
+              <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Purchase</p>
+              <p class="text-2xl font-semibold tabular-nums">₹{{ p.total }}</p>
+              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                {{ p.pendingApprovalOrders }} awaiting approval · ₹{{ p.supplierOutstanding }} owed
+              </p>
+            </button>
+          } @else {
+            <div class="theme-card flex flex-col justify-center bg-white p-4 text-center dark:bg-gray-900">
+              <mat-icon class="mx-auto text-gray-300">lock</mat-icon>
+              <p class="mt-1 text-xs text-gray-400">Purchase — not visible to your role</p>
+            </div>
+          }
+
+          @if (d.executiveKpis.inventory; as inv) {
+            <button type="button" class="theme-card cursor-pointer bg-white p-4 text-left dark:bg-gray-900" (click)="navigateTo('/inventory/stock')">
+              <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Inventory</p>
+              <p class="text-2xl font-semibold tabular-nums">₹{{ inv.stockValue }}</p>
+              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                {{ inv.lowStockCount }} low · {{ inv.outOfStockCount }} out of stock
+              </p>
+            </button>
+          } @else {
+            <div class="theme-card flex flex-col justify-center bg-white p-4 text-center dark:bg-gray-900">
+              <mat-icon class="mx-auto text-gray-300">lock</mat-icon>
+              <p class="mt-1 text-xs text-gray-400">Inventory — not visible to your role</p>
+            </div>
+          }
+
+          <button type="button" class="theme-card cursor-pointer bg-white p-4 text-left dark:bg-gray-900" (click)="navigateTo('/marketing/dashboard')">
+            <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Business Health</p>
+            <p class="text-2xl font-semibold tabular-nums" [class]="healthColour(d.businessHealth.status)">{{ d.businessHealth.score }}<span class="text-sm">/100</span></p>
+            <p class="mt-1 text-xs" [class]="healthColour(d.businessHealth.status)">{{ d.businessHealth.status }}</p>
+          </button>
+
+          <div class="theme-card bg-white p-4 dark:bg-gray-900">
+            <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Alerts</p>
+            <p class="text-2xl font-semibold tabular-nums">{{ d.alerts.length }}</p>
+            <p class="mt-1 text-xs">
+              <span class="text-red-600 dark:text-red-400">{{ alertCount(d, 'CRITICAL') }} critical</span>
+              <span class="text-gray-400"> · </span>
+              <span class="text-amber-600 dark:text-amber-400">{{ alertCount(d, 'WARNING') }} warning</span>
+            </p>
+          </div>
+        </div>
+
+        <!-- ================= REVENUE + SALES + PROFIT ================= -->
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <div class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-2 dark:border-gray-800">
+            <h2 class="text-section-heading">Revenue, Purchase &amp; Gross Profit — {{ d.revenueTrend.fyLabel }}</h2>
+            <div class="flex gap-4 text-xs text-gray-500 dark:text-gray-400">
+              <span>Highest: <strong class="text-gray-700 dark:text-gray-200">{{ d.revenueTrend.highestMonth?.month }}</strong> (₹{{ d.revenueTrend.highestMonth?.revenue }})</span>
+              <span>Lowest: <strong class="text-gray-700 dark:text-gray-200">{{ d.revenueTrend.lowestMonth?.month }}</strong> (₹{{ d.revenueTrend.lowestMonth?.revenue }})</span>
+              <span>Avg/mo: <strong class="text-gray-700 dark:text-gray-200">₹{{ d.revenueTrend.averageMonthlyRevenue }}</strong></span>
+            </div>
+          </div>
+          <div class="flex h-48 items-stretch gap-2">
+            @for (point of d.revenueTrend.currentFy; track point.month) {
+              <div class="flex h-full flex-1 flex-col items-center gap-1">
+                <span class="text-[9px] tabular-nums text-gray-400">{{ point.revenue | number: '1.0-0' }}</span>
+                <div class="relative flex w-full flex-1 items-end gap-0.5">
+                  <div class="w-1/2 rounded-t bg-[var(--app-accent)]" [style.height.%]="percent(point.revenue, trendMax())" title="Revenue"></div>
+                  <div class="w-1/2 rounded-t bg-gray-300 dark:bg-gray-600" [style.height.%]="percent(point.purchase, trendMax())" title="Purchase"></div>
+                </div>
+                <span class="text-[9px] text-gray-400">{{ point.month.slice(5) }}</span>
+              </div>
+            }
+          </div>
+          <div class="mt-2 flex gap-4 text-[11px] text-gray-500 dark:text-gray-400">
+            <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-[var(--app-accent)]"></span>Revenue</span>
+            <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-gray-300 dark:bg-gray-600"></span>Purchase</span>
+          </div>
+        </div>
+
+        <!-- ================= SALES PERFORMANCE ================= -->
+        <div class="grid grid-cols-1 gap-4 xl:grid-cols-3">
+          <div class="theme-card bg-white p-5 dark:bg-gray-900 xl:col-span-2">
+            <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Sales Funnel</h2>
+            @if (d.salesPerformance.funnel.length === 0) {
+              <p class="py-8 text-center text-sm text-gray-500 dark:text-gray-400">No pipeline activity in this window.</p>
+            } @else {
+              <div class="flex flex-col gap-2">
+                @for (stage of d.salesPerformance.funnel; track stage.stage) {
+                  <div class="flex items-center gap-3">
+                    <span class="w-36 shrink-0 truncate text-xs text-gray-600 dark:text-gray-300">{{ stage.stage }}</span>
+                    <span class="h-3 flex-1 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                      <span
+                        class="block h-full rounded-full bg-[var(--app-accent)]"
+                        [style.width.%]="percent(stage.count, d.salesPerformance.funnel[0].count)"
+                      ></span>
+                    </span>
+                    <span class="w-10 text-right text-xs tabular-nums">{{ stage.count }}</span>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-3 border-b border-gray-100 pb-2 dark:border-gray-800">Salesperson Leaderboard</h2>
+            @if (d.salesPerformance.leaderboard.length === 0) {
+              <p class="py-8 text-center text-sm text-gray-500 dark:text-gray-400">No deals in this window.</p>
+            } @else {
+              <div class="flex flex-col gap-3">
+                @for (row of d.salesPerformance.leaderboard.slice(0, 6); track row.owner) {
+                  <div class="flex items-center justify-between text-sm">
+                    <span class="font-medium">{{ row.owner }}</span>
+                    <span class="text-right">
+                      <span class="tabular-nums text-green-700 dark:text-green-400">₹{{ row.wonValue }}</span>
+                      <span class="text-[11px] text-gray-400"> · {{ row.won }}W/{{ row.lost }}L</span>
+                    </span>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </div>
+
+        <!-- ================= CRM + MARKETING ================= -->
+        <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <div class="mb-3 flex items-center justify-between border-b border-gray-100 pb-2 dark:border-gray-800">
+              <h2 class="text-section-heading">CRM 360</h2>
+              <button type="button" class="text-xs font-medium text-[var(--app-accent)]" (click)="navigateTo('/crm/dashboard')">Open →</button>
+            </div>
+            @if (can('crm')) {
+              <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <div><p class="text-xl font-semibold tabular-nums">{{ d.crm.kpis?.totalLeads ?? 0 }}</p><p class="text-[11px] text-gray-500 dark:text-gray-400">Total Leads</p></div>
+                <div><p class="text-xl font-semibold tabular-nums">{{ d.crm.kpis?.hotLeads ?? 0 }}</p><p class="text-[11px] text-gray-500 dark:text-gray-400">Hot Leads</p></div>
+                <div><p class="text-xl font-semibold tabular-nums">{{ d.crm.kpis?.qualifiedLeads ?? 0 }}</p><p class="text-[11px] text-gray-500 dark:text-gray-400">Qualified</p></div>
+                <div><p class="text-xl font-semibold tabular-nums">{{ d.crm.kpis?.overdueFollowUps ?? 0 }}</p><p class="text-[11px] text-gray-500 dark:text-gray-400">Overdue Follow-ups</p></div>
+                <div><p class="text-xl font-semibold tabular-nums">{{ d.crm.kpis?.openOpportunities ?? 0 }}</p><p class="text-[11px] text-gray-500 dark:text-gray-400">Open Deals</p></div>
+                <div><p class="text-xl font-semibold tabular-nums text-[var(--app-accent)]">₹{{ d.crm.kpis?.pipelineValue ?? 0 }}</p><p class="text-[11px] text-gray-500 dark:text-gray-400">Pipeline Value</p></div>
+              </div>
+            } @else {
+              <p class="py-6 text-center text-sm text-gray-400">CRM is not visible to your role.</p>
+            }
+          </div>
+
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <div class="mb-3 flex items-center justify-between border-b border-gray-100 pb-2 dark:border-gray-800">
+              <h2 class="text-section-heading">Marketing 360</h2>
+              <button type="button" class="text-xs font-medium text-[var(--app-accent)]" (click)="navigateTo('/marketing/dashboard')">Open →</button>
+            </div>
+            @if (can('marketing')) {
+              <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <div><p class="text-xl font-semibold tabular-nums">{{ d.marketing.kpis?.totalCampaigns ?? 0 }}</p><p class="text-[11px] text-gray-500 dark:text-gray-400">Campaigns</p></div>
+                <div><p class="text-xl font-semibold tabular-nums text-[var(--app-accent)]">{{ d.marketing.kpis?.leadsGenerated ?? 0 }}</p><p class="text-[11px] text-gray-500 dark:text-gray-400">Leads Generated</p></div>
+                <div><p class="text-xl font-semibold tabular-nums">{{ d.marketing.kpis?.costPerLead ?? '—' }}</p><p class="text-[11px] text-gray-500 dark:text-gray-400">Cost / Lead</p></div>
+                <div><p class="text-xl font-semibold tabular-nums">₹{{ d.marketing.kpis?.actualSpend ?? 0 }}</p><p class="text-[11px] text-gray-500 dark:text-gray-400">Spend</p></div>
+                <div><p class="text-xl font-semibold tabular-nums">₹{{ d.marketing.kpis?.revenue ?? 0 }}</p><p class="text-[11px] text-gray-500 dark:text-gray-400">Revenue</p></div>
+                <div><p class="text-xl font-semibold tabular-nums">{{ d.marketing.kpis?.roi === null ? '—' : d.marketing.kpis?.roi + '%' }}</p><p class="text-[11px] text-gray-500 dark:text-gray-400">ROI</p></div>
+              </div>
+              @if (d.topCampaigns.length > 0) {
+                <div class="mt-3 border-t border-gray-100 pt-3 dark:border-gray-800">
+                  <p class="mb-1 text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Top Campaign</p>
+                  <p class="text-sm font-medium">{{ d.topCampaigns[0].campaignName }}</p>
+                  <p class="text-xs text-gray-500 dark:text-gray-400">{{ d.topCampaigns[0].leads }} leads · ₹{{ d.topCampaigns[0].spend }} spent</p>
+                </div>
+              }
+            } @else {
+              <p class="py-6 text-center text-sm text-gray-400">Marketing is not visible to your role.</p>
+            }
+          </div>
+        </div>
+
+        <!-- ================= PURCHASE + INVENTORY ================= -->
+        <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <div class="mb-3 flex items-center justify-between border-b border-gray-100 pb-2 dark:border-gray-800">
+              <h2 class="text-section-heading">Purchase 360</h2>
+              <button type="button" class="text-xs font-medium text-[var(--app-accent)]" (click)="navigateTo('/purchase/dashboard')">Open →</button>
+            </div>
+            @if (can('purchase')) {
+              <div class="grid grid-cols-2 gap-3">
+                <div><p class="text-xl font-semibold tabular-nums">₹{{ d.purchase.summary?.totalPurchase }}</p><p class="text-[11px] text-gray-500 dark:text-gray-400">Total Purchase</p></div>
+                <div><p class="text-xl font-semibold tabular-nums">₹{{ d.purchase.summary?.currentMonthPurchase }}</p><p class="text-[11px] text-gray-500 dark:text-gray-400">This Month</p></div>
+                <div><p class="text-xl font-semibold tabular-nums">{{ d.purchase.summary?.pendingApprovalOrders }}</p><p class="text-[11px] text-gray-500 dark:text-gray-400">Pending POs</p></div>
+                <div><p class="text-xl font-semibold tabular-nums text-red-600 dark:text-red-400">₹{{ d.purchase.summary?.supplierOverdue }}</p><p class="text-[11px] text-gray-500 dark:text-gray-400">Overdue Payable</p></div>
+              </div>
+            } @else {
+              <p class="py-6 text-center text-sm text-gray-400">Purchase is not visible to your role.</p>
+            }
+          </div>
+
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <div class="mb-3 flex items-center justify-between border-b border-gray-100 pb-2 dark:border-gray-800">
+              <h2 class="text-section-heading">Inventory 360</h2>
+              <button type="button" class="text-xs font-medium text-[var(--app-accent)]" (click)="navigateTo('/inventory/dashboard')">Open →</button>
+            </div>
+            @if (can('inventory')) {
+              <div class="grid grid-cols-2 gap-3">
+                <div><p class="text-xl font-semibold tabular-nums">₹{{ d.inventory.summary?.totalStockValue }}</p><p class="text-[11px] text-gray-500 dark:text-gray-400">Stock Value</p></div>
+                <div><p class="text-xl font-semibold tabular-nums">{{ d.inventory.summary?.activeProducts }}</p><p class="text-[11px] text-gray-500 dark:text-gray-400">Products</p></div>
+                <div><p class="text-xl font-semibold tabular-nums text-amber-600 dark:text-amber-400">{{ d.inventory.summary?.lowStockCount }}</p><p class="text-[11px] text-gray-500 dark:text-gray-400">Low Stock</p></div>
+                <div><p class="text-xl font-semibold tabular-nums text-red-600 dark:text-red-400">{{ d.inventory.summary?.outOfStockCount }}</p><p class="text-[11px] text-gray-500 dark:text-gray-400">Out of Stock</p></div>
+              </div>
+              <div class="mt-2 flex items-center justify-between border-t border-gray-100 pt-2 text-xs dark:border-gray-800">
+                <span class="text-gray-500 dark:text-gray-400">Dead stock ({{ d.deadStock.sinceDays }}d no movement)</span>
+                <span class="font-medium text-amber-600 dark:text-amber-400">₹{{ d.deadStock.totalValue }} ({{ d.deadStock.totalCount }})</span>
+              </div>
+            } @else {
+              <p class="py-6 text-center text-sm text-gray-400">Inventory is not visible to your role.</p>
+            }
+          </div>
+        </div>
+
+        <!-- ================= WAREHOUSE 360 ================= -->
+        @if (can('inventory') && d.warehouseComparison.length > 0) {
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-3 border-b border-gray-100 pb-2 dark:border-gray-800">Warehouse 360</h2>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm">
+                <thead class="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-700 dark:text-gray-400">
+                  <tr>
+                    <th class="px-2 py-2">Warehouse</th>
+                    <th class="px-2 py-2 text-right">Stock Value</th>
+                    <th class="px-2 py-2 text-right">Quantity</th>
+                    <th class="px-2 py-2 text-right">Low Stock</th>
+                    <th class="px-2 py-2">Utilization</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (w of d.warehouseComparison.slice(0, 10); track w.id) {
+                    <tr class="cursor-pointer border-b border-gray-100 last:border-0 hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800" (click)="navigateTo('/inventory/stock')">
+                      <td class="px-2 py-2 font-medium">{{ w.name }}</td>
+                      <td class="px-2 py-2 text-right tabular-nums">₹{{ w.stockValue }}</td>
+                      <td class="px-2 py-2 text-right tabular-nums">{{ w.quantity }}</td>
+                      <td class="px-2 py-2 text-right tabular-nums">{{ w.lowStockCount }}</td>
+                      <td class="px-2 py-2">
+                        @if (w.utilizationPercent === null) {
+                          <span class="text-xs text-gray-400">not tracked</span>
+                        } @else {
+                          <span class="flex items-center gap-2">
+                            <span class="h-1.5 w-20 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                              <span class="block h-full rounded-full bg-[var(--app-accent)]" [style.width.%]="w.utilizationPercent"></span>
+                            </span>
+                            <span class="text-xs tabular-nums">{{ w.utilizationPercent }}%</span>
+                          </span>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
+
+        <!-- ================= PAYABLES ================= -->
+        @if (can('purchase')) {
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <div class="mb-3 flex items-center justify-between border-b border-gray-100 pb-2 dark:border-gray-800">
+              <h2 class="text-section-heading">Payables</h2>
+              <button type="button" class="text-xs font-medium text-[var(--app-accent)]" (click)="navigateTo('/purchase/invoices')">Open →</button>
+            </div>
+            <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div><p class="text-xl font-semibold tabular-nums">₹{{ d.payables.total }}</p><p class="text-[11px] text-gray-500 dark:text-gray-400">Total Payable</p></div>
+              <div><p class="text-xl font-semibold tabular-nums text-red-600 dark:text-red-400">₹{{ d.payables.overdue }}</p><p class="text-[11px] text-gray-500 dark:text-gray-400">Overdue</p></div>
+              <div><p class="text-xl font-semibold tabular-nums">{{ d.payables.invoiceCount }}</p><p class="text-[11px] text-gray-500 dark:text-gray-400">Open Invoices</p></div>
+              <div><p class="text-xl font-semibold tabular-nums">₹{{ d.payables.aging?.current }}</p><p class="text-[11px] text-gray-500 dark:text-gray-400">Current</p></div>
+            </div>
+            <div class="mt-4 grid grid-cols-4 gap-2 border-t border-gray-100 pt-3 text-center text-xs dark:border-gray-800">
+              <div><p class="text-gray-500 dark:text-gray-400">0-30d</p><p class="font-medium tabular-nums">₹{{ d.payables.aging?.d0to30 }}</p></div>
+              <div><p class="text-gray-500 dark:text-gray-400">31-60d</p><p class="font-medium tabular-nums">₹{{ d.payables.aging?.d31to60 }}</p></div>
+              <div><p class="text-gray-500 dark:text-gray-400">61-90d</p><p class="font-medium tabular-nums">₹{{ d.payables.aging?.d61to90 }}</p></div>
+              <div><p class="text-red-600 dark:text-red-400">90d+</p><p class="font-medium tabular-nums text-red-600 dark:text-red-400">₹{{ d.payables.aging?.d90plus }}</p></div>
+            </div>
+            @if (d.payables.topSuppliers?.length) {
+              <div class="mt-4 border-t border-gray-100 pt-3 dark:border-gray-800">
+                <p class="mb-2 text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Top Outstanding Suppliers</p>
+                <div class="flex flex-col gap-1.5">
+                  @for (s of d.payables.topSuppliers.slice(0, 5); track s.supplierId) {
+                    <div class="flex items-center justify-between text-sm">
+                      <span>{{ s.supplierName }}</span>
+                      <span class="tabular-nums" [class.text-red-600]="hasOverdue(s.overdue)">₹{{ s.outstanding }}</span>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        }
+
+        <!-- ================= ALERTS & ACTION REQUIRED ================= -->
+        <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-3 border-b border-gray-100 pb-2 dark:border-gray-800">Executive Alert Center</h2>
+            @if (d.alerts.length === 0) {
+              <div class="flex flex-col items-center gap-2 py-8 text-gray-400">
+                <mat-icon class="!h-9 !w-9 !text-3xl">check_circle</mat-icon>
+                <p class="text-sm">No alerts. Everything is within normal range.</p>
+              </div>
+            } @else {
+              <div class="flex flex-col gap-2">
+                @for (alert of d.alerts; track alert.message) {
+                  <button
+                    type="button"
+                    class="flex items-start gap-2 rounded-lg border-l-4 p-2.5 text-left text-sm"
+                    [class]="severityClass(alert.severity)"
+                    (click)="navigateTo(alert.route)"
+                  >
+                    <mat-icon class="!h-4 !w-4 !text-base">{{ severityIcon(alert.severity) }}</mat-icon>
+                    <span class="flex-1">{{ alert.message }}</span>
+                  </button>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-3 border-b border-gray-100 pb-2 dark:border-gray-800">Action Required</h2>
+            @if (d.actionCenter.length === 0) {
+              <div class="flex flex-col items-center gap-2 py-8 text-gray-400">
+                <mat-icon class="!h-9 !w-9 !text-3xl">task_alt</mat-icon>
+                <p class="text-sm">Nothing needs your attention right now.</p>
+              </div>
+            } @else {
+              <ol class="flex flex-col gap-2">
+                @for (item of d.actionCenter; track item.message; let i = $index) {
+                  <li>
+                    <button type="button" class="flex w-full items-start gap-2 rounded-lg p-2 text-left text-sm hover:bg-gray-50 dark:hover:bg-gray-800" (click)="navigateTo(item.route)">
+                      <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gray-100 text-[11px] font-semibold text-gray-600 dark:bg-gray-800 dark:text-gray-300">{{ i + 1 }}</span>
+                      <span class="flex-1">{{ item.message }}</span>
+                    </button>
+                  </li>
+                }
+              </ol>
+            }
+          </div>
+        </div>
+
+        <!-- ================= TOP 10 ================= -->
+        <div class="grid grid-cols-1 gap-4 xl:grid-cols-3">
+          @if (can('crm')) {
+            <div class="theme-card bg-white p-5 dark:bg-gray-900">
+              <h2 class="text-section-heading mb-3 border-b border-gray-100 pb-2 dark:border-gray-800">Top 10 Customers</h2>
+              @if (d.topCustomers.length === 0) {
+                <p class="py-6 text-center text-sm text-gray-400">No revenue attributed to a customer yet.</p>
+              } @else {
+                <div class="flex flex-col gap-1.5">
+                  @for (c of d.topCustomers; track c.customerId) {
+                    <div class="flex items-center justify-between text-sm">
+                      <span class="truncate">{{ c.customerName }}</span>
+                      <span class="tabular-nums text-[var(--app-accent)]">₹{{ c.revenue }}</span>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          }
+
+          @if (can('purchase')) {
+            <div class="theme-card bg-white p-5 dark:bg-gray-900">
+              <h2 class="text-section-heading mb-3 border-b border-gray-100 pb-2 dark:border-gray-800">Top 10 Suppliers</h2>
+              @if (d.topSuppliers.length === 0) {
+                <p class="py-6 text-center text-sm text-gray-400">No purchase activity in this window.</p>
+              } @else {
+                <div class="flex flex-col gap-1.5">
+                  @for (s of d.topSuppliers; track s.supplierId) {
+                    <div class="flex items-center justify-between text-sm">
+                      <span class="truncate">{{ s.supplierName }}</span>
+                      <span class="tabular-nums">₹{{ s.purchase }}</span>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          }
+
+          @if (can('marketing')) {
+            <div class="theme-card bg-white p-5 dark:bg-gray-900">
+              <h2 class="text-section-heading mb-3 border-b border-gray-100 pb-2 dark:border-gray-800">Top Campaigns</h2>
+              @if (d.topCampaigns.length === 0) {
+                <p class="py-6 text-center text-sm text-gray-400">No campaigns in this window.</p>
+              } @else {
+                <div class="flex flex-col gap-1.5">
+                  @for (c of d.topCampaigns.slice(0, 10); track c.campaignNumber) {
+                    <div class="flex items-center justify-between text-sm">
+                      <span class="truncate">{{ c.campaignName }}</span>
+                      <span class="tabular-nums text-[var(--app-accent)]">{{ c.leads }} leads</span>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        <!-- ================= BUSINESS HEALTH SCORE ================= -->
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Business Health Score</h2>
+          <div class="flex flex-wrap items-center gap-8">
+            <div class="text-center">
+              <p class="text-5xl font-bold tabular-nums" [class]="healthColour(d.businessHealth.status)">{{ d.businessHealth.score }}</p>
+              <p class="text-sm font-medium" [class]="healthColour(d.businessHealth.status)">{{ d.businessHealth.status }}</p>
+            </div>
+            <div class="flex-1 min-w-64">
+              <p class="mb-2 text-xs text-gray-500 dark:text-gray-400">
+                Weighted from the components this system can measure today — a component with no real data behind it is left out of the score entirely, rather than guessed at.
+              </p>
+              <div class="flex flex-col gap-2">
+                @for (c of d.businessHealth.components; track c.key) {
+                  <div class="flex items-center gap-3">
+                    <span class="w-44 shrink-0 truncate text-xs text-gray-600 dark:text-gray-300">{{ c.label }} <span class="text-gray-400">({{ c.weight }}%)</span></span>
+                    <span class="h-2 flex-1 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                      <span class="block h-full rounded-full bg-[var(--app-accent)]" [style.width.%]="c.score"></span>
+                    </span>
+                    <span class="w-10 text-right text-xs tabular-nums">{{ c.score | number: '1.0-0' }}</span>
+                  </div>
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= NOT YET AVAILABLE ================= -->
+        <div class="theme-card bg-white p-5 dark:bg-gray-900 print:hidden">
+          <h2 class="text-section-heading mb-3 border-b border-gray-100 pb-2 dark:border-gray-800">Not Yet Tracked</h2>
+          <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">
+            These sections have no underlying module in this system yet, so no figures are shown for them — an untracked module reading "₹0" would be a false statement, not an honest gap.
+          </p>
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            @for (entry of d.notAvailable | keyvalue; track entry.key) {
+              <div class="rounded-lg border border-dashed border-gray-300 p-3 dark:border-gray-700">
+                <p class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ label(entry.key) }}</p>
+                <p class="mt-1 text-xs text-gray-400">{{ entry.value }}</p>
+              </div>
+            }
+          </div>
+        </div>
+      }
+    }
+  }
+</div>

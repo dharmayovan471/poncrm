@@ -1,0 +1,86 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'CRM' }, { label: 'Question Templates' }]" />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Question Templates</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">Requirement questions loaded automatically by Product Type, or overridden per specific product.</p>
+    </div>
+    @if (can(P.PRODUCT_QUESTION_TEMPLATE_MANAGE)) {
+      <button class="btn-primary" type="button" (click)="createTemplate()">
+        <mat-icon>add</mat-icon>
+        New Template
+      </button>
+    }
+  </div>
+
+  <div class="theme-card flex flex-col gap-3 bg-white p-4 dark:bg-gray-900 lg:flex-row lg:items-center lg:justify-between">
+    <label class="form-field-icon w-full lg:w-80">
+      <mat-icon>search</mat-icon>
+      <input
+        type="search"
+        class="form-input"
+        placeholder="Search by template name..."
+        [value]="searchTerm()"
+        (input)="onSearchInput($any($event.target).value)"
+      />
+    </label>
+
+    <select
+      class="form-select form-select-sm w-auto"
+      aria-label="Filter by product"
+      [value]="productId()"
+      (change)="productId.set($any($event.target).value); onFilterChange()"
+    >
+      <option value="">Product: All</option>
+      @for (p of products(); track p.id) {
+        <option [value]="p.id">{{ p.productName }}</option>
+      }
+    </select>
+  </div>
+
+  <app-data-table
+    [columns]="columns"
+    [rows]="rows()"
+    [loading]="loading()"
+    [total]="total()"
+    [page]="page()"
+    [pageSize]="pageSize()"
+    [rowClickable]="true"
+    emptyIcon="quiz"
+    emptyMessage="No question templates yet — create one for a Product Type or a specific product."
+    (pageChange)="onPageChange($event)"
+    (rowClick)="onRowClick($event)"
+  >
+    <ng-template appDataTableCell="appliesTo" let-row>
+      <span class="text-sm">{{ appliesTo(row) }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="questionCount" let-row>
+      {{ row.questionCount ?? 0 }}
+    </ng-template>
+    <ng-template appDataTableCell="isActive" let-row>
+      @if (row.isActive) {
+        <span class="rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-700 dark:bg-green-900/40 dark:text-green-300">Active</span>
+      } @else {
+        <span class="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">Inactive</span>
+      }
+    </ng-template>
+    <ng-template appDataTableCell="actions" let-row>
+      <button mat-icon-button type="button" class="row-action" [matMenuTriggerFor]="rowMenu" (click)="$event.stopPropagation()" aria-label="Row actions">
+        <mat-icon>more_vert</mat-icon>
+      </button>
+      <mat-menu #rowMenu="matMenu">
+        <button mat-menu-item type="button" (click)="onRowClick(row)">
+          <mat-icon>edit</mat-icon>
+          <span>Edit</span>
+        </button>
+        @if (can(P.PRODUCT_QUESTION_TEMPLATE_MANAGE)) {
+          <button mat-menu-item type="button" class="text-red-600!" (click)="deleteTemplate(row, $event)">
+            <mat-icon class="text-red-600!">delete</mat-icon>
+            <span>Delete</span>
+          </button>
+        }
+      </mat-menu>
+    </ng-template>
+  </app-data-table>
+</div>

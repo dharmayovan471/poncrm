@@ -1,0 +1,304 @@
+<div class="flex flex-col gap-5">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'Inventory' }, { label: 'Stock Dashboard' }]" />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Stock Dashboard</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">What is on hand, what it is worth, and what is moving.</p>
+    </div>
+    <select
+      class="form-select form-select-sm w-auto"
+      aria-label="Filter by warehouse"
+      [value]="warehouseId()"
+      (change)="onWarehouseChange($any($event.target).value)"
+    >
+      <option value="">All warehouses</option>
+      @for (warehouse of warehouses(); track warehouse.id) {
+        <option [value]="warehouse.id">{{ warehouse.name }}</option>
+      }
+    </select>
+  </div>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading dashboard...</span>
+      </div>
+    }
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn-secondary" (click)="load()">Retry</button>
+      </div>
+    }
+    @case ('ready') {
+      @if (data(); as d) {
+        <!-- Cards -->
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div class="theme-card stat-card bg-brand! p-4 text-on-brand">
+            <div class="flex items-center gap-3">
+              <span class="stat-icon bg-white/15 text-white"><mat-icon>account_balance_wallet</mat-icon></span>
+              <div class="flex flex-col">
+                <span class="text-xs font-medium uppercase tracking-wide text-white/70">Total Stock Value</span>
+                <span class="text-2xl font-bold leading-tight">{{ compact(d.summary.totalStockValue) }}</span>
+                <span class="text-[11px] text-white/60">at weighted-average cost</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="theme-card stat-card bg-white p-4 dark:bg-gray-900">
+            <div class="flex items-center gap-3">
+              <span class="stat-icon bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300"><mat-icon>inventory_2</mat-icon></span>
+              <div class="flex flex-col">
+                <span class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Quantity On Hand</span>
+                <span class="text-2xl font-bold leading-tight">{{ compact(d.summary.totalQuantityOnHand) }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="theme-card stat-card bg-white p-4 dark:bg-gray-900">
+            <div class="flex items-center gap-3">
+              <span class="stat-icon bg-purple-100 text-purple-600 dark:bg-purple-900/40 dark:text-purple-300"><mat-icon>category</mat-icon></span>
+              <div class="flex flex-col">
+                <span class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Active Products</span>
+                <span class="text-2xl font-bold leading-tight">{{ d.summary.activeProducts }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="theme-card stat-card bg-white p-4 dark:bg-gray-900">
+            <div class="flex items-center gap-3">
+              <span class="stat-icon bg-green-100 text-green-600 dark:bg-green-900/40 dark:text-green-300"><mat-icon>warehouse</mat-icon></span>
+              <div class="flex flex-col">
+                <span class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Warehouses</span>
+                <span class="text-2xl font-bold leading-tight">{{ d.summary.warehouseCount }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="theme-card stat-card bg-white p-4 dark:bg-gray-900">
+            <div class="flex items-center gap-3">
+              <span class="stat-icon bg-amber-100 text-amber-600 dark:bg-amber-900/40 dark:text-amber-300"><mat-icon>warning</mat-icon></span>
+              <div class="flex flex-col">
+                <span class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">At / Below Reorder</span>
+                <span class="text-2xl font-bold leading-tight">{{ d.summary.lowStockCount }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="theme-card stat-card bg-white p-4 dark:bg-gray-900">
+            <div class="flex items-center gap-3">
+              <span class="stat-icon bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-300"><mat-icon>remove_shopping_cart</mat-icon></span>
+              <div class="flex flex-col">
+                <span class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Out Of Stock</span>
+                <span class="text-2xl font-bold leading-tight">{{ d.summary.outOfStockCount }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Data-integrity check, not a business metric: this must always be zero. -->
+          <div
+            class="theme-card stat-card bg-white p-4 dark:bg-gray-900"
+            [class.border-l-4]="d.summary.negativeStockCount > 0"
+            [class.border-red-500]="d.summary.negativeStockCount > 0"
+          >
+            <div class="flex items-center gap-3">
+              <span
+                class="stat-icon"
+                [class]="d.summary.negativeStockCount > 0 ? 'bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-300' : 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400'"
+              >
+                <mat-icon>{{ d.summary.negativeStockCount > 0 ? 'error' : 'verified_user' }}</mat-icon>
+              </span>
+              <div class="flex flex-col">
+                <span class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Negative Balances</span>
+                <span class="text-2xl font-bold leading-tight">{{ d.summary.negativeStockCount }}</span>
+                <span class="text-[11px] text-gray-400">integrity check — expected 0</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="theme-card flex flex-col justify-center bg-white p-4 dark:bg-gray-900">
+            <span class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Reserved &amp; expiring</span>
+            <span class="mt-1 text-sm text-gray-400">Not available</span>
+            <span class="mt-1 text-[11px] leading-snug text-gray-400">
+              Reservation and per-batch expiry balances arrive with the sales and batch phases.
+            </span>
+          </div>
+        </div>
+
+        <!-- Movement + category value -->
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <div class="theme-card bg-white p-5 dark:bg-gray-900 lg:col-span-2">
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-section-heading flex items-center gap-2">
+                <mat-icon class="text-accent">swap_vert</mat-icon>
+                Stock movement
+              </h2>
+              <div class="flex items-center gap-4 text-xs">
+                <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-green-500"></span>In</span>
+                <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-red-400"></span>Out</span>
+              </div>
+            </div>
+            @if (d.movementTrend.length === 0) {
+              <p class="py-8 text-center text-sm text-gray-500 dark:text-gray-400">No stock movements recorded yet.</p>
+            } @else {
+              <div class="flex h-56 items-end justify-around gap-3 border-b border-gray-100 pb-6 dark:border-gray-800">
+                @for (point of d.movementTrend; track point.month) {
+                  <div class="group relative flex h-full flex-1 items-end justify-center gap-1">
+                    <div class="flex h-full w-full max-w-6 items-end" [title]="'In: ' + point.inQuantity">
+                      <div class="w-full rounded-t bg-green-500" [style.height]="barHeight(point.inQuantity)"></div>
+                    </div>
+                    <div class="flex h-full w-full max-w-6 items-end" [title]="'Out: ' + point.outQuantity">
+                      <div class="w-full rounded-t bg-red-400" [style.height]="barHeight(point.outQuantity)"></div>
+                    </div>
+                    <span class="absolute -bottom-6 text-xs text-gray-500 dark:text-gray-400">{{ point.month }}</span>
+                  </div>
+                }
+              </div>
+            }
+
+            @if (d.movementByType.length > 0) {
+              <div class="mt-8 flex flex-col gap-2">
+                <h3 class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">By transaction type</h3>
+                @for (row of d.movementByType; track row.txnType) {
+                  <div class="flex items-center justify-between rounded-theme bg-gray-50 px-3 py-2 text-sm dark:bg-gray-800/60">
+                    <span class="text-gray-700 dark:text-gray-300">{{ label(row.txnType) }}</span>
+                    <span class="flex items-center gap-4">
+                      @if (row.inQuantity > 0) {
+                        <span class="font-medium text-green-700 dark:text-green-400">+{{ row.inQuantity }}</span>
+                      }
+                      @if (row.outQuantity > 0) {
+                        <span class="font-medium text-red-700 dark:text-red-400">−{{ row.outQuantity }}</span>
+                      }
+                      <span class="text-xs text-gray-400">{{ row.movements }} entry(s)</span>
+                    </span>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-4 flex items-center gap-2">
+              <mat-icon class="text-accent">donut_large</mat-icon>
+              Value by category
+            </h2>
+            @if (categorySegments().length === 0) {
+              <p class="py-8 text-center text-sm text-gray-500 dark:text-gray-400">No stock on hand.</p>
+            } @else {
+              <div class="flex flex-col items-center gap-4">
+                <div class="relative h-40 w-40 shrink-0">
+                  <svg class="h-full w-full -rotate-90" viewBox="0 0 100 100">
+                    <circle cx="50" cy="50" r="40" fill="none" stroke="currentColor" stroke-width="16" class="text-gray-100 dark:text-gray-800" />
+                    @for (segment of categorySegments(); track segment.name) {
+                      <circle
+                        cx="50" cy="50" r="40" fill="none"
+                        [attr.stroke]="segment.color"
+                        stroke-width="16"
+                        [attr.stroke-dasharray]="segment.dashArray"
+                        [attr.stroke-dashoffset]="segment.dashOffset"
+                      />
+                    }
+                  </svg>
+                  <div class="absolute inset-0 flex flex-col items-center justify-center">
+                    <span class="text-xl font-bold text-gray-900 dark:text-gray-100">{{ compact(categoryTotal()) }}</span>
+                    <span class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Total</span>
+                  </div>
+                </div>
+                <div class="flex w-full flex-col gap-1.5">
+                  @for (segment of categorySegments(); track segment.name) {
+                    <div class="flex items-center justify-between gap-2 text-sm">
+                      <div class="flex min-w-0 items-center gap-2">
+                        <span class="h-2.5 w-2.5 shrink-0 rounded-full" [style.background-color]="segment.color"></span>
+                        <span class="truncate text-gray-700 dark:text-gray-300">{{ segment.name }}</span>
+                      </div>
+                      <span class="shrink-0 font-semibold text-gray-900 dark:text-gray-100">{{ segment.percent }}%</span>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+
+        <!-- Warehouse value, movers, reorder list -->
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-4">Value by warehouse</h2>
+            @if (d.byWarehouse.length === 0) {
+              <p class="text-sm text-gray-500 dark:text-gray-400">No stock on hand.</p>
+            } @else {
+              <div class="flex flex-col gap-3">
+                @for (row of d.byWarehouse; track row.warehouseId) {
+                  <div class="flex flex-col gap-1">
+                    <div class="flex items-center justify-between text-sm">
+                      <span class="truncate text-gray-700 dark:text-gray-300">{{ row.warehouseName }}</span>
+                      <span class="font-medium text-gray-900 dark:text-gray-100">{{ compact(row.value) }}</span>
+                    </div>
+                    <div class="h-2 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                      <div class="chart-bar-h" [style.width]="barWidth(row.value, warehouseMax())"></div>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-1">Fast moving</h2>
+            <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">By total quantity moved, in or out.</p>
+            @if (d.ranking.fastMoving.length === 0) {
+              <p class="text-sm text-gray-500 dark:text-gray-400">No movement recorded yet.</p>
+            } @else {
+              <div class="flex flex-col gap-3">
+                @for (row of d.ranking.fastMoving; track row.productId) {
+                  <div class="flex flex-col gap-1">
+                    <div class="flex items-center justify-between text-sm">
+                      <span class="truncate text-gray-700 dark:text-gray-300">{{ row.productName }}</span>
+                      <span class="font-medium text-gray-900 dark:text-gray-100">{{ row.moved }}</span>
+                    </div>
+                    <div class="h-2 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                      <div class="chart-bar-h" [style.width]="barWidth(row.moved, rankMax())"></div>
+                    </div>
+                  </div>
+                }
+              </div>
+              <p class="form-helper mt-3">
+                Ranked among products that moved. Products with no movement at all are dead stock and need a separate report.
+              </p>
+            }
+          </div>
+
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <div class="mb-4 flex items-center justify-between">
+              <h2 class="text-section-heading">Reorder worklist</h2>
+              <a class="text-xs font-medium text-accent hover:underline" routerLink="/inventory/stock">View stock</a>
+            </div>
+            @if (d.lowStock.length === 0) {
+              <p class="text-sm text-gray-500 dark:text-gray-400">Nothing at or below its reorder level.</p>
+            } @else {
+              <div class="flex flex-col gap-2">
+                @for (row of d.lowStock; track row.productId + row.warehouseName) {
+                  <div class="flex items-center justify-between gap-2 rounded-theme bg-amber-50 px-3 py-2 text-sm dark:bg-amber-900/20">
+                    <div class="flex min-w-0 flex-col">
+                      <span class="truncate font-medium text-gray-900 dark:text-gray-100">{{ row.productName }}</span>
+                      <span class="truncate text-xs text-gray-500 dark:text-gray-400">{{ row.warehouseName }}</span>
+                    </div>
+                    <div class="flex shrink-0 flex-col items-end">
+                      <span class="font-semibold text-amber-700 dark:text-amber-400">{{ row.quantity }}</span>
+                      <span class="text-[11px] text-gray-500 dark:text-gray-400">of {{ row.reorderLevel }}</span>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </div>
+      }
+    }
+  }
+</div>
