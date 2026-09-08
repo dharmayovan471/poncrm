@@ -8,6 +8,7 @@ import { customerDivisions, customers, db, leads,
 } from '../db';
 import type { CreateLeadInput, LeadListQuery, UpdateLeadInput } from '@pon/shared';
 import { allocateDocumentNumber } from './document-numbering.service';
+import { refreshPredictionInBackground } from './ai/prediction.service';
 import { assertDivisionSelection, getDivisionCode } from './customer-division.service';
 import { ConflictError, NotFoundError } from '@/lib/http';
 import {
@@ -229,7 +230,7 @@ export async function createLead(tenantId: string, input: CreateLeadInput, creat
   const defaultStatus = await resolveDefaultStatus(tenantId);
   const defaultStage = await resolveDefaultStage(tenantId);
 
-  return db.transaction(async (tx) => {
+  const created = await db.transaction(async (tx) => {
     const leadNumber = await allocateDocumentNumber(tx, tenantId, 'LEAD', { divisionCode });
     const [lead] = await tx
       .insert(leads)
@@ -279,6 +280,12 @@ export async function createLead(tenantId: string, input: CreateLeadInput, creat
     if (!lead) throw new Error('Failed to create lead');
     return lead;
   });
+
+  // After the transaction commits, never inside it: the scorer reads through its
+  // own connection and would not see an uncommitted row.
+  refreshPredictionInBackground(tenantId, 'LEAD', created.id);
+
+  return created;
 }
 
 export async function updateLead(tenantId: string, id: string, input: UpdateLeadInput, updatedBy: string) {
@@ -324,6 +331,12 @@ export async function updateLead(tenantId: string, id: string, input: UpdateLead
     })
     .where(and(eq(leads.id, id), eq(leads.tenantId, tenantId)))
     .returning();
+
+  // Fire-and-forget: an edit changes the inputs a score is built from, so the
+  // stored prediction is refreshed without the caller waiting for it. A failure
+  // here can never fail the edit.
+  refreshPredictionInBackground(tenantId, 'LEAD', id);
+
   return { before: existing, after: updated! };
 }
 

@@ -13,9 +13,9 @@ import {
 
 export const userPreferencesSchema = z.object({
   themeMode: z.enum(THEME_MODES).default('LIGHT'),
-  primaryTheme: z.enum(THEME_PRESET_CODES).default('NAVY'),
-  accentColor: z.enum(ACCENT_COLOR_CODES).default('BLUE'),
-  fontSize: z.enum(FONT_SIZES).default('MEDIUM'),
+  primaryTheme: z.enum(THEME_PRESET_CODES).default('GRAY'),
+  accentColor: z.enum(ACCENT_COLOR_CODES).default('RED'),
+  fontSize: z.enum(FONT_SIZES).default('SMALL'),
   density: z.enum(DENSITIES).default('COMFORTABLE'),
   borderRadius: z.enum(BORDER_RADII).default('ROUNDED'),
   cardStyle: z.enum(CARD_STYLES).default('ELEVATED'),

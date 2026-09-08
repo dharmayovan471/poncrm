@@ -1,13 +1,17 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { Router } from '@angular/router';
-import { LEAD_BEHAVIOURS, type LeadBehaviour } from '@pon/shared';
+import { LEAD_BEHAVIOURS, PERMISSIONS, type LeadBehaviour } from '@pon/shared';
 import { Subject, debounceTime } from 'rxjs';
 
 import { extractApiError } from '../../../core/api/api-error.util';
+import { PermissionService } from '../../../core/auth/permission.service';
+import { AiScoreCellComponent } from '../../ai/shared/ai-score-cell.component';
+import { AiService } from '../../ai/services/ai.service';
+import type { AiPrediction } from '../../ai/models/ai.models';
 import { ToastService } from '../../../core/notifications/toast.service';
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
 import { DataTableCellDirective } from '../../../shared/components/data-table/data-table-cell.directive';
@@ -26,7 +30,7 @@ import { OpportunityService } from '../services/opportunity.service';
 
 @Component({
   selector: 'app-opportunity-list',
-  imports: [FormsModule, MatButtonModule, MatIconModule, DataTableComponent, DataTableCellDirective, BreadcrumbComponent],
+  imports: [FormsModule, MatButtonModule, MatIconModule, DataTableComponent, DataTableCellDirective, BreadcrumbComponent, AiScoreCellComponent],
   templateUrl: './opportunity-list.component.html',
 })
 export class OpportunityListComponent {
@@ -38,6 +42,8 @@ export class OpportunityListComponent {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly searchInput$ = new Subject<string>();
+  private readonly permissions = inject(PermissionService);
+  private readonly aiService = inject(AiService);
 
   protected readonly behaviours = LEAD_BEHAVIOURS;
   protected readonly stages = signal<CrmMasterRow[]>([]);
@@ -59,7 +65,7 @@ export class OpportunityListComponent {
   protected readonly rows = signal<Opportunity[]>([]);
   protected readonly total = signal(0);
 
-  protected readonly columns: DataTableColumn[] = [
+  private static readonly BASE_COLUMNS: DataTableColumn[] = [
     { key: 'opportunityNumber', label: 'Number' },
     { key: 'opportunityName', label: 'Opportunity', sortable: true },
     { key: 'customerName', label: 'Customer' },
@@ -69,6 +75,45 @@ export class OpportunityListComponent {
     { key: 'weighted', label: 'Weighted' },
     { key: 'expectedClosingDate', label: 'Closing', sortable: true },
   ];
+
+  /**
+   * "Prob." is the salesperson's own figure; "AI Win" is the model's. They are
+   * deliberately separate columns — overwriting a human's forecast with a
+   * prediction would hide the disagreement that makes the prediction useful.
+   */
+  private static readonly AI_COLUMNS: DataTableColumn[] = [
+    { key: 'aiWinProbability', label: 'AI Win' },
+    { key: 'aiRisk', label: 'Risk' },
+  ];
+
+  protected readonly canViewAi = computed(() => this.permissions.has(PERMISSIONS.AI_VIEW));
+
+  protected readonly columns = computed<DataTableColumn[]>(() =>
+    this.canViewAi()
+      ? [...OpportunityListComponent.BASE_COLUMNS, ...OpportunityListComponent.AI_COLUMNS]
+      : OpportunityListComponent.BASE_COLUMNS,
+  );
+
+  /** Predictions for the rows currently on screen, keyed by opportunity id. */
+  protected readonly predictions = signal<Record<string, AiPrediction>>({});
+
+  protected predictionFor(opportunityId: string): AiPrediction | undefined {
+    return this.predictions()[opportunityId];
+  }
+
+  /** Separate request, allowed to fail — scoring must never break the pipeline list. */
+  private loadPredictions(rows: Opportunity[]): void {
+    this.predictions.set({});
+    if (!this.canViewAi() || rows.length === 0) return;
+    this.aiService.predictions('OPPORTUNITY', rows.map((r) => r.id)).subscribe({
+      next: (res) => {
+        if (res.success) this.predictions.set(res.data);
+      },
+      error: () => {
+        // Cells fall back to "—"; the list itself is unaffected.
+      },
+    });
+  }
 
   constructor() {
     this.searchInput$.pipe(debounceTime(350), takeUntilDestroyed(this.destroyRef)).subscribe((value) => {
@@ -177,6 +222,7 @@ export class OpportunityListComponent {
           if (res.success) {
             this.rows.set(res.data.items);
             this.total.set(res.data.total);
+            this.loadPredictions(res.data.items);
           } else {
             this.toast.error(res.error.message);
           }

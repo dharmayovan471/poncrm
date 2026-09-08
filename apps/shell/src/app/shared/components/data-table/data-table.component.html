@@ -5,10 +5,16 @@
 
   <div class="theme-card overflow-x-auto bg-white dark:bg-gray-900">
     @if (loading && rows.length === 0) {
-      <div class="flex flex-col gap-2 p-4">
+      <!-- Gears over the skeleton: the skeleton alone conveys "something is
+           coming" but not "the app is working on it", and it is the one state
+           every list, transaction and setup screen in the app shares. -->
+      <div class="relative flex flex-col gap-2 p-4">
         @for (row of skeletonRows; track row) {
           <div class="h-10 animate-pulse rounded bg-gray-100 dark:bg-gray-800"></div>
         }
+        <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <app-brand-loader [pixelSize]="52" message="Loading..." />
+        </div>
       </div>
     } @else if (rows.length === 0) {
       <div class="flex flex-col items-center gap-2 py-12 text-center text-sm text-gray-500 dark:text-gray-400">

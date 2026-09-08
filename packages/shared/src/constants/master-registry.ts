@@ -93,6 +93,12 @@ export const MASTER_REGISTRY = [
   { type: 'overtime-types', label: 'Overtime Type', module: 'hrms', shape: 'system', viewPermission: PERMISSIONS.HRMS_MASTER_VIEW, managePermission: PERMISSIONS.HRMS_MASTER_MANAGE },
   { type: 'payroll-frequencies', label: 'Payroll Frequency', module: 'hrms', shape: 'system', viewPermission: PERMISSIONS.HRMS_MASTER_VIEW, managePermission: PERMISSIONS.HRMS_MASTER_MANAGE },
   { type: 'bank-account-types', label: 'Bank Account Type', module: 'hrms', shape: 'system', viewPermission: PERMISSIONS.HRMS_MASTER_VIEW, managePermission: PERMISSIONS.HRMS_MASTER_MANAGE },
+  { type: 'shift-types', label: 'Shift Type', module: 'hrms', shape: 'system', viewPermission: PERMISSIONS.HRMS_MASTER_VIEW, managePermission: PERMISSIONS.HRMS_MASTER_MANAGE },
+  { type: 'holiday-types', label: 'Holiday Type', module: 'hrms', shape: 'system', viewPermission: PERMISSIONS.HRMS_MASTER_VIEW, managePermission: PERMISSIONS.HRMS_MASTER_MANAGE },
+  { type: 'document-types', label: 'Document Type', module: 'hrms', shape: 'system', viewPermission: PERMISSIONS.HRMS_MASTER_VIEW, managePermission: PERMISSIONS.HRMS_MASTER_MANAGE },
+  { type: 'employment-types', label: 'Employment Type', module: 'hrms', shape: 'system', viewPermission: PERMISSIONS.HRMS_MASTER_VIEW, managePermission: PERMISSIONS.HRMS_MASTER_MANAGE },
+  { type: 'exit-reasons', label: 'Exit Reason', module: 'hrms', shape: 'system', viewPermission: PERMISSIONS.HRMS_MASTER_VIEW, managePermission: PERMISSIONS.HRMS_MASTER_MANAGE },
+  { type: 'exit-types', label: 'Exit Type', module: 'hrms', shape: 'system', viewPermission: PERMISSIONS.HRMS_MASTER_VIEW, managePermission: PERMISSIONS.HRMS_MASTER_MANAGE },
 
   // Finance
   { type: 'account-groups', label: 'Account Group', module: 'finance', shape: 'system', viewPermission: PERMISSIONS.FINANCE_MASTER_VIEW, managePermission: PERMISSIONS.FINANCE_MASTER_MANAGE },

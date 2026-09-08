@@ -9,6 +9,7 @@ import { PERMISSIONS } from '@pon/shared';
 
 import { extractApiError } from '../../core/api/api-error.util';
 import { PermissionService } from '../../core/auth/permission.service';
+import { BrandLoaderComponent } from '../../shared/components/brand-loader/brand-loader.component';
 import { BreadcrumbComponent } from '../../shared/components/breadcrumb/breadcrumb.component';
 import type { CrmMasterRow } from '../crm/models/crm-master.models';
 import { CrmMasterService } from '../crm/services/crm-master.service';
@@ -40,7 +41,16 @@ export const TREND_GRANULARITIES: Array<{ value: TrendGranularity; label: string
 /** Lead Dashboard: one filtered, aggregated payload (`DashboardService.overview`) driving every KPI/chart/table on the page — architecturally mirrors `md-dashboard.component.ts`. */
 @Component({
   selector: 'app-dashboard',
-  imports: [DatePipe, FormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, RouterLink, BreadcrumbComponent],
+  imports: [
+    DatePipe,
+    FormsModule,
+    MatButtonModule,
+    MatIconModule,
+    MatProgressSpinnerModule,
+    RouterLink,
+    BreadcrumbComponent,
+    BrandLoaderComponent,
+  ],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss',
 })

@@ -8,6 +8,9 @@ interface Slide {
   description: string;
 }
 
+/** The public company site — the logo, the copyright line and the promo CTA all point here. */
+const COMPANY_URL = 'https://saarccases.com/';
+
 export const CRM_SLIDES: Slide[] = [
   {
     icon: <ContactsIcon />,
@@ -69,29 +72,25 @@ export function AuthShowcase({ slides = CRM_SLIDES }: { slides?: Slide[] }) {
         <div className="animate-blob absolute -bottom-32 -right-16 h-96 w-96 rounded-full bg-white/10 blur-3xl [animation-delay:4s]" />
       </div>
 
-      <div className="relative z-10 flex items-center gap-2.5 text-lg font-semibold tracking-tight">
-        {/* Inline rather than an <img> so the ring picks up the live theme accent. */}
-        <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-label="SAARC Cases" role="img">
-          <ellipse
-            cx="16"
-            cy="19.5"
-            rx="13.4"
-            ry="5.6"
-            transform="rotate(-14 16 19.5)"
-            stroke="var(--theme-accent)"
-            strokeWidth="1.9"
-            opacity="0.9"
-          />
-          <path
-            d="M10.6 18.6a4.9 4.9 0 0 1-.35-9.79A6.6 6.6 0 0 1 22.6 9.9a4.35 4.35 0 0 1-.5 8.7H10.6Z"
-            fill="currentColor"
-          />
-          <circle cx="27.1" cy="15.4" r="2.65" fill="var(--theme-accent)" />
-        </svg>
+      <a
+        href={COMPANY_URL}
+        target="_blank"
+        rel="noreferrer"
+        className="group relative z-10 flex w-fit items-center gap-3.5 text-2xl font-semibold tracking-tight transition-transform duration-300 hover:scale-[1.03]"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/saarc-logo.png"
+          alt=""
+          width={52}
+          height={52}
+          className="h-13 w-13 rounded-full bg-white/95 p-1 shadow-lg shadow-black/20 transition-transform duration-500 group-hover:rotate-[360deg]"
+          style={{ height: '3.25rem', width: '3.25rem' }}
+        />
         <span>
           SAARC<span className="font-normal opacity-90"> Cases</span>
         </span>
-      </div>
+      </a>
 
       <div className="relative z-10 flex flex-col gap-8">
         <div key={active} className="animate-fade-up flex flex-col gap-4">
@@ -111,10 +110,31 @@ export function AuthShowcase({ slides = CRM_SLIDES }: { slides?: Slide[] }) {
             />
           ))}
         </div>
+
+        <a
+          href={COMPANY_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="group relative flex w-fit items-center gap-2 overflow-hidden rounded-theme border border-white/25 bg-white/10 px-5 py-3 text-sm font-medium backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-white/40 hover:bg-white/20 hover:shadow-lg hover:shadow-black/20"
+        >
+          {/* Sheen sweeps across on hover — the "boom" moment, once, not a loop. */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 group-hover:translate-x-full"
+          />
+          <span className="relative">Explore our services at saarccases.com</span>
+          <span aria-hidden="true" className="relative transition-transform duration-300 group-hover:translate-x-1">
+            &rarr;
+          </span>
+        </a>
       </div>
 
       <p className="relative z-10 text-xs text-white/50">
-        © {new Date().getFullYear()} SAARC Cases. CRM &amp; ERP platform.
+        ©&nbsp;{new Date().getFullYear()}{' '}
+        <a href={COMPANY_URL} target="_blank" rel="noreferrer" className="underline-offset-2 hover:text-white/80 hover:underline">
+          SAARC Cases
+        </a>
+        . CRM &amp; ERP platform.
       </p>
     </div>
   );

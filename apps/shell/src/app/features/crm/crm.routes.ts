@@ -142,6 +142,12 @@ export const CRM_ROUTES: Routes = [
   },
 
   {
+    path: 'duplicates',
+    canActivate: [permissionGuard],
+    data: { permission: PERMISSIONS.LEAD_VIEW },
+    loadComponent: () => import('./duplicates/duplicates.component').then((m) => m.DuplicatesComponent),
+  },
+  {
     path: 'customers',
     canActivate: [permissionGuard],
     data: { permission: PERMISSIONS.CUSTOMER_VIEW },

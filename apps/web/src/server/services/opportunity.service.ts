@@ -20,6 +20,7 @@ import {
 } from '../db';
 import { ConflictError, NotFoundError } from '@/lib/http';
 import { allocateDocumentNumber } from './document-numbering.service';
+import { refreshPredictionInBackground } from './ai/prediction.service';
 import { assertDivisionSelection, getDivisionCode } from './customer-division.service';
 import { resolveDefaultStage, resolveStageByBehaviour, resolveStatusByBehaviour } from './crm-resolver.service';
 
@@ -216,7 +217,7 @@ export async function createOpportunity(tenantId: string, input: CreateOpportuni
     : undefined;
   const divisionCode = await getDivisionCode(tenantId, input.divisionId);
 
-  return db.transaction(async (tx) => {
+  const created = await db.transaction(async (tx) => {
     const opportunityNumber =
       input.opportunityNumber?.trim() || (await allocateDocumentNumber(tx, tenantId, 'OPPORTUNITY', { customerCode, divisionCode }));
 
@@ -258,6 +259,11 @@ export async function createOpportunity(tenantId: string, input: CreateOpportuni
 
     return opportunity;
   });
+
+  // Outside the transaction: the scorer reads on its own connection.
+  refreshPredictionInBackground(tenantId, 'OPPORTUNITY', created.id);
+
+  return created;
 }
 
 export async function updateOpportunity(tenantId: string, id: string, input: UpdateOpportunityInput, updatedBy: string) {
@@ -289,6 +295,8 @@ export async function updateOpportunity(tenantId: string, id: string, input: Upd
     })
     .where(and(eq(opportunities.id, id), eq(opportunities.tenantId, tenantId)))
     .returning();
+
+  refreshPredictionInBackground(tenantId, 'OPPORTUNITY', id);
 
   return { before: existing, after: updated! };
 }
@@ -370,7 +378,7 @@ export async function moveOpportunityStage(
       }
     : null;
 
-  return db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     const [updated] = await tx
       .update(opportunities)
       .set({
@@ -425,6 +433,14 @@ export async function moveOpportunityStage(
 
     return { before: existing, after: updated!, daysInPreviousStage, settledLeadId: settlement ? originLeadId : null };
   });
+
+  // A stage move changes the strongest signal a deal has, so re-score it once the
+  // transaction has committed. If the move settled the origin lead, that lead's
+  // prediction is now stale too. Both are fire-and-forget.
+  refreshPredictionInBackground(tenantId, 'OPPORTUNITY', id);
+  if (result.settledLeadId) refreshPredictionInBackground(tenantId, 'LEAD', result.settledLeadId);
+
+  return result;
 }
 
 export async function deleteOpportunity(tenantId: string, id: string, deletedBy: string) {

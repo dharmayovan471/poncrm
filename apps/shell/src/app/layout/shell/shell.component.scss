@@ -108,3 +108,55 @@
     padding: 0 0.625rem;
   }
 }
+
+/* Route-change preloader. Sits over the content area only (not the header) so
+   the nav stays usable, and fades in after a short delay — an instant flash on
+   a fast, already-cached route reads as a glitch rather than as progress. */
+.route-loader {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgb(248 250 252 / 0.75);
+  backdrop-filter: blur(2px);
+  animation: route-loader-in 0.15s ease-out 0.12s both;
+}
+
+:host-context(.dark-mode) .route-loader {
+  background-color: rgb(2 6 23 / 0.75);
+}
+
+@keyframes route-loader-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Every routed page fades up on arrival. Subtle on purpose: enough to signal
+   "new screen", short enough that it never delays reading. */
+.page-enter {
+  animation: page-enter 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter,
+  .route-loader {
+    animation: none;
+  }
+}

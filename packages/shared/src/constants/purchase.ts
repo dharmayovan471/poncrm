@@ -127,6 +127,8 @@ export const DOCUMENT_TYPES = [
   'SALES_QUOTATION',
   'SALE_ORDER',
   'SALES_INVOICE',
+  'EMPLOYEE',
+  'PAYROLL_RUN',
 ] as const;
 export type DocumentType = (typeof DOCUMENT_TYPES)[number];
 
@@ -152,6 +154,8 @@ export const DOCUMENT_NUMBER_PREFIXES: Record<DocumentType, string> = {
   SALES_QUOTATION: 'QTN',
   SALE_ORDER: 'SO',
   SALES_INVOICE: 'INV',
+  EMPLOYEE: 'EMP',
+  PAYROLL_RUN: 'PAY',
 };
 
 /** Free-text suggestions, not a DB enum — a Payment Terms master replaces these in a later phase. */

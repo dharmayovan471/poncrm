@@ -71,7 +71,7 @@
   </div>
 
   <app-data-table
-    [columns]="columns"
+    [columns]="columns()"
     [rows]="rows()"
     [loading]="loading()"
     [total]="total()"
@@ -114,6 +114,12 @@
     </ng-template>
     <ng-template appDataTableCell="expectedClosingDate" let-row>
       <span class="text-xs">{{ row.expectedClosingDate ?? '—' }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="aiWinProbability" let-row>
+      <app-ai-score-cell [prediction]="predictionFor(row.id)" display="probability" />
+    </ng-template>
+    <ng-template appDataTableCell="aiRisk" let-row>
+      <app-ai-score-cell [prediction]="predictionFor(row.id)" display="risk" />
     </ng-template>
   </app-data-table>
 </div>

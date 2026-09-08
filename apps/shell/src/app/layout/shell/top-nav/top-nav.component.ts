@@ -87,28 +87,34 @@ export class TopNavComponent {
       icon: 'contacts',
       route: '/crm/dashboard',
       groups: [
+        // Ordered to follow the sales lifecycle - Overview, then Lead, then the
+        // deal it becomes, then the account it lands in - so nothing about one
+        // entity is split across two columns.
         {
-          title: 'Manage',
+          title: 'Overview',
+          children: [
+            { label: 'CRM Dashboard', description: 'Leads, pipeline and conversion at a glance', icon: 'insights', route: '/crm/dashboard' },
+            { label: 'Lead Dashboard', description: 'Pipeline value, volume and sources', icon: 'query_stats', route: '/dashboard' },
+            { label: 'Lead Reports', description: 'Export and drill into lead data', icon: 'summarize', route: '/reports/leads', permission: PERMISSIONS.REPORT_VIEW },
+            { label: 'AI Intelligence', description: 'Predicted conversions, deal risk and what to do next', icon: 'auto_awesome', route: '/ai/dashboard', permission: PERMISSIONS.AI_VIEW },
+            { label: 'AI Settings', description: 'Scoring thresholds and model training', icon: 'tune', route: '/ai/settings', permission: PERMISSIONS.AI_VIEW },
+          ],
+        },
+        {
+          title: 'Leads',
           children: [
             { label: 'All Leads', description: 'Browse, filter and update every lead', icon: 'list_alt', route: '/leads' },
             { label: 'New Lead', description: 'Capture a lead and assign an owner', icon: 'person_add', route: '/leads/new' },
           ],
         },
         {
-          title: 'Analyse',
+          title: 'Deals & Accounts',
           children: [
-            { label: 'Lead Dashboard', description: 'Pipeline value, volume and sources', icon: 'insights', route: '/dashboard' },
-            { label: 'Lead Reports', description: 'Export and drill into lead data', icon: 'summarize', route: '/reports/leads', permission: PERMISSIONS.REPORT_VIEW },
-          ],
-        },
-        {
-          title: 'Accounts',
-          children: [
-            { label: 'CRM Dashboard', description: 'Leads, pipeline and conversion at a glance', icon: 'insights', route: '/crm/dashboard' },
             { label: 'Sales Pipeline', description: 'Kanban board of every open deal', icon: 'view_kanban', route: '/crm/pipeline', permission: PERMISSIONS.OPPORTUNITY_VIEW },
             { label: 'Opportunities', description: 'Every deal in a filterable table', icon: 'table_rows', route: '/crm/opportunities', permission: PERMISSIONS.OPPORTUNITY_VIEW },
             { label: 'Customers', description: 'Accounts you sell to, with their contacts', icon: 'apartment', route: '/crm/customers', permission: PERMISSIONS.CUSTOMER_VIEW },
             { label: 'Tasks', description: 'Reminders, optionally tied to a lead, deal or account', icon: 'task_alt', route: '/crm/tasks', permission: PERMISSIONS.TASK_VIEW },
+            { label: 'Duplicate Check', description: 'Leads and accounts entered twice', icon: 'content_copy', route: '/crm/duplicates' },
           ],
         },
         {
@@ -236,6 +242,25 @@ export class TopNavComponent {
             { label: 'Putaway Tasks', description: 'Confirm where receipts were placed', icon: 'move_to_inbox', route: '/warehouse/putaway', permission: PERMISSIONS.PUTAWAY_VIEW },
             { label: 'Pick Tasks', description: 'Confirm what was picked for dispatch', icon: 'outbox', route: '/warehouse/picking', permission: PERMISSIONS.PICK_VIEW },
             { label: 'Access Scope', description: 'Which warehouses a user can act on', icon: 'admin_panel_settings', route: '/warehouse/access-scope', permission: PERMISSIONS.WAREHOUSE_ACCESS_MANAGE },
+          ],
+        },
+      ],
+    },
+    {
+      label: 'HRMS',
+      icon: 'badge',
+      route: '/hrms/employees',
+      groups: [
+        {
+          title: 'People',
+          children: [
+            { label: 'Employees', description: 'Employee master and 360 profile', icon: 'badge', route: '/hrms/employees', permission: PERMISSIONS.EMPLOYEE_VIEW },
+          ],
+        },
+        {
+          title: 'Organization',
+          children: [
+            { label: 'Branches', description: 'Company branches employees map to', icon: 'apartment', route: '/hrms/organization/branches', permission: PERMISSIONS.ORG_STRUCTURE_MANAGE },
           ],
         },
       ],

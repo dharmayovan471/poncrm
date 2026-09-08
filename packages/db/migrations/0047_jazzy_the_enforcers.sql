@@ -1,0 +1,1 @@
+ALTER TYPE "public"."ai_risk_level" ADD VALUE 'UNKNOWN';

@@ -7,9 +7,9 @@
 :root {
   /* Runtime-settable theme tokens — the ONLY place color/radius/shadow values
      should be written as literals. Everything else references these. */
-  --theme-primary: #1E1B3A;
+  --theme-primary: #374151;
   --theme-primary-foreground: #ffffff;
-  --theme-accent: #FF6B81;
+  --theme-accent: #EF4444;
   --theme-accent-foreground: #ffffff;
   --theme-radius: 0.5rem;
   --theme-card-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);

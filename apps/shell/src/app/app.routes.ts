@@ -44,6 +44,10 @@ export const routes: Routes = [
         loadChildren: () => import('./features/crm/crm.routes').then((m) => m.CRM_ROUTES),
       },
       {
+        path: 'ai',
+        loadChildren: () => import('./features/ai/ai.routes').then((m) => m.AI_ROUTES),
+      },
+      {
         path: 'marketing',
         loadChildren: () => import('./features/marketing/marketing.routes').then((m) => m.MARKETING_ROUTES),
       },
@@ -58,6 +62,10 @@ export const routes: Routes = [
       {
         path: 'warehouse',
         loadChildren: () => import('./features/warehouse/warehouse.routes').then((m) => m.WAREHOUSE_ROUTES),
+      },
+      {
+        path: 'hrms',
+        loadChildren: () => import('./features/hrms/hrms.routes').then((m) => m.HRMS_ROUTES),
       },
       {
         path: 'reports',

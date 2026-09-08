@@ -2,6 +2,7 @@ import { and, asc, count, eq, gte, isNull, lte, type SQL } from 'drizzle-orm';
 import { db, leadFollowUps, leads, opportunities } from '../db';
 import type { CompleteFollowUpInput, CreateLeadFollowUpInput, EditFollowUpInput, FollowUpListQuery } from '@pon/shared';
 import { ConflictError, NotFoundError } from '@/lib/http';
+import { refreshPredictionInBackground } from './ai/prediction.service';
 
 function today(): string {
   return new Date().toISOString().slice(0, 10);
@@ -49,7 +50,14 @@ export async function createLeadFollowUp(tenantId: string, parent: FollowUpParen
     })
     .returning();
   if (!followUp) throw new Error('Failed to create follow-up');
+  refreshParentPrediction(tenantId, followUp);
   return followUp;
+}
+
+/** A follow-up belongs to exactly one of a lead or a deal; re-score whichever it is. */
+function refreshParentPrediction(tenantId: string, followUp: { leadId: string | null; opportunityId: string | null }): void {
+  if (followUp.leadId) refreshPredictionInBackground(tenantId, 'LEAD', followUp.leadId);
+  else if (followUp.opportunityId) refreshPredictionInBackground(tenantId, 'OPPORTUNITY', followUp.opportunityId);
 }
 
 async function getFollowUpOrThrow(tenantId: string, id: string) {
@@ -129,6 +137,11 @@ export async function completeFollowUp(tenantId: string, id: string, input: Comp
     .set({ status: 'COMPLETED', completedAt: new Date(), outcome: input.outcome, nextAction: input.nextAction, updatedBy, updatedAt: new Date() })
     .where(eq(leadFollowUps.id, id))
     .returning();
+
+  // Follow-up engagement feeds the score directly, so completing one makes the
+  // parent's stored prediction stale.
+  refreshParentPrediction(tenantId, updated!);
+
   return { before: existing, after: updated! };
 }
 

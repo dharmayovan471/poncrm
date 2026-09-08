@@ -7,7 +7,7 @@ import { ThemeProvider } from '@/components/theme/theme-provider';
 export const metadata: Metadata = {
   title: 'SAARC Cases — CRM & ERP',
   description: 'SAARC Cases — multi-tenant CRM and ERP platform for sales, purchasing and inventory.',
-  icons: { icon: '/logo.svg' },
+  icons: { icon: '/saarc-logo.png' },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

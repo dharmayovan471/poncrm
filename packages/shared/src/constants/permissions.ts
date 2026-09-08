@@ -211,6 +211,24 @@ export const PERMISSIONS = {
   APPROVAL_WORKFLOW_MANAGE: 'APPROVAL_WORKFLOW_MANAGE',
   TEMPLATE_VIEW: 'TEMPLATE_VIEW',
   TEMPLATE_MANAGE: 'TEMPLATE_MANAGE',
+
+  // HRMS — Employee Master (Phase 1)
+  EMPLOYEE_VIEW: 'EMPLOYEE_VIEW',
+  EMPLOYEE_CREATE: 'EMPLOYEE_CREATE',
+  EMPLOYEE_EDIT: 'EMPLOYEE_EDIT',
+  EMPLOYEE_DELETE: 'EMPLOYEE_DELETE',
+  EMPLOYEE_BANK_REVEAL: 'EMPLOYEE_BANK_REVEAL',
+  EMPLOYEE_DOCUMENT_VIEW: 'EMPLOYEE_DOCUMENT_VIEW',
+  EMPLOYEE_DOCUMENT_MANAGE: 'EMPLOYEE_DOCUMENT_MANAGE',
+  ORG_STRUCTURE_MANAGE: 'ORG_STRUCTURE_MANAGE',
+  HR_SELF_SERVICE: 'HR_SELF_SERVICE',
+
+  // AI Intelligence
+  AI_VIEW: 'AI_VIEW',
+  AI_SETTINGS_MANAGE: 'AI_SETTINGS_MANAGE',
+  AI_MODEL_TRAIN: 'AI_MODEL_TRAIN',
+  AI_FEEDBACK_SUBMIT: 'AI_FEEDBACK_SUBMIT',
+  ASSISTANT_USE: 'ASSISTANT_USE',
 } as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -447,4 +465,20 @@ export const PERMISSION_CATALOG: Array<{ code: PermissionCode; module: string; d
   { code: PERMISSIONS.APPROVAL_WORKFLOW_MANAGE, module: 'ADMINISTRATION', description: 'Create and edit approval workflow rules' },
   { code: PERMISSIONS.TEMPLATE_VIEW, module: 'ADMINISTRATION', description: 'View notification/email/SMS/WhatsApp templates' },
   { code: PERMISSIONS.TEMPLATE_MANAGE, module: 'ADMINISTRATION', description: 'Create and edit notification/email/SMS/WhatsApp templates' },
+
+  { code: PERMISSIONS.EMPLOYEE_VIEW, module: 'HRMS', description: 'View employee records' },
+  { code: PERMISSIONS.EMPLOYEE_CREATE, module: 'HRMS', description: 'Create new employees' },
+  { code: PERMISSIONS.EMPLOYEE_EDIT, module: 'HRMS', description: 'Edit employee records' },
+  { code: PERMISSIONS.EMPLOYEE_DELETE, module: 'HRMS', description: 'Delete (deactivate) employee records' },
+  { code: PERMISSIONS.EMPLOYEE_BANK_REVEAL, module: 'HRMS', description: 'Reveal a masked employee bank account number' },
+  { code: PERMISSIONS.EMPLOYEE_DOCUMENT_VIEW, module: 'HRMS', description: 'View employee documents' },
+  { code: PERMISSIONS.EMPLOYEE_DOCUMENT_MANAGE, module: 'HRMS', description: 'Upload and delete employee documents' },
+  { code: PERMISSIONS.ORG_STRUCTURE_MANAGE, module: 'HRMS', description: 'Manage branches and departments as real organization entities' },
+  { code: PERMISSIONS.HR_SELF_SERVICE, module: 'HRMS', description: 'Access the Employee Self Service portal for one’s own employee record' },
+
+  { code: PERMISSIONS.AI_VIEW, module: 'AI', description: 'View AI predictions, scores and the AI dashboard' },
+  { code: PERMISSIONS.AI_SETTINGS_MANAGE, module: 'AI', description: 'Configure AI settings, score bands and scoring weights' },
+  { code: PERMISSIONS.AI_MODEL_TRAIN, module: 'AI', description: 'Trigger training of the tenant’s prediction models' },
+  { code: PERMISSIONS.AI_FEEDBACK_SUBMIT, module: 'AI', description: 'Rate whether an AI prediction was correct' },
+  { code: PERMISSIONS.ASSISTANT_USE, module: 'AI', description: 'Ask the CRM assistant questions about your own data' },
 ];

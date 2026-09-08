@@ -1,16 +1,13 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
 import { Subject, debounceTime } from 'rxjs';
 
 
 import { extractApiError } from '../../../core/api/api-error.util';
 import { ToastService } from '../../../core/notifications/toast.service';
+import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
 import {
   DataTableCellDirective,
 } from '../../../shared/components/data-table/data-table-cell.directive';
@@ -32,11 +29,8 @@ import { LeadReportsService } from './lead-reports.service';
   imports: [
     CurrencyPipe,
     DatePipe,
-    MatButtonModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatSelectModule,
     MatIconModule,
+    BreadcrumbComponent,
     DataTableComponent,
     DataTableCellDirective,
   ],
@@ -111,6 +105,27 @@ export class LeadReportsComponent {
   }));
 
   protected readonly exportUrl = computed(() => this.reportsService.exportUrl(this.currentFilters()));
+
+  /** Drives the "Clear" button — hidden until there is actually something to clear. */
+  protected readonly hasFilters = computed(() =>
+    Boolean(this.searchTerm() || this.leadStatusId() || this.leadTemperatureId() || this.leadSourceId() || this.dateFrom() || this.dateTo()),
+  );
+
+  protected clearFilters(): void {
+    this.searchTerm.set('');
+    this.leadStatusId.set('');
+    this.leadTemperatureId.set('');
+    this.leadSourceId.set('');
+    this.dateFrom.set('');
+    this.dateTo.set('');
+    this.page.set(1);
+    this.load();
+  }
+
+  /** Browser print — the report screens share one print stylesheet, so this needs no extra plumbing. */
+  protected print(): void {
+    window.print();
+  }
 
   constructor() {
     this.searchInput$.pipe(debounceTime(350), takeUntilDestroyed(this.destroyRef)).subscribe((value) => {

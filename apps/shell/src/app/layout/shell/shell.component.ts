@@ -1,14 +1,25 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { PERMISSIONS, type PermissionCode } from '@pon/shared';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
-import { RouterLink, RouterOutlet } from '@angular/router';
+import {
+  NavigationCancel,
+  NavigationEnd,
+  NavigationError,
+  NavigationStart,
+  Router,
+  RouterLink,
+  RouterOutlet,
+} from '@angular/router';
 
 import { AuthService } from '../../core/auth/auth.service';
 import { redirectToLogin } from '../../core/auth/login-redirect';
 import { PermissionService } from '../../core/auth/permission.service';
 import { NotificationBellComponent } from '../../features/notifications/notification-bell/notification-bell.component';
+import { BrandLoaderComponent } from '../../shared/components/brand-loader/brand-loader.component';
+import { AssistantPanelComponent } from '../../features/ai/assistant/assistant-panel.component';
 import { BrandLogoComponent } from '../../shared/components/brand-logo/brand-logo.component';
 import { ThemeCustomizerComponent } from '../../shared/components/theme-customizer/theme-customizer.component';
 import { TopNavComponent } from './top-nav/top-nav.component';
@@ -26,12 +37,31 @@ import { TopNavComponent } from './top-nav/top-nav.component';
     NotificationBellComponent,
     ThemeCustomizerComponent,
     BrandLogoComponent,
+    BrandLoaderComponent,
+    AssistantPanelComponent,
   ],
   templateUrl: './shell.component.html',
   styleUrl: './shell.component.scss',
 })
 export class ShellComponent {
   private readonly permissions = inject(PermissionService);
+  private readonly router = inject(Router);
+
+  /**
+   * Shown while a route's lazy chunk is still being fetched — the one moment
+   * the app has nothing at all to paint. Feature screens keep their own
+   * in-place spinners for data loading; this only covers navigation.
+   */
+  protected readonly navigating = signal(false);
+
+  constructor() {
+    this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
+      if (event instanceof NavigationStart) this.navigating.set(true);
+      else if (event instanceof NavigationEnd || event instanceof NavigationCancel || event instanceof NavigationError) {
+        this.navigating.set(false);
+      }
+    });
+  }
 
   /** Presentation-only gating; every endpoint behind these is checked server-side. */
   protected readonly P = PERMISSIONS;

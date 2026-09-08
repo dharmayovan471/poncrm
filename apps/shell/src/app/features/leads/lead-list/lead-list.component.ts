@@ -32,6 +32,9 @@ import { confirmDialog } from '../../../shared/components/confirm-dialog/confirm
 import { promptDialog } from '../../../shared/components/prompt-dialog/prompt-dialog.component';
 import { AuthService } from '../../../core/auth/auth.service';
 import { PermissionService } from '../../../core/auth/permission.service';
+import { AiScoreCellComponent } from '../../ai/shared/ai-score-cell.component';
+import { AiService } from '../../ai/services/ai.service';
+import type { AiPrediction } from '../../ai/models/ai.models';
 import { PERMISSIONS, LEAD_PRIORITIES, type LeadPriority } from '@pon/shared';
 import type { TenantUserListItem } from '../../settings/models/tenant-user.models';
 import { TenantUserService } from '../../settings/services/tenant-user.service';
@@ -77,6 +80,7 @@ const PRIORITY_LABELS: Record<LeadPriority, string> = { HIGH: 'High', MEDIUM: 'M
     DataTableComponent,
     DataTableCellDirective,
     BreadcrumbComponent,
+    AiScoreCellComponent,
   ],
   templateUrl: './lead-list.component.html',
   styleUrl: './lead-list.component.scss',
@@ -99,6 +103,7 @@ export class LeadListComponent {
   private readonly opportunityService = inject(OpportunityService);
   private readonly auth = inject(AuthService);
   protected readonly permissions = inject(PermissionService);
+  private readonly aiService = inject(AiService);
   protected readonly P = PERMISSIONS;
 
   protected readonly quickViews = QUICK_VIEWS;
@@ -218,6 +223,7 @@ export class LeadListComponent {
     { key: 'expectedValue', label: 'Value' },
     { key: 'nextFollowUp', label: 'Next Follow-up' },
     { key: 'createdAt', label: 'Created', sortable: true },
+    { key: 'aiScore', label: 'AI Score' },
   ];
   private static readonly ACTION_COLUMNS: DataTableColumn[] = [
     { key: 'quickActions', label: '' },
@@ -230,14 +236,43 @@ export class LeadListComponent {
   protected readonly showColumnsPanel = signal(false);
   protected readonly showAdvancedFilters = signal(false);
 
+  protected readonly canViewAi = computed(() => this.permissions.has(PERMISSIONS.AI_VIEW));
+
   protected readonly columns = computed<DataTableColumn[]>(() => {
     const byKey = new Map(LeadListComponent.DEFAULT_COLUMNS.map((c) => [c.key, c]));
     const hidden = this.hiddenColumnKeys();
+    const canViewAi = this.canViewAi();
     const data = this.columnOrder()
       .map((key) => byKey.get(key))
-      .filter((c): c is DataTableColumn => !!c && !hidden.has(c.key));
+      // The AI column is dropped entirely without permission, rather than left
+      // in the Columns panel as an option that renders nothing.
+      .filter((c): c is DataTableColumn => !!c && !hidden.has(c.key) && (canViewAi || c.key !== 'aiScore'));
     return [...data, ...LeadListComponent.ACTION_COLUMNS];
   });
+
+  /** Predictions for the rows currently on screen, keyed by lead id. */
+  protected readonly predictions = signal<Record<string, AiPrediction>>({});
+
+  protected predictionFor(leadId: string): AiPrediction | undefined {
+    return this.predictions()[leadId];
+  }
+
+  /**
+   * Fetched after the rows land, in a separate request that is allowed to fail.
+   * Scoring must never delay or break the lead list itself (§40).
+   */
+  private loadPredictions(rows: Lead[]): void {
+    this.predictions.set({});
+    if (!this.canViewAi() || rows.length === 0) return;
+    this.aiService.predictions('LEAD', rows.map((r) => r.id)).subscribe({
+      next: (res) => {
+        if (res.success) this.predictions.set(res.data);
+      },
+      error: () => {
+        // Leave the column showing "—"; the list is unaffected.
+      },
+    });
+  }
 
   private readonly currentFilters = computed<LeadListFilters>(() => ({
     search: this.searchTerm() || undefined,
@@ -930,6 +965,7 @@ export class LeadListComponent {
         if (res.success) {
           this.rows.set(res.data.items);
           this.total.set(res.data.total);
+          this.loadPredictions(res.data.items);
         } else {
           this.toast.error(res.error.message);
         }

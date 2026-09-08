@@ -8,9 +8,10 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTabsModule } from '@angular/material/tabs';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin, type Observable } from 'rxjs';
-import { assignLeadSchema, type ApiResponse } from '@pon/shared';
+import { assignLeadSchema, PERMISSIONS, type ApiResponse } from '@pon/shared';
 
 import { extractApiError } from '../../../core/api/api-error.util';
+import { PermissionService } from '../../../core/auth/permission.service';
 import { ToastService } from '../../../core/notifications/toast.service';
 import { zodValidate } from '../../../core/validation/zod-form';
 import { confirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
@@ -30,6 +31,7 @@ import { TimelineTabComponent } from './tabs/timeline-tab.component';
 import { CustomerService } from '../../crm/services/customer.service';
 import { OpportunityService } from '../../crm/services/opportunity.service';
 import { ProductsTabComponent } from '../../crm/product-requirements/products-tab.component';
+import { AiIntelligenceCardComponent } from '../../ai/shared/ai-intelligence-card.component';
 
 type LoadState = 'loading' | 'success' | 'error';
 
@@ -61,12 +63,14 @@ function computeEngagementScore(activityCount: number, noteCount: number, comple
     TimelineTabComponent,
     ProductsTabComponent,
     ContactsTabComponent,
+    AiIntelligenceCardComponent,
   ],
   templateUrl: './lead-detail.component.html',
   styleUrl: './lead-detail.component.scss',
 })
 export class LeadDetailComponent {
   private readonly route = inject(ActivatedRoute);
+  private readonly permissions = inject(PermissionService);
   private readonly router = inject(Router);
   private readonly leadService = inject(LeadService);
   private readonly customerService = inject(CustomerService);
@@ -87,6 +91,15 @@ export class LeadDetailComponent {
   protected readonly upcomingFollowUps = signal<LeadFollowUp[]>([]);
 
   protected readonly leadId = this.route.snapshot.paramMap.get('id') ?? '';
+
+  /** The AI card is hidden outright for users without AI access, rather than shown empty. */
+  protected readonly canViewAi = computed(() => this.permissions.has(PERMISSIONS.AI_VIEW));
+
+  /** A converted or lost lead has its answer already — the card says so instead of scoring it. */
+  protected readonly isLeadClosed = computed(() => {
+    const behaviour = this.lead()?.statusBehaviour;
+    return behaviour === 'CONVERTED' || behaviour === 'LOST';
+  });
 
   protected readonly engagementRing = computed(() => {
     const circumference = 2 * Math.PI * 40;

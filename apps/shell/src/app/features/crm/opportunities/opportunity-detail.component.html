@@ -107,6 +107,10 @@
             <mat-tab label="Overview">
               <ng-template matTabContent>
                 <div class="grid grid-cols-1 gap-4 p-4 lg:grid-cols-3">
+                  @if (canViewAi()) {
+                    <app-ai-intelligence-card class="lg:col-span-3" entityType="OPPORTUNITY" [entityId]="id" [closed]="isClosed()" />
+                  }
+
                   <!-- Details -->
                   <div class="theme-card bg-white p-5 dark:bg-gray-900">
                     <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Details</h2>

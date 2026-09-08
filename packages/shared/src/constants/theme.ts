@@ -5,7 +5,7 @@ export interface ThemePreset {
   accent: string;
 }
 
-/** 6 preset color themes. NAVY is the default. */
+/** 6 preset color themes. GRAY (Corporate Gray) is the default, paired with the RED accent. */
 export const THEME_PRESETS: ThemePreset[] = [
   { code: 'NAVY', name: 'Professional Navy', primary: '#1E1B3A', accent: '#FF6B81' },
   { code: 'ROYAL_BLUE', name: 'Royal Blue', primary: '#1E40AF', accent: '#3B82F6' },

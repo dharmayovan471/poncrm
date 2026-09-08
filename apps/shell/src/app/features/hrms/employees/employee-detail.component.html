@@ -1,0 +1,260 @@
+@switch (state()) {
+  @case ('loading') {
+    <div class="flex items-center justify-center gap-3 py-16">
+      <mat-spinner diameter="32" />
+      <span>Loading employee...</span>
+    </div>
+  }
+  @case ('error') {
+    <div class="flex flex-col items-start gap-3 rounded-theme border-l-4 border-red-500 bg-white p-4 dark:border-red-400 dark:bg-gray-900">
+      <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+        <mat-icon>error_outline</mat-icon>
+        <span>{{ errorMessage() }}</span>
+      </div>
+      <button type="button" class="btn-secondary" (click)="back()">Back to Employees</button>
+    </div>
+  }
+  @case ('ready') {
+    @if (employee(); as current) {
+      <div class="flex flex-col gap-4">
+        <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'HRMS' }, { label: 'Employees', route: '/hrms/employees' }, { label: fullName(current) }]" />
+
+        <div class="theme-card flex flex-wrap items-center justify-between gap-4 bg-white p-4 dark:bg-gray-900">
+          <div class="flex items-center gap-4">
+            <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary/10 text-lg font-semibold text-primary">
+              {{ initials(fullName(current)) }}
+            </span>
+            <div class="flex flex-col gap-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <h1 class="text-page-title">{{ fullName(current) }}</h1>
+                @if (current.onboardingStatus === 'IN_PROGRESS') {
+                  <span class="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">Onboarding</span>
+                } @else {
+                  <span class="rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-700 dark:bg-green-900/40 dark:text-green-300">Active</span>
+                }
+              </div>
+              <p class="text-sm text-gray-500 dark:text-gray-400">{{ current.employeeCode }} &middot; Joined {{ current.joiningDate | date: 'mediumDate' }}</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            @if (onboarding() && onboarding()!.onboardingStatus === 'IN_PROGRESS') {
+              <button type="button" class="btn-secondary" (click)="activate()">
+                <mat-icon>check_circle</mat-icon>
+                Activate ({{ onboarding()!.percent }}%)
+              </button>
+            }
+            <button type="button" class="btn-primary" (click)="goToOverviewTab()">
+              <mat-icon>edit</mat-icon>
+              Edit
+            </button>
+            <button mat-icon-button type="button" (click)="removeEmployee()" aria-label="Delete employee">
+              <mat-icon class="text-red-600!">delete</mat-icon>
+            </button>
+          </div>
+        </div>
+
+        @if (onboarding(); as prog) {
+          <div class="theme-card flex flex-col gap-2 bg-white p-4 dark:bg-gray-900">
+            <div class="flex items-center justify-between">
+              <h2 class="text-section-heading">Employee Setup</h2>
+              <span class="text-sm font-semibold tabular-nums">{{ prog.percent }}%</span>
+            </div>
+            <div class="h-2 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+              <div class="h-full rounded-full bg-primary transition-all" [style.width.%]="prog.percent"></div>
+            </div>
+            <div class="mt-1 flex flex-wrap gap-4 text-xs">
+              @for (step of prog.steps; track step.key) {
+                <span class="flex items-center gap-1" [class.text-gray-400]="!step.complete">
+                  <mat-icon class="text-[16px]!">{{ step.complete ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>
+                  {{ step.label }}
+                </span>
+              }
+            </div>
+          </div>
+        }
+
+        <div class="theme-card bg-white dark:bg-gray-900">
+          <mat-tab-group animationDuration="0ms" [selectedIndex]="selectedTabIndex()" (selectedIndexChange)="selectedTabIndex.set($event); onTabChange($event)">
+            <mat-tab label="Overview">
+              <ng-template matTabContent>
+                <div class="p-4">
+                  <app-employee-form mode="edit" [employee]="current" (saved)="onEmployeeSaved($event)" />
+                </div>
+              </ng-template>
+            </mat-tab>
+
+            <mat-tab label="Bank">
+              <ng-template matTabContent>
+                <div class="flex flex-col gap-3 p-4">
+                  <div class="flex items-center justify-between">
+                    <h2 class="text-section-heading">Bank Accounts</h2>
+                    <button type="button" class="btn-secondary" (click)="startAddBank()">
+                      <mat-icon>add</mat-icon>
+                      Add Bank Account
+                    </button>
+                  </div>
+
+                  @if (addingBank()) {
+                    <div class="grid grid-cols-1 gap-3 rounded-theme border border-gray-100 p-3 dark:border-gray-800 md:grid-cols-2">
+                      <label class="form-field"><span class="form-label">Bank name</span><input class="form-input" [(ngModel)]="bankName" name="bankName" /></label>
+                      <label class="form-field"><span class="form-label">Account holder</span><input class="form-input" [(ngModel)]="bankAccountHolderName" name="bankAccountHolderName" /></label>
+                      <label class="form-field"><span class="form-label">Account number</span><input class="form-input" [(ngModel)]="bankAccountNumber" name="bankAccountNumber" /></label>
+                      <label class="form-field"><span class="form-label">IFSC</span><input class="form-input" [(ngModel)]="bankIfsc" name="bankIfsc" /></label>
+                      <label class="form-field"><span class="form-label">Branch</span><input class="form-input" [(ngModel)]="bankBranch" name="bankBranch" /></label>
+                      <div class="flex items-end gap-2">
+                        <button type="button" class="btn-primary" [disabled]="busy()" (click)="saveBankAccount()">Save</button>
+                        <button type="button" class="btn-secondary" (click)="addingBank.set(false)">Cancel</button>
+                      </div>
+                    </div>
+                  }
+
+                  @if (bankAccounts().length === 0) {
+                    <p class="text-sm text-gray-500 dark:text-gray-400">No bank accounts on file.</p>
+                  } @else {
+                    @for (account of bankAccounts(); track account.id) {
+                      <div class="flex items-center justify-between border-t border-gray-100 pt-3 first:border-t-0 first:pt-0 dark:border-gray-800">
+                        <div class="flex flex-col">
+                          <span class="text-sm font-medium text-gray-900 dark:text-gray-100">{{ account.bankName ?? 'Bank account' }} @if (account.isPrimary) { <span class="text-xs text-primary">(Primary)</span> }</span>
+                          <span class="font-mono text-xs text-gray-500 dark:text-gray-400">{{ account.accountNumber }} @if (account.ifsc) { &middot; {{ account.ifsc }} }</span>
+                        </div>
+                        <div class="flex items-center gap-1">
+                          <button type="button" class="btn-secondary btn-sm" (click)="revealBankAccount(account)">
+                            <mat-icon class="text-[16px]!">visibility</mat-icon>
+                            Reveal
+                          </button>
+                          <button mat-icon-button type="button" (click)="removeBankAccount(account)" aria-label="Remove bank account">
+                            <mat-icon class="text-red-600!">delete</mat-icon>
+                          </button>
+                        </div>
+                      </div>
+                    }
+                  }
+                </div>
+              </ng-template>
+            </mat-tab>
+
+            <mat-tab label="Documents">
+              <ng-template matTabContent>
+                <div class="flex flex-col gap-3 p-4">
+                  <div class="flex flex-wrap items-end justify-between gap-3">
+                    <h2 class="text-section-heading">Employee Documents</h2>
+                    <div class="flex flex-wrap items-end gap-2">
+                      <label class="form-field"><span class="form-label">Issue date</span><input class="form-input" type="date" [(ngModel)]="uploadIssueDate" name="uploadIssueDate" /></label>
+                      <label class="form-field"><span class="form-label">Expiry date</span><input class="form-input" type="date" [(ngModel)]="uploadExpiryDate" name="uploadExpiryDate" /></label>
+                      <label class="btn-primary cursor-pointer">
+                        <mat-icon>upload</mat-icon>
+                        Upload
+                        <input type="file" class="hidden" (change)="onFileSelected($event)" />
+                      </label>
+                    </div>
+                  </div>
+
+                  @if (documents().length === 0) {
+                    <p class="text-sm text-gray-500 dark:text-gray-400">No documents uploaded yet.</p>
+                  } @else {
+                    <table class="w-full text-sm">
+                      <thead>
+                        <tr class="border-b border-gray-100 text-left text-xs uppercase text-gray-400 dark:border-gray-800">
+                          <th class="py-2">File</th>
+                          <th class="py-2">Expiry</th>
+                          <th class="py-2">Status</th>
+                          <th class="py-2"></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (doc of documents(); track doc.id) {
+                          <tr class="border-b border-gray-50 dark:border-gray-800/60">
+                            <td class="py-2">
+                              <a [href]="documentUrl(doc)" class="text-primary hover:underline">{{ doc.fileName }}</a>
+                              @if (doc.documentTypeName) { <span class="ml-1 text-xs text-gray-400">({{ doc.documentTypeName }})</span> }
+                            </td>
+                            <td class="py-2 text-xs text-gray-500 dark:text-gray-400">{{ doc.expiryDate ? (doc.expiryDate | date: 'mediumDate') : '—' }}</td>
+                            <td class="py-2">
+                              @if (doc.status) {
+                                <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [class]="documentStatusClass(doc.status)">{{ doc.status.replace('_', ' ') }}</span>
+                              } @else {
+                                <span class="text-xs text-gray-400">—</span>
+                              }
+                            </td>
+                            <td class="py-2 text-right">
+                              <button mat-icon-button type="button" (click)="removeDocument(doc)" aria-label="Delete document">
+                                <mat-icon class="text-red-600!">delete</mat-icon>
+                              </button>
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  }
+                </div>
+              </ng-template>
+            </mat-tab>
+
+            <mat-tab label="Emergency Contacts">
+              <ng-template matTabContent>
+                <div class="flex flex-col gap-3 p-4">
+                  <div class="flex items-center justify-between">
+                    <h2 class="text-section-heading">Emergency Contacts</h2>
+                    <button type="button" class="btn-secondary" (click)="startAddContact()">
+                      <mat-icon>add</mat-icon>
+                      Add Contact
+                    </button>
+                  </div>
+
+                  @if (addingContact()) {
+                    <div class="grid grid-cols-1 gap-3 rounded-theme border border-gray-100 p-3 dark:border-gray-800 md:grid-cols-3">
+                      <label class="form-field"><span class="form-label">Name</span><input class="form-input" [(ngModel)]="contactName" name="contactName" /></label>
+                      <label class="form-field"><span class="form-label">Relationship</span><input class="form-input" [(ngModel)]="contactRelationship" name="contactRelationship" /></label>
+                      <label class="form-field"><span class="form-label">Phone</span><input class="form-input" [(ngModel)]="contactPhone" name="contactPhone" /></label>
+                      <div class="flex items-end gap-2 md:col-span-3">
+                        <button type="button" class="btn-primary" [disabled]="busy()" (click)="saveEmergencyContact()">Save</button>
+                        <button type="button" class="btn-secondary" (click)="addingContact.set(false)">Cancel</button>
+                      </div>
+                    </div>
+                  }
+
+                  @if (emergencyContacts().length === 0) {
+                    <p class="text-sm text-gray-500 dark:text-gray-400">No emergency contacts on file.</p>
+                  } @else {
+                    @for (contact of emergencyContacts(); track contact.id) {
+                      <div class="flex items-center justify-between border-t border-gray-100 pt-3 first:border-t-0 first:pt-0 dark:border-gray-800">
+                        <div class="flex flex-col">
+                          <span class="text-sm font-medium text-gray-900 dark:text-gray-100">{{ contact.name }} @if (contact.relationship) { <span class="text-xs text-gray-400">({{ contact.relationship }})</span> }</span>
+                          <span class="text-xs text-gray-500 dark:text-gray-400">{{ contact.phone ?? '—' }}</span>
+                        </div>
+                        <button mat-icon-button type="button" (click)="removeEmergencyContact(contact)" aria-label="Remove contact">
+                          <mat-icon class="text-red-600!">delete</mat-icon>
+                        </button>
+                      </div>
+                    }
+                  }
+                </div>
+              </ng-template>
+            </mat-tab>
+
+            <mat-tab label="Timeline">
+              <ng-template matTabContent>
+                <div class="flex flex-col gap-3 p-4">
+                  @if (history().length === 0) {
+                    <p class="text-sm text-gray-500 dark:text-gray-400">No activity recorded yet.</p>
+                  } @else {
+                    @for (entry of history(); track entry.id) {
+                      <div class="flex items-start gap-2.5 border-t border-gray-100 pt-3 first:border-t-0 first:pt-0 dark:border-gray-800">
+                        <mat-icon class="mt-0.5 text-[18px] text-accent">event</mat-icon>
+                        <div class="flex flex-col">
+                          <span class="text-sm font-medium text-gray-900 dark:text-gray-100">{{ entry.description ?? entry.eventType }}</span>
+                          <span class="text-xs text-gray-500 dark:text-gray-400">{{ entry.createdAt | date: 'medium' }}</span>
+                        </div>
+                      </div>
+                    }
+                  }
+                </div>
+              </ng-template>
+            </mat-tab>
+          </mat-tab-group>
+        </div>
+      </div>
+    }
+  }
+}

@@ -51,7 +51,17 @@
 
   <!-- `isolate` contains page-level z-indexes (Material's sticky table header
        uses 100) so they can never escape and paint over the app chrome. -->
-  <main class="isolate flex-1 overflow-auto bg-slate-50 p-6 dark:bg-slate-950">
-    <router-outlet />
+  <main class="isolate relative flex-1 overflow-auto bg-slate-50 p-6 dark:bg-slate-950">
+    @if (navigating()) {
+      <div class="route-loader">
+        <app-brand-loader [pixelSize]="56" message="Loading..." />
+      </div>
+    }
+    <div class="page-enter">
+      <router-outlet />
+    </div>
   </main>
 </div>
+
+<!-- Docked assistant: hides itself when the user lacks ASSISTANT_USE. -->
+<app-assistant-panel />

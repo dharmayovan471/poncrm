@@ -21,7 +21,7 @@ export const loginSchema = z.object({
 export type LoginInput = z.infer<typeof loginSchema>;
 
 export const tenantLoginSchema = z.object({
-  tenantCode: z.string().min(1, 'Tenant code is required').max(30),
+  tenantCode: z.string().min(1, 'Business code is required').max(30),
   email: emailSchema,
   password: z.string().min(1, 'Password is required'),
 });

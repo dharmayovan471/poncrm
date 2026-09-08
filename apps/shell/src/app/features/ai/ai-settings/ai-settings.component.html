@@ -1,0 +1,241 @@
+<app-breadcrumb [items]="[{ label: 'AI Intelligence', route: '/ai/dashboard' }, { label: 'Settings' }]" />
+
+<div class="page-enter space-y-5">
+  <header>
+    <h1 class="flex items-center gap-2 text-xl font-semibold">
+      <mat-icon class="text-[color:var(--app-accent)]">tune</mat-icon>
+      AI Settings
+    </h1>
+    <p class="text-sm text-[color:var(--color-on-surface-variant)]">
+      Scoring runs entirely on your own server — no external AI service and no per-request cost.
+    </p>
+  </header>
+
+  @if (notice()) {
+    <div class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{{ notice() }}</div>
+  }
+  @if (error()) {
+    <div class="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900">{{ error() }}</div>
+  }
+
+  @if (loading()) {
+    <div class="flex justify-center py-16"><app-brand-loader /></div>
+  } @else if (settings(); as s) {
+    <section class="theme-card p-5">
+      <h2 class="text-sm font-semibold">Scoring</h2>
+
+      <div class="mt-4 space-y-4">
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <div class="text-sm font-medium">Enable AI</div>
+            <div class="text-xs text-[color:var(--color-on-surface-variant)]">
+              Turning this off stops all scoring. The CRM is unaffected — records simply show no prediction.
+            </div>
+          </div>
+          <mat-slide-toggle [(ngModel)]="s.aiEnabled" [disabled]="!canManage()" />
+        </div>
+
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <div class="text-sm font-medium">Predictive scoring</div>
+            <div class="text-xs text-[color:var(--color-on-surface-variant)]">Lead conversion and deal win predictions.</div>
+          </div>
+          <mat-slide-toggle [(ngModel)]="s.predictiveEnabled" [disabled]="!canManage() || !s.aiEnabled" />
+        </div>
+
+        <div class="grid gap-4 sm:grid-cols-2">
+          <label class="block">
+            <span class="text-sm font-medium">Confidence threshold</span>
+            <span
+              class="mt-0.5 block text-xs text-[color:var(--color-on-surface-variant)]"
+              matTooltip="Below this, a trained model steps aside and the explainable rules engine answers instead."
+            >
+              Minimum confidence before a trained model is used ({{ s.confidenceThreshold }}%)
+            </span>
+            <input
+              type="range"
+              min="0"
+              max="100"
+              step="5"
+              class="mt-2 w-full"
+              [(ngModel)]="s.confidenceThreshold"
+              [disabled]="!canManage()"
+            />
+          </label>
+
+          <label class="block">
+            <span class="text-sm font-medium">Refresh window</span>
+            <span class="mt-0.5 block text-xs text-[color:var(--color-on-surface-variant)]">
+              How long a prediction stays valid before it is recalculated.
+            </span>
+            <div class="mt-2 flex items-center gap-2">
+              <input
+                type="number"
+                min="1"
+                max="168"
+                class="w-24 rounded-md border border-[color:var(--app-card-border)] px-2 py-1.5 text-sm"
+                [(ngModel)]="s.refreshFrequencyHours"
+                [disabled]="!canManage()"
+              />
+              <span class="text-sm text-[color:var(--color-on-surface-variant)]">hours</span>
+            </div>
+          </label>
+        </div>
+
+        <div>
+          <div class="text-sm font-medium">Score bands</div>
+          <div class="text-xs text-[color:var(--color-on-surface-variant)]">
+            Where cold becomes warm, and warm becomes hot. Each must be higher than the one before it.
+          </div>
+          <div class="mt-2 grid gap-3 sm:grid-cols-3">
+            <label class="block">
+              <span class="text-xs text-[color:var(--color-on-surface-variant)]">Cold up to</span>
+              <input
+                type="number"
+                min="0"
+                max="100"
+                class="mt-1 w-full rounded-md border border-[color:var(--app-card-border)] px-2 py-1.5 text-sm"
+                [(ngModel)]="s.scoreBands.cold"
+                [disabled]="!canManage()"
+              />
+            </label>
+            <label class="block">
+              <span class="text-xs text-[color:var(--color-on-surface-variant)]">Warm up to</span>
+              <input
+                type="number"
+                min="0"
+                max="100"
+                class="mt-1 w-full rounded-md border border-[color:var(--app-card-border)] px-2 py-1.5 text-sm"
+                [(ngModel)]="s.scoreBands.warm"
+                [disabled]="!canManage()"
+              />
+            </label>
+            <label class="block">
+              <span class="text-xs text-[color:var(--color-on-surface-variant)]">Hot from</span>
+              <input
+                type="number"
+                min="0"
+                max="100"
+                class="mt-1 w-full rounded-md border border-[color:var(--app-card-border)] px-2 py-1.5 text-sm"
+                [(ngModel)]="s.scoreBands.hot"
+                [disabled]="!canManage()"
+              />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      @if (canManage()) {
+        <div class="mt-5 flex justify-end">
+          <button type="button" class="btn-primary btn-sm" (click)="save()" [disabled]="saving()">
+            {{ saving() ? 'Saving…' : 'Save settings' }}
+          </button>
+        </div>
+      }
+    </section>
+
+    <!-- Records are scored lazily, so a workspace nobody has browsed yet shows an
+         empty dashboard. This is the one-off catch-up. -->
+    @if (canManage()) {
+      <section class="theme-card p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-semibold">Catch-up scoring</h2>
+            <p class="text-xs text-[color:var(--color-on-surface-variant)]">
+              Records are scored as they are opened, listed or edited. Run this once to score everything already in the
+              system, so the AI dashboard reflects your whole pipeline rather than only what has been visited.
+            </p>
+          </div>
+          <button type="button" class="btn-secondary btn-sm" (click)="scoreEverything()" [disabled]="backfilling()">
+            <mat-icon>bolt</mat-icon>
+            {{ backfilling() ? 'Scoring…' : 'Score everything now' }}
+          </button>
+        </div>
+        @if (backfillProgress()) {
+          <p class="mt-3 text-xs text-[color:var(--color-on-surface-variant)]">{{ backfillProgress() }}</p>
+        }
+      </section>
+    }
+
+    <!-- Models -->
+    <section class="theme-card p-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-semibold">Models</h2>
+          <p class="text-xs text-[color:var(--color-on-surface-variant)]">
+            Trained on this workspace's own closed records. A model is only activated if it measurably beats the rules engine.
+          </p>
+        </div>
+        @if (canTrain()) {
+          <div class="flex gap-2">
+            <button type="button" class="btn-secondary btn-sm" (click)="train('LEAD_CONVERSION')" [disabled]="trainingType() !== null">
+              {{ trainingType() === 'LEAD_CONVERSION' ? 'Training…' : 'Train lead model' }}
+            </button>
+            <button type="button" class="btn-secondary btn-sm" (click)="train('OPPORTUNITY_WIN')" [disabled]="trainingType() !== null">
+              {{ trainingType() === 'OPPORTUNITY_WIN' ? 'Training…' : 'Train deal model' }}
+            </button>
+          </div>
+        }
+      </div>
+
+      @if (models(); as m) {
+        <div class="mt-4 overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead class="text-left text-xs uppercase tracking-wide text-[color:var(--color-on-surface-variant)]">
+              <tr>
+                <th class="pb-2">Model</th>
+                <th class="pb-2">Version</th>
+                <th class="pb-2">Status</th>
+                <th class="pb-2 text-right" matTooltip="Area under the ROC curve, cross-validated. 0.5 is a coin flip; 1.0 is perfect.">
+                  AUC
+                </th>
+                <th class="pb-2 text-right">Accuracy</th>
+                <th class="pb-2 text-right">Rows</th>
+                <th class="pb-2">Trained</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (v of m.versions; track v.id) {
+                <tr class="border-t border-[color:var(--app-card-border)]">
+                  <td class="py-2">{{ modelLabel(v.modelType) }}</td>
+                  <td class="py-2">v{{ v.version }}</td>
+                  <td class="py-2">
+                    <span class="rounded-full px-2 py-0.5 text-xs font-medium" [class]="statusChip(v.status)">{{ v.status }}</span>
+                  </td>
+                  <td class="py-2 text-right font-medium">{{ v.auc === null ? '—' : (v.auc | number: '1.3-3') }}</td>
+                  <td class="py-2 text-right">{{ pct(v.accuracy) }}</td>
+                  <td class="py-2 text-right">{{ v.trainingRows | number }}</td>
+                  <td class="py-2 text-xs text-[color:var(--color-on-surface-variant)]">{{ v.trainedAt | date: 'short' }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="7" class="py-6 text-center text-[color:var(--color-on-surface-variant)]">
+                    No model has been trained yet. Scores come from the rules engine.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Every attempt, including the refusals: this is where "why is there
+             still no model?" gets answered. -->
+        <h3 class="mt-6 text-xs font-semibold uppercase tracking-wide text-[color:var(--color-on-surface-variant)]">Training history</h3>
+        <ul class="mt-2 space-y-2">
+          @for (r of m.runs; track r.id) {
+            <li class="rounded-lg border border-[color:var(--app-card-border)] p-3">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-sm font-medium">{{ modelLabel(r.modelType) }}</span>
+                <span class="rounded-full px-2 py-0.5 text-xs font-medium" [class]="gateChip(r.gateResult)">{{ gateLabel(r.gateResult) }}</span>
+                <span class="text-xs text-[color:var(--color-on-surface-variant)]">{{ r.startedAt | date: 'medium' }}</span>
+              </div>
+              <p class="mt-1 text-xs text-[color:var(--color-on-surface-variant)]">{{ r.message }}</p>
+            </li>
+          } @empty {
+            <li class="py-4 text-center text-sm text-[color:var(--color-on-surface-variant)]">No training runs yet.</li>
+          }
+        </ul>
+      }
+    </section>
+  }
+</div>

@@ -70,9 +70,14 @@ export function SuperAdminLoginForm() {
       <button
         type="submit"
         disabled={submitting}
-        className="rounded-theme bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90 disabled:opacity-50"
+        className="group relative overflow-hidden rounded-theme bg-accent px-4 py-2.5 text-sm font-medium text-accent-foreground shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-accent/30 active:translate-y-0 disabled:translate-y-0 disabled:opacity-50 disabled:shadow-none"
       >
-        {submitting ? 'Signing in…' : 'Sign in'}
+        {/* Sheen sweeps across once on hover. */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 group-hover:translate-x-full"
+        />
+        <span className="relative">{submitting ? 'Signing in…' : 'Sign in'}</span>
       </button>
     </form>
   );
@@ -113,7 +118,7 @@ export function TenantLoginForm() {
     <form onSubmit={handleSubmit} className="flex w-full max-w-sm flex-col gap-4">
       <div className="flex flex-col gap-1">
         <label htmlFor="tenantCode" className="text-sm font-medium text-slate-700">
-          Tenant code
+          Business code
         </label>
         <input
           id="tenantCode"
@@ -153,9 +158,14 @@ export function TenantLoginForm() {
       <button
         type="submit"
         disabled={submitting}
-        className="rounded-theme bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90 disabled:opacity-50"
+        className="group relative overflow-hidden rounded-theme bg-accent px-4 py-2.5 text-sm font-medium text-accent-foreground shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-accent/30 active:translate-y-0 disabled:translate-y-0 disabled:opacity-50 disabled:shadow-none"
       >
-        {submitting ? 'Signing in…' : 'Sign in'}
+        {/* Sheen sweeps across once on hover. */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 group-hover:translate-x-full"
+        />
+        <span className="relative">{submitting ? 'Signing in…' : 'Sign in'}</span>
       </button>
     </form>
   );

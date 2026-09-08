@@ -21,6 +21,10 @@ const COMPLEX_LINKS: Partial<Record<SetupModule, ComplexLink[]>> = {
     { label: 'Document Numbering', route: '/settings/document-numbering' },
   ],
   crm: [{ label: 'Customers & Divisions', route: '/crm/customers' }],
+  hrms: [
+    { label: 'Employees', route: '/hrms/employees' },
+    { label: 'Branches', route: '/hrms/organization/branches' },
+  ],
   purchase: [
     { label: 'Suppliers', route: '/purchase/suppliers' },
     { label: 'Currencies', route: '/purchase/currencies' },

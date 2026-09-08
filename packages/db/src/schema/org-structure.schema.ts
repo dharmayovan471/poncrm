@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { boolean, index, numeric, pgEnum, pgTable, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { tenants } from './tenants.schema';
 
@@ -17,7 +18,7 @@ export const putawayStrategyEnum = pgEnum('putaway_strategy', [
 
 export const pickingStrategyEnum = pgEnum('picking_strategy', ['FIFO', 'FEFO', 'NEAREST_BIN', 'FIXED_BIN']);
 
-/** `branches` and `departments` are still stubs — FK targets only, full CRUD in a later phase. */
+/** Promoted from stub to a full master in the HRMS phase, mirroring how `warehouses` was promoted earlier. */
 export const branches = pgTable(
   'branches',
   {
@@ -27,10 +28,24 @@ export const branches = pgTable(
       .references(() => tenants.id),
     code: varchar('code', { length: 30 }).notNull(),
     name: varchar('name', { length: 150 }).notNull(),
+    description: varchar('description', { length: 500 }),
+    addressLine1: varchar('address_line1', { length: 255 }),
+    city: varchar('city', { length: 100 }),
+    state: varchar('state', { length: 100 }),
+    postalCode: varchar('postal_code', { length: 20 }),
     isActive: boolean('is_active').default(true).notNull(),
+    createdBy: uuid('created_by'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedBy: uuid('updated_by'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
   },
-  (table) => [index('branches_tenant_id_idx').on(table.tenantId)],
+  (table) => [
+    index('branches_tenant_id_idx').on(table.tenantId),
+    uniqueIndex('branches_tenant_code_idx')
+      .on(table.tenantId, table.code)
+      .where(sql`deleted_at is null`),
+  ],
 );
 
 /** Promoted from stub to a full master in the Purchase/Inventory phase. */

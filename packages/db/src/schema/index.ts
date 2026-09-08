@@ -40,3 +40,5 @@ export * from './logistics.schema';
 export * from './hrms.schema';
 export * from './finance.schema';
 export * from './administration.schema';
+export * from './employees.schema';
+export * from './ai.schema';

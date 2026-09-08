@@ -9,7 +9,11 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTabsModule } from '@angular/material/tabs';
 import { ActivatedRoute, Router } from '@angular/router';
 
+import { PERMISSIONS } from '@pon/shared';
+
 import { extractApiError } from '../../../core/api/api-error.util';
+import { PermissionService } from '../../../core/auth/permission.service';
+import { AiIntelligenceCardComponent } from '../../ai/shared/ai-intelligence-card.component';
 import { ToastService } from '../../../core/notifications/toast.service';
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
 import { confirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
@@ -36,6 +40,7 @@ type LoadState = 'loading' | 'ready' | 'error';
     BreadcrumbComponent,
     ProductsTabComponent,
     FollowUpsTabComponent,
+    AiIntelligenceCardComponent,
   ],
   templateUrl: './opportunity-detail.component.html',
 })
@@ -47,7 +52,12 @@ export class OpportunityDetailComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly dialog = inject(MatDialog);
 
+  private readonly permissions = inject(PermissionService);
+
   protected readonly id = this.route.snapshot.paramMap.get('id') ?? '';
+
+  /** Hidden outright for users without AI access, rather than shown empty. */
+  protected readonly canViewAi = computed(() => this.permissions.has(PERMISSIONS.AI_VIEW));
 
   protected readonly state = signal<LoadState>('loading');
   protected readonly errorMessage = signal<string | null>(null);

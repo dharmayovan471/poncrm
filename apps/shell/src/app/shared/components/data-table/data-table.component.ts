@@ -16,6 +16,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSortModule, type Sort } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
 
+import { BrandLoaderComponent } from '../brand-loader/brand-loader.component';
 import { DataTableCellDirective } from './data-table-cell.directive';
 
 export interface DataTableColumn {
@@ -47,7 +48,15 @@ export interface DataTableSortEvent {
  */
 @Component({
   selector: 'app-data-table',
-  imports: [NgTemplateOutlet, MatTableModule, MatSortModule, MatProgressBarModule, MatIconModule, MatCheckboxModule],
+  imports: [
+    NgTemplateOutlet,
+    MatTableModule,
+    MatSortModule,
+    MatProgressBarModule,
+    MatIconModule,
+    MatCheckboxModule,
+    BrandLoaderComponent,
+  ],
   templateUrl: './data-table.component.html',
   styleUrl: './data-table.component.scss',
 })

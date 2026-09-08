@@ -302,6 +302,41 @@
       "when": 1788411566719,
       "tag": "0042_setup_master_wizard",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1788576967891,
+      "tag": "0043_shallow_dorian_gray",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1788783166304,
+      "tag": "0044_sleepy_carmella_unuscione",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1788790774005,
+      "tag": "0045_sticky_spectrum",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1788799079337,
+      "tag": "0046_new_lake",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1788832945128,
+      "tag": "0047_jazzy_the_enforcers",
+      "breakpoints": true
     }
   ]
 }

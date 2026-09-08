@@ -1,65 +1,123 @@
 <div class="flex flex-col gap-4">
-  <div class="flex flex-wrap items-center justify-between gap-3">
-    <h1 class="text-2xl font-semibold">Lead Reports</h1>
-    <a mat-flat-button color="primary" [href]="exportUrl()" target="_blank" rel="noopener">
-      <mat-icon>download</mat-icon>
-      Export CSV
-    </a>
+  <app-breadcrumb
+    [items]="[
+      { label: 'Dashboard', route: '/dashboard' },
+      { label: 'Reports', route: '/reports' },
+      { label: 'Lead Register' },
+    ]"
+  />
+
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Lead Register</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">Every lead with its classification, owner and expected value.</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <a class="btn-secondary" [href]="exportUrl()" target="_blank" rel="noopener">
+        <mat-icon>download</mat-icon>
+        Export Excel (CSV)
+      </a>
+      <button type="button" class="btn-secondary" (click)="print()">
+        <mat-icon>print</mat-icon>
+        Print / PDF
+      </button>
+    </div>
   </div>
 
+  <!-- Filters use the app's own controls, matching every other report screen;
+       Material's outlined fields made this one page look like a different app. -->
   <div class="theme-card flex flex-wrap items-end gap-3 bg-white p-4 dark:bg-gray-900">
-    <mat-form-field appearance="outline" class="w-64" subscriptSizing="dynamic">
-      <mat-label>Search</mat-label>
+    <label class="form-field-icon w-full lg:w-64">
+      <mat-icon>search</mat-icon>
       <input
-        matInput
+        type="search"
+        class="form-input form-input-sm"
         placeholder="Name, company, email, mobile..."
         [value]="searchTerm()"
         (input)="onSearchInput($any($event.target).value)"
       />
-      <mat-icon matSuffix>search</mat-icon>
-    </mat-form-field>
+    </label>
 
-    <!-- mat-select drives its value through [value]/(selectionChange); the
-         options are master rows now, so the value is the row id. -->
-    <mat-form-field appearance="outline" class="w-40" subscriptSizing="dynamic">
-      <mat-label>Status</mat-label>
-      <mat-select [value]="leadStatusId()" (selectionChange)="leadStatusId.set($event.value); onFilterChange()">
-        <mat-option value="">All</mat-option>
+    <div>
+      <label class="form-label" for="lr-status">Status</label>
+      <select
+        id="lr-status"
+        class="form-select form-select-sm w-auto"
+        [value]="leadStatusId()"
+        (change)="leadStatusId.set($any($event.target).value); onFilterChange()"
+      >
+        <option value="">All statuses</option>
         @for (option of leadStatuses(); track option.id) {
-          <mat-option [value]="option.id">{{ option.name }}</mat-option>
+          <option [value]="option.id">{{ option.name }}</option>
         }
-      </mat-select>
-    </mat-form-field>
+      </select>
+    </div>
 
-    <mat-form-field appearance="outline" class="w-40" subscriptSizing="dynamic">
-      <mat-label>Temperature</mat-label>
-      <mat-select [value]="leadTemperatureId()" (selectionChange)="leadTemperatureId.set($event.value); onFilterChange()">
-        <mat-option value="">All</mat-option>
+    <div>
+      <label class="form-label" for="lr-temperature">Temperature</label>
+      <select
+        id="lr-temperature"
+        class="form-select form-select-sm w-auto"
+        [value]="leadTemperatureId()"
+        (change)="leadTemperatureId.set($any($event.target).value); onFilterChange()"
+      >
+        <option value="">All temperatures</option>
         @for (option of leadTemperatures(); track option.id) {
-          <mat-option [value]="option.id">{{ option.name }}</mat-option>
+          <option [value]="option.id">{{ option.name }}</option>
         }
-      </mat-select>
-    </mat-form-field>
+      </select>
+    </div>
 
-    <mat-form-field appearance="outline" class="w-40" subscriptSizing="dynamic">
-      <mat-label>Source</mat-label>
-      <mat-select [value]="leadSourceId()" (selectionChange)="leadSourceId.set($event.value); onFilterChange()">
-        <mat-option value="">All</mat-option>
+    <div>
+      <label class="form-label" for="lr-source">Source</label>
+      <select
+        id="lr-source"
+        class="form-select form-select-sm w-auto"
+        [value]="leadSourceId()"
+        (change)="leadSourceId.set($any($event.target).value); onFilterChange()"
+      >
+        <option value="">All sources</option>
         @for (option of leadSources(); track option.id) {
-          <mat-option [value]="option.id">{{ option.name }}</mat-option>
+          <option [value]="option.id">{{ option.name }}</option>
         }
-      </mat-select>
-    </mat-form-field>
+      </select>
+    </div>
 
-    <mat-form-field appearance="outline" class="w-40" subscriptSizing="dynamic">
-      <mat-label>From</mat-label>
-      <input matInput type="date" [value]="dateFrom()" (change)="dateFrom.set($any($event.target).value); onFilterChange()" />
-    </mat-form-field>
+    <div>
+      <label class="form-label" for="lr-from">From</label>
+      <input
+        id="lr-from"
+        type="date"
+        class="form-input form-input-sm w-auto"
+        [value]="dateFrom()"
+        (change)="dateFrom.set($any($event.target).value); onFilterChange()"
+      />
+    </div>
 
-    <mat-form-field appearance="outline" class="w-40" subscriptSizing="dynamic">
-      <mat-label>To</mat-label>
-      <input matInput type="date" [value]="dateTo()" (change)="dateTo.set($any($event.target).value); onFilterChange()" />
-    </mat-form-field>
+    <div>
+      <label class="form-label" for="lr-to">To</label>
+      <input
+        id="lr-to"
+        type="date"
+        class="form-input form-input-sm w-auto"
+        [value]="dateTo()"
+        (change)="dateTo.set($any($event.target).value); onFilterChange()"
+      />
+    </div>
+
+    @if (hasFilters()) {
+      <button type="button" class="btn-tertiary" (click)="clearFilters()">
+        <mat-icon>close</mat-icon>
+        Clear
+      </button>
+    }
+  </div>
+
+  <!-- A row count reads as the report's headline number, the way the other
+       report screens surface their totals. -->
+  <div class="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+    <mat-icon class="text-[18px]">list_alt</mat-icon>
+    <span><strong class="text-gray-900 dark:text-gray-100">{{ total() }}</strong> lead{{ total() === 1 ? '' : 's' }} match these filters</span>
   </div>
 
   <app-data-table
@@ -69,18 +127,47 @@
     [total]="total()"
     [page]="page()"
     [pageSize]="pageSize()"
+    emptyIcon="summarize"
     emptyMessage="No leads match these filters."
     (pageChange)="onPageChange($event)"
     (sortChange)="onSortChange($event)"
   >
+    <ng-template appDataTableCell="leadNumber" let-row>
+      <span class="font-mono text-xs text-gray-500 dark:text-gray-400">{{ row.leadNumber }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="leadName" let-row>
+      <span class="font-medium text-gray-900 dark:text-gray-100">{{ row.leadName }}</span>
+    </ng-template>
     <ng-template appDataTableCell="statusName" let-row>
-      {{ row.statusName ?? "—" }}
+      @if (row.statusName) {
+        <span
+          class="rounded-full px-2 py-0.5 text-[11px] font-medium"
+          [style.background-color]="(row.statusColour || '#64748b') + '22'"
+          [style.color]="row.statusColour || '#64748b'"
+        >
+          {{ row.statusName }}
+        </span>
+      } @else {
+        <span class="text-gray-400">—</span>
+      }
     </ng-template>
     <ng-template appDataTableCell="temperatureName" let-row>
-      {{ row.temperatureName ?? "—" }}
+      @if (row.temperatureName) {
+        <span
+          class="rounded-full px-2 py-0.5 text-[11px] font-medium"
+          [style.background-color]="(row.temperatureColour || '#64748b') + '22'"
+          [style.color]="row.temperatureColour || '#64748b'"
+        >
+          {{ row.temperatureName }}
+        </span>
+      } @else {
+        <span class="text-gray-400">—</span>
+      }
     </ng-template>
     <ng-template appDataTableCell="expectedValue" let-row>
-      {{ row.expectedValue === null ? '—' : (row.expectedValue | currency: 'INR' : 'symbol' : '1.0-2') }}
+      <span class="tabular-nums">
+        {{ row.expectedValue === null ? '—' : (row.expectedValue | currency: 'INR' : 'symbol' : '1.0-2') }}
+      </span>
     </ng-template>
     <ng-template appDataTableCell="expectedClosingDate" let-row>
       {{ row.expectedClosingDate ? (row.expectedClosingDate | date: 'mediumDate') : '—' }}

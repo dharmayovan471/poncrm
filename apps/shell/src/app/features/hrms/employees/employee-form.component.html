@@ -1,0 +1,117 @@
+<form class="flex flex-col gap-5" (ngSubmit)="save()">
+  <section class="flex flex-col gap-3">
+    <h2 class="text-section-heading">Personal Information</h2>
+    <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+      <label class="form-field">
+        <span class="form-label">First name <span class="text-red-500">*</span></span>
+        <input class="form-input" type="text" [(ngModel)]="firstName" name="firstName" required />
+      </label>
+      <label class="form-field">
+        <span class="form-label">Middle name</span>
+        <input class="form-input" type="text" [(ngModel)]="middleName" name="middleName" />
+      </label>
+      <label class="form-field">
+        <span class="form-label">Last name</span>
+        <input class="form-input" type="text" [(ngModel)]="lastName" name="lastName" />
+      </label>
+      <label class="form-field">
+        <span class="form-label">Mobile</span>
+        <input class="form-input" type="tel" [(ngModel)]="mobile" name="mobile" />
+      </label>
+      <label class="form-field">
+        <span class="form-label">Personal email</span>
+        <input class="form-input" type="email" [(ngModel)]="personalEmail" name="personalEmail" />
+      </label>
+      <label class="form-field">
+        <span class="form-label">Official email</span>
+        <input class="form-input" type="email" [(ngModel)]="officialEmail" name="officialEmail" />
+      </label>
+      <label class="form-field">
+        <span class="form-label">Date of birth</span>
+        <input class="form-input" type="date" [(ngModel)]="dateOfBirth" name="dateOfBirth" />
+      </label>
+    </div>
+  </section>
+
+  <section class="flex flex-col gap-3">
+    <h2 class="text-section-heading">Employment Information</h2>
+    <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+      <label class="form-field">
+        <span class="form-label">Joining date <span class="text-red-500">*</span></span>
+        <input class="form-input" type="date" [(ngModel)]="joiningDate" name="joiningDate" required />
+      </label>
+      <label class="form-field">
+        <span class="form-label">Employee type</span>
+        <select class="form-select" [(ngModel)]="employeeTypeId" name="employeeTypeId">
+          <option value="">Not specified</option>
+          @for (type of employeeTypes(); track type.id) { <option [value]="type.id">{{ type.name }}</option> }
+        </select>
+      </label>
+      <label class="form-field">
+        <span class="form-label">Employee category</span>
+        <select class="form-select" [(ngModel)]="employeeCategoryId" name="employeeCategoryId">
+          <option value="">Not specified</option>
+          @for (cat of employeeCategories(); track cat.id) { <option [value]="cat.id">{{ cat.name }}</option> }
+        </select>
+      </label>
+      <label class="form-field">
+        <span class="form-label">Joining type</span>
+        <select class="form-select" [(ngModel)]="joiningTypeId" name="joiningTypeId">
+          <option value="">Not specified</option>
+          @for (jt of joiningTypes(); track jt.id) { <option [value]="jt.id">{{ jt.name }}</option> }
+        </select>
+      </label>
+      <label class="form-field">
+        <span class="form-label">Employment status</span>
+        <select class="form-select" [(ngModel)]="employmentStatusId" name="employmentStatusId">
+          <option value="">Not specified</option>
+          @for (status of employmentStatuses(); track status.id) { <option [value]="status.id">{{ status.name }}</option> }
+        </select>
+      </label>
+    </div>
+  </section>
+
+  <section class="flex flex-col gap-3">
+    <h2 class="text-section-heading">Organization</h2>
+    <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+      <label class="form-field">
+        <span class="form-label">Department</span>
+        <select class="form-select" [(ngModel)]="departmentId" name="departmentId">
+          <option value="">Not specified</option>
+          @for (dept of departments(); track dept.id) { <option [value]="dept.id">{{ dept.name }}</option> }
+        </select>
+      </label>
+      <label class="form-field">
+        <span class="form-label">Designation</span>
+        <select class="form-select" [(ngModel)]="designationId" name="designationId">
+          <option value="">Not specified</option>
+          @for (designation of designations(); track designation.id) { <option [value]="designation.id">{{ designation.name }}</option> }
+        </select>
+      </label>
+      <label class="form-field">
+        <span class="form-label">Grade</span>
+        <select class="form-select" [(ngModel)]="gradeId" name="gradeId">
+          <option value="">Not specified</option>
+          @for (grade of grades(); track grade.id) { <option [value]="grade.id">{{ grade.name }}</option> }
+        </select>
+      </label>
+      <label class="form-field">
+        <span class="form-label">Branch</span>
+        <select class="form-select" [(ngModel)]="branchId" name="branchId">
+          <option value="">Not specified</option>
+          @for (branch of branches(); track branch.id) { <option [value]="branch.id">{{ branch.name }}</option> }
+        </select>
+      </label>
+    </div>
+  </section>
+
+  <div class="sticky bottom-0 flex justify-end gap-2 border-t border-gray-100 bg-white py-3 dark:border-gray-800 dark:bg-gray-900">
+    @if (mode === 'edit') {
+      <button type="button" class="btn-secondary" (click)="cancel()">Cancel</button>
+    }
+    <button type="submit" class="btn-primary" [disabled]="saving()">
+      @if (saving()) { <mat-spinner diameter="18" /> } @else { <mat-icon>{{ mode === 'edit' ? 'save' : 'add' }}</mat-icon> }
+      {{ mode === 'edit' ? 'Save Changes' : 'Create Employee' }}
+    </button>
+  </div>
+</form>

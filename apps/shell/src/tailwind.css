@@ -9,7 +9,7 @@
 :root {
   /* Runtime-settable, independent of which of the 12 Material theme classes
      is active - see core/theme/theme.service.ts. */
-  --app-accent: #FF6B81;
+  --app-accent: #EF4444;
   --app-accent-foreground: #ffffff;
   --app-radius: 0.5rem;
   --app-card-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
@@ -171,6 +171,119 @@ mat-icon.mat-icon svg {
   box-shadow: var(--app-card-shadow);
   border: 1px solid var(--app-card-border);
   color: var(--color-on-surface);
+
+  /* Cards lift toward the pointer and pick up a faint accent-tinted glow.
+     Transform and shadow only, so it never reflows the grid around it. */
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.22s ease;
+}
+
+.theme-card:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 12px 24px -12px color-mix(in oklab, var(--app-accent) 40%, rgb(15 23 42 / 0.4)),
+    0 2px 6px -2px rgb(15 23 42 / 0.08);
+  border-color: color-mix(in oklab, var(--app-accent) 22%, transparent);
+}
+
+/* ============================================================
+   Motion system
+   ============================================================
+   A small, shared vocabulary so screens animate the same way instead of each
+   one inventing its own. Every rule is disabled under prefers-reduced-motion
+   at the bottom of this block. */
+
+/* Staggered entrance for grids of cards/KPIs. Apply .stagger-in to the
+   container; children fade up one after another rather than all at once,
+   which is what makes a dashboard feel assembled rather than dumped. */
+.stagger-in > * {
+  animation: stagger-rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.stagger-in > *:nth-child(1) { animation-delay: 0.02s; }
+.stagger-in > *:nth-child(2) { animation-delay: 0.06s; }
+.stagger-in > *:nth-child(3) { animation-delay: 0.1s; }
+.stagger-in > *:nth-child(4) { animation-delay: 0.14s; }
+.stagger-in > *:nth-child(5) { animation-delay: 0.18s; }
+.stagger-in > *:nth-child(6) { animation-delay: 0.22s; }
+.stagger-in > *:nth-child(7) { animation-delay: 0.26s; }
+.stagger-in > *:nth-child(8) { animation-delay: 0.3s; }
+
+@keyframes stagger-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Buttons: press-down on click, and a one-pass sheen on hover for primary
+   actions — the same "boom" used on the login screen, so the two apps feel
+   like one product. */
+.btn-primary,
+.btn-secondary,
+.btn-tertiary {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease,
+    filter 0.15s ease;
+}
+
+.btn-primary:hover,
+.btn-secondary:hover {
+  transform: translateY(-1px);
+}
+
+.btn-primary:active,
+.btn-secondary:active,
+.btn-tertiary:active {
+  transform: translateY(0) scale(0.985);
+}
+
+.btn-primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-120%);
+  background: linear-gradient(100deg, transparent 20%, rgb(255 255 255 / 0.28) 50%, transparent 80%);
+  transition: transform 0.65s ease;
+  pointer-events: none;
+}
+
+.btn-primary:hover::after {
+  transform: translateX(120%);
+}
+
+/* Table rows wipe in a faint accent tint from the left on hover instead of a
+   flat grey fill. */
+.crm-table tbody tr {
+  transition: background-color 0.16s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-card,
+  .theme-card:hover,
+  .btn-primary,
+  .btn-secondary,
+  .btn-tertiary,
+  .crm-table tbody tr {
+    transition: none;
+    transform: none;
+  }
+
+  .stagger-in > * {
+    animation: none;
+  }
+
+  .btn-primary::after {
+    display: none;
+  }
 }
 
 .theme-table-cell {

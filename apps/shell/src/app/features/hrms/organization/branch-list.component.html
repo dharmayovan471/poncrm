@@ -1,0 +1,74 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'HRMS' }, { label: 'Branches' }]" />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Branches</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">Company branches employees can be mapped to.</p>
+    </div>
+    <button type="button" class="btn-primary" (click)="startAdd()">
+      <mat-icon>add</mat-icon>
+      New Branch
+    </button>
+  </div>
+
+  @if (addingBranch()) {
+    <div class="theme-card grid grid-cols-1 gap-3 bg-white p-4 dark:bg-gray-900 md:grid-cols-3">
+      <label class="form-field"><span class="form-label">Code <span class="text-red-500">*</span></span><input class="form-input" [(ngModel)]="code" name="code" /></label>
+      <label class="form-field"><span class="form-label">Name <span class="text-red-500">*</span></span><input class="form-input" [(ngModel)]="name" name="name" /></label>
+      <label class="form-field"><span class="form-label">Description</span><input class="form-input" [(ngModel)]="description" name="description" /></label>
+      <label class="form-field"><span class="form-label">Address</span><input class="form-input" [(ngModel)]="addressLine1" name="addressLine1" /></label>
+      <label class="form-field"><span class="form-label">City</span><input class="form-input" [(ngModel)]="city" name="city" /></label>
+      <label class="form-field"><span class="form-label">State</span><input class="form-input" [(ngModel)]="state" name="state" /></label>
+      <label class="form-field"><span class="form-label">Postal code</span><input class="form-input" [(ngModel)]="postalCode" name="postalCode" /></label>
+      <div class="flex items-end gap-2">
+        <button type="button" class="btn-primary" [disabled]="busy()" (click)="save()">Save</button>
+        <button type="button" class="btn-secondary" (click)="addingBranch.set(false)">Cancel</button>
+      </div>
+    </div>
+  }
+
+  <div class="theme-card flex flex-col gap-3 bg-white p-4 dark:bg-gray-900">
+    <label class="form-field-icon w-full lg:w-80">
+      <mat-icon>search</mat-icon>
+      <input type="search" class="form-input" placeholder="Search by name or code..." [value]="searchTerm()" (input)="onSearchInput($any($event.target).value)" />
+    </label>
+  </div>
+
+  <app-data-table
+    [columns]="columns"
+    [rows]="rows()"
+    [loading]="loading()"
+    [total]="total()"
+    [page]="page()"
+    [pageSize]="pageSize()"
+    emptyIcon="apartment"
+    emptyMessage="No branches yet."
+    (pageChange)="onPageChange($event)"
+  >
+    <ng-template appDataTableCell="code" let-row>
+      <span class="font-mono text-xs text-gray-500 dark:text-gray-400">{{ row.code }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="name" let-row>
+      <span class="font-medium text-gray-900 dark:text-gray-100">{{ row.name }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="address" let-row>
+      <span class="text-xs text-gray-500 dark:text-gray-400">{{ [row.city, row.state].filter((v) => v).join(', ') || '—' }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="isActive" let-row>
+      <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [class]="row.isActive ? 'bg-green-50 text-green-700 dark:bg-green-900/40 dark:text-green-300' : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300'">
+        {{ row.isActive ? 'Active' : 'Inactive' }}
+      </span>
+    </ng-template>
+    <ng-template appDataTableCell="actions" let-row>
+      <div class="flex items-center justify-end gap-1">
+        <button mat-icon-button type="button" (click)="startEdit(row)" aria-label="Edit branch">
+          <mat-icon class="text-[18px]!">edit</mat-icon>
+        </button>
+        <button mat-icon-button type="button" (click)="remove(row)" aria-label="Delete branch">
+          <mat-icon class="text-red-600! text-[18px]!">delete</mat-icon>
+        </button>
+      </div>
+    </ng-template>
+  </app-data-table>
+</div>

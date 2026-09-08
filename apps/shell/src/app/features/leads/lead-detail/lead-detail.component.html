@@ -189,6 +189,9 @@
           </div>
 
           <div class="flex flex-col gap-4">
+            @if (canViewAi()) {
+              <app-ai-intelligence-card entityType="LEAD" [entityId]="leadId" [closed]="isLeadClosed()" />
+            }
             <div class="theme-card flex flex-col items-center gap-2 bg-white p-5 dark:bg-gray-900">
               <h2 class="text-section-heading self-start">Engagement</h2>
               <div class="relative h-28 w-28">
