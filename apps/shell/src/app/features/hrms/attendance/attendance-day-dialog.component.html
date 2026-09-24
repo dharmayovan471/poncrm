@@ -1,0 +1,125 @@
+<h2 mat-dialog-title>
+  {{ locked ? 'Request a correction' : 'Mark attendance' }}
+</h2>
+
+<mat-dialog-content>
+  <div class="mb-4 rounded bg-gray-50 p-3 text-sm dark:bg-gray-800/50">
+    <div class="font-medium">{{ data.employeeName }}</div>
+    <div class="text-xs text-gray-500 dark:text-gray-400">
+      {{ data.employeeCode }} &middot; {{ data.attendanceDate }}
+      @if (data.cell) { &middot; currently {{ statusLabel(data.cell.status) }} }
+    </div>
+  </div>
+
+  @if (errorMessage()) {
+    <div class="mb-4 rounded border-l-4 border-red-500 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-900/20 dark:text-red-200">
+      {{ errorMessage() }}
+    </div>
+  }
+
+  @if (graded(); as g) {
+    <!-- The server graded the day differently from what was entered. -->
+    <div class="rounded border-l-4 border-amber-500 bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-900/20 dark:text-amber-100">
+      <div class="mb-2 flex items-center gap-2 font-semibold">
+        <mat-icon class="!h-5 !w-5 !text-[20px]">info</mat-icon>
+        Saved as {{ statusLabel(g.status) }}, not {{ statusLabel(status()) }}
+      </div>
+      <p class="mb-3">
+        The day was graded against its shift. {{ g.workedMinutes }} minutes were worked, which is
+        {{ g.status === 'ABSENT' ? 'below the half-day threshold, so the day does not pay' : 'what the shift counts as ' + statusLabel(g.status).toLowerCase() }}.
+      </p>
+      <dl class="grid grid-cols-3 gap-3">
+        <div>
+          <dt class="text-xs opacity-75">Worked</dt>
+          <dd class="font-semibold tabular-nums">{{ g.workedMinutes }} min</dd>
+        </div>
+        <div>
+          <dt class="text-xs opacity-75">Late</dt>
+          <dd class="font-semibold tabular-nums">{{ g.lateMinutes }} min</dd>
+        </div>
+        <div>
+          <dt class="text-xs opacity-75">Pays</dt>
+          <dd class="font-semibold tabular-nums">{{ g.payableDays }} day</dd>
+        </div>
+      </dl>
+    </div>
+  } @else {
+    @if (locked) {
+      <div class="mb-4 rounded border-l-4 border-amber-500 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-900/20 dark:text-amber-100">
+        This day is in a locked period, so it cannot be edited directly. A correction request records what is being asked and why,
+        and applies only once it is approved.
+      </div>
+      @if (!canCorrect()) {
+        <div class="mb-4 rounded border-l-4 border-red-500 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-900/20 dark:text-red-200">
+          You do not have permission to raise attendance corrections.
+        </div>
+      }
+    }
+
+    <div class="flex flex-col gap-4">
+      <label class="form-field">
+        <span class="form-label">{{ locked ? 'Change it to' : 'Status' }} <span class="form-required">*</span></span>
+        <select class="form-select" name="status" [ngModel]="status()" (ngModelChange)="status.set($event)">
+          @for (s of statuses; track s) {
+            <option [value]="s">{{ statusLabel(s) }}</option>
+          }
+        </select>
+      </label>
+
+      @if (needsTimes()) {
+        <div class="grid grid-cols-2 gap-3">
+          <label class="form-field">
+            <span class="form-label">Check in <span class="form-required">*</span></span>
+            <input class="form-input" type="time" name="checkIn" [ngModel]="checkIn()" (ngModelChange)="checkIn.set($event)" />
+          </label>
+          <label class="form-field">
+            <span class="form-label">Check out</span>
+            <input class="form-input" type="time" name="checkOut" [ngModel]="checkOut()" (ngModelChange)="checkOut.set($event)" />
+            <span class="form-helper">Leave blank if they have not punched out</span>
+          </label>
+        </div>
+        <label class="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="overnight" [ngModel]="overnight()" (ngModelChange)="overnight.set($event)" />
+          <span>
+            Checked out the next day
+            <span class="block text-xs text-gray-500 dark:text-gray-400">For a night shift running past midnight</span>
+          </span>
+        </label>
+        @if (checkIn() && checkOut() && checkOut() <= checkIn() && !overnight()) {
+          <p class="form-error-text">Check-out is earlier than check-in. Tick "checked out the next day" if this is a night shift.</p>
+        }
+      }
+
+      @if (locked) {
+        <label class="form-field">
+          <span class="form-label">Reason <span class="form-required">*</span></span>
+          <textarea
+            class="form-textarea"
+            rows="3"
+            name="reason"
+            placeholder="e.g. Biometric device was offline that morning"
+            [ngModel]="reason()"
+            (ngModelChange)="reason.set($event)"
+          ></textarea>
+        </label>
+      } @else {
+        <label class="form-field">
+          <span class="form-label">Remarks</span>
+          <input class="form-input" type="text" name="remarks" [ngModel]="remarks()" (ngModelChange)="remarks.set($event)" />
+        </label>
+      }
+    </div>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  @if (graded()) {
+    <button type="button" class="btn-primary" (click)="acknowledge()">Got it</button>
+  } @else {
+    <button type="button" class="btn-tertiary" (click)="cancel()" [disabled]="saving()">Cancel</button>
+    <button type="button" class="btn-primary" (click)="save()" [disabled]="!valid() || saving() || (locked && !canCorrect())">
+      @if (saving()) { <mat-spinner diameter="18" /> }
+      {{ locked ? 'Request Correction' : 'Save' }}
+    </button>
+  }
+</mat-dialog-actions>

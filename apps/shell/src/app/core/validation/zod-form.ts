@@ -55,21 +55,26 @@ function clearServerError(control: AbstractControl): void {
 
 /**
  * Resolves the single message to display for a control, establishing one
- * reusable `<mat-error>` pattern for every form in the app:
+ * reusable error-message pattern for every form in the app - built on the
+ * shared `.form-label`/`.form-input`/`.form-error-text` classes (see
+ * `apps/shell/src/tailwind.css`), not Angular Material's `mat-form-field`:
  *
  * ```html
- * <mat-form-field>
- *   <input matInput formControlName="leadName" />
- *   @if (fieldError(form.controls.leadName); as message) {
- *     <mat-error>{{ message }}</mat-error>
- *   }
- * </mat-form-field>
+ * <label class="form-label" for="leadName">Lead name<span class="form-required">*</span></label>
+ * <input id="leadName" class="form-input" [class.has-error]="fieldError(form.controls.leadName)" formControlName="leadName" />
+ * @if (fieldError(form.controls.leadName); as message) {
+ *   <p class="form-error-text">{{ message }}</p>
+ * }
  * ```
  */
 export function fieldError(control: AbstractControl | null): string | null {
   if (!control || !control.errors || !(control.dirty || control.touched)) return null;
   const errors = control.errors;
   if (typeof errors['serverError'] === 'string') return errors['serverError'] as string;
+  // Set by `uniqueNumberValidator` (see `unique-number.validator.ts`) — the
+  // live "already exists" check for a manually-typed Lead/Opportunity/
+  // Customer number, carrying its own entity-specific message.
+  if (typeof errors['duplicateNumber'] === 'string') return errors['duplicateNumber'] as string;
   if (errors['required']) return 'This field is required.';
   if (errors['email']) return 'Enter a valid email address.';
   if (errors['maxlength']) {

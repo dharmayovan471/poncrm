@@ -1,9 +1,9 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Router } from '@angular/router';
-import { PERMISSIONS, type PermissionCode } from '@pon/shared';
+import { DOCUMENT_TYPE_MODULES, NUMBER_CONFIG_MODULES, PERMISSIONS, type NumberConfigModule } from '@pon/shared';
 
 import { extractApiError } from '../../../core/api/api-error.util';
 import { PermissionService } from '../../../core/auth/permission.service';
@@ -14,7 +14,31 @@ import { DocumentNumberConfigService } from '../services/document-number-config.
 
 type LoadState = 'loading' | 'ready' | 'error';
 
-/** Item 23's table: one row per known document type, real config or a virtual "unconfigured" default. */
+/** One doc-type's worth of extra label, for the module-grouped display. */
+const MODULE_LABELS: Record<NumberConfigModule, string> = {
+  CRM: 'CRM',
+  SALES: 'Sales',
+  PURCHASE: 'Purchase',
+  INVENTORY: 'Inventory',
+  HRMS: 'HRMS',
+  MARKETING: 'Marketing',
+};
+
+interface ModuleGroup {
+  module: NumberConfigModule;
+  label: string;
+  rows: DocumentNumberConfig[];
+}
+
+/**
+ * Item 23's table, grouped by module (CRM / Sales / Purchase / Inventory /
+ * HRMS / Marketing) — mirroring the backend's own scoping, so what a user
+ * sees here matches exactly what they're allowed to touch. The API already
+ * filters the list to modules the caller can view at all; the per-row
+ * edit/activate controls are additionally gated per-module here since a
+ * VIEW-only module inside an otherwise-editable list must still render
+ * read-only.
+ */
 @Component({
   selector: 'app-document-number-list',
   imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent],
@@ -26,14 +50,30 @@ export class DocumentNumberListComponent {
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionService);
 
-  protected readonly P = PERMISSIONS;
-  protected can(code: PermissionCode): boolean {
-    return this.permissions.has(code);
-  }
-
   protected readonly state = signal<LoadState>('loading');
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly rows = signal<DocumentNumberConfig[]>([]);
+
+  /** Rows the API returned, grouped by owning module and ordered the same way `NUMBER_CONFIG_MODULES` lists them. */
+  protected readonly groups = computed<ModuleGroup[]>(() => {
+    const byModule = new Map<NumberConfigModule, DocumentNumberConfig[]>();
+    for (const row of this.rows()) {
+      const module = DOCUMENT_TYPE_MODULES[row.docType];
+      const list = byModule.get(module);
+      if (list) list.push(row);
+      else byModule.set(module, [row]);
+    }
+    return NUMBER_CONFIG_MODULES.filter((module) => byModule.has(module)).map((module) => ({
+      module,
+      label: MODULE_LABELS[module],
+      rows: byModule.get(module)!,
+    }));
+  });
+
+  /** Whether the current user can edit/activate document types in this module — checked per-group, not by one flat permission, so a module the API returned as view-only renders read-only here too. */
+  protected canManage(module: NumberConfigModule): boolean {
+    return this.permissions.hasAny([PERMISSIONS.NUMBER_CONFIG_MANAGE, PERMISSIONS[`NUMBER_CONFIG_${module}_MANAGE`]]);
+  }
 
   constructor() {
     this.load();

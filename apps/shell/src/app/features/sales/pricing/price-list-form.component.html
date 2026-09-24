@@ -1,0 +1,113 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb
+    [items]="[
+      { label: 'Dashboard', route: '/dashboard' },
+      { label: 'Sales' },
+      { label: 'Price Lists', route: '/sales/price-lists' },
+      { label: isEdit() ? 'Edit' : 'New' },
+    ]"
+  />
+
+  @if (state() === 'loading') {
+    <div class="flex justify-center p-12"><mat-spinner diameter="36" /></div>
+  } @else if (state() === 'error') {
+    <div class="theme-card flex flex-col items-center gap-3 bg-white p-10 text-center dark:bg-gray-900">
+      <mat-icon class="text-gray-400">error_outline</mat-icon>
+      <p class="text-sm text-gray-600 dark:text-gray-400">That price list could not be loaded.</p>
+      <button class="btn-secondary" type="button" (click)="load()">Try again</button>
+    </div>
+  } @else {
+    <form class="flex flex-col gap-4" [formGroup]="form" (ngSubmit)="save()">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h1 class="text-page-title">{{ isEdit() ? 'Edit Price List' : 'New Price List' }}</h1>
+        <div class="flex items-center gap-2">
+          <button class="btn-secondary" type="button" (click)="cancel()">Cancel</button>
+          <button class="btn-primary" type="submit" [disabled]="saving()">
+            @if (saving()) {
+              <mat-spinner diameter="16" />
+            }
+            {{ isEdit() ? 'Save Changes' : 'Create Price List' }}
+          </button>
+        </div>
+      </div>
+
+      <div class="theme-card bg-white p-5 dark:bg-gray-900">
+        <div class="grid gap-4 md:grid-cols-2">
+          <label class="flex flex-col gap-1">
+            <span class="form-label">Code <span class="text-red-500">*</span></span>
+            <input type="text" class="form-input" formControlName="code" placeholder="EXPORT-2026" maxlength="30" />
+            @if (invalid('code')) {
+              <span class="text-xs text-red-600 dark:text-red-400">A code is required.</span>
+            }
+          </label>
+
+          <label class="flex flex-col gap-1">
+            <span class="form-label">Name <span class="text-red-500">*</span></span>
+            <input type="text" class="form-input" formControlName="name" placeholder="Export 2026" maxlength="150" />
+            @if (invalid('name')) {
+              <span class="text-xs text-red-600 dark:text-red-400">A name is required.</span>
+            }
+          </label>
+
+          <label class="flex flex-col gap-1 md:col-span-2">
+            <span class="form-label">Description</span>
+            <textarea
+              class="form-input"
+              formControlName="description"
+              rows="2"
+              placeholder="What this list is for, and who it applies to."
+            ></textarea>
+          </label>
+
+          <label class="flex flex-col gap-1">
+            <span class="form-label">Currency</span>
+            <select class="form-select" formControlName="currencyId">
+              <option value="">Tenant default</option>
+              @for (currency of currencies(); track currency.id) {
+                <option [value]="currency.id">{{ currency.code }} — {{ currency.name }}</option>
+              }
+            </select>
+          </label>
+
+          <div class="grid grid-cols-2 gap-3">
+            <label class="flex flex-col gap-1">
+              <span class="form-label">Valid From</span>
+              <input type="date" class="form-input" formControlName="validFrom" />
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="form-label">Valid To</span>
+              <input type="date" class="form-input" formControlName="validTo" />
+            </label>
+          </div>
+        </div>
+
+        <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+          Leave the dates empty for a list that always applies. An expired list stops applying on its own — nobody has to
+          remember to switch it off.
+        </p>
+
+        <div class="mt-5 flex flex-col gap-3 border-t border-gray-100 pt-5 dark:border-gray-800">
+          <mat-checkbox formControlName="isDefault">
+            <span class="text-sm">Use as the default list</span>
+          </mat-checkbox>
+          <p class="-mt-2 ml-8 text-xs text-gray-500 dark:text-gray-400">
+            @if (wasDefault()) {
+              This is the current default. To move the default elsewhere, set it on the other list — that will clear it
+              here.
+            } @else {
+              The default applies to every customer with no list of their own. Setting it here clears it from whichever
+              list holds it now.
+            }
+          </p>
+
+          <mat-checkbox formControlName="isActive">
+            <span class="text-sm">Active</span>
+          </mat-checkbox>
+          <p class="-mt-2 ml-8 text-xs text-gray-500 dark:text-gray-400">
+            An inactive list is kept for reference but never used to price an order.
+          </p>
+        </div>
+      </div>
+    </form>
+  }
+</div>

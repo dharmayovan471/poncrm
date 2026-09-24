@@ -5,7 +5,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
-import { createLookupSchema } from '@pon/shared';
+import { EMPLOYMENT_BEHAVIOURS, createLookupSchema } from '@pon/shared';
 import { Subject, debounceTime } from 'rxjs';
 
 import { extractApiError } from '../../../../core/api/api-error.util';
@@ -16,6 +16,7 @@ import { DataTableCellDirective } from '../../../../shared/components/data-table
 import { DataTableComponent, type DataTableColumn, type DataTablePageEvent } from '../../../../shared/components/data-table/data-table.component';
 import type { MasterRow } from '../models/setup-master.models';
 import { MasterRegistryService } from '../services/master-registry.service';
+import { AutoCapitalizeDirective } from '../../../../shared/directives/auto-capitalize.directive';
 
 /**
  * One table + inline add/edit panel, driven entirely by `[type]` — the
@@ -27,7 +28,7 @@ import { MasterRegistryService } from '../services/master-registry.service';
  */
 @Component({
   selector: 'app-master-table',
-  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatMenuModule, DataTableComponent, DataTableCellDirective],
+  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatMenuModule, DataTableComponent, DataTableCellDirective, AutoCapitalizeDirective],
   templateUrl: './master-table.component.html',
 })
 export class MasterTableComponent implements OnChanges {
@@ -42,6 +43,7 @@ export class MasterTableComponent implements OnChanges {
   @Input({ required: true }) title = '';
   @Input() hasParent = false;
   @Input() hasRate = false;
+  @Input() hasBehaviour = false;
 
   protected readonly searchTerm = signal('');
   protected readonly page = signal(1);
@@ -67,9 +69,13 @@ export class MasterTableComponent implements OnChanges {
     ];
     if (this.hasParent) cols.push({ key: 'parentId', label: 'Parent' });
     if (this.hasRate) cols.push({ key: 'ratePercent', label: 'Rate %' });
+    if (this.hasBehaviour) cols.push({ key: 'behaviour', label: 'Behaviour' });
     cols.push({ key: 'isActive', label: 'Status' }, { key: 'actions', label: '' });
     return cols;
   });
+
+  /** Offered only for employment statuses; the label stays the tenant's to choose. */
+  protected readonly behaviours = EMPLOYMENT_BEHAVIOURS;
 
   protected readonly form: FormGroup = this.fb.group({
     code: ['', [Validators.required, Validators.maxLength(30)]],
@@ -77,6 +83,7 @@ export class MasterTableComponent implements OnChanges {
     description: [''],
     parentId: [''],
     ratePercent: [0],
+    behaviour: ['ACTIVE'],
     isActive: [true],
   });
 
@@ -119,7 +126,7 @@ export class MasterTableComponent implements OnChanges {
   }
 
   protected startCreate(): void {
-    this.form.reset({ code: '', name: '', description: '', parentId: '', ratePercent: 0, isActive: true });
+    this.form.reset({ code: '', name: '', description: '', parentId: '', ratePercent: 0, behaviour: 'ACTIVE', isActive: true });
     applyZodErrors(this.form, undefined);
     this.editing.set(null);
   }
@@ -132,6 +139,7 @@ export class MasterTableComponent implements OnChanges {
       description: row.description ?? '',
       parentId: row.parentId ?? '',
       ratePercent: row.ratePercent === null || row.ratePercent === undefined ? 0 : Number(row.ratePercent),
+      behaviour: row.behaviour ?? 'ACTIVE',
       isActive: row.isActive,
     });
     applyZodErrors(this.form, undefined);
@@ -148,6 +156,7 @@ export class MasterTableComponent implements OnChanges {
     if (raw['description']) payload['description'] = raw['description'];
     if (this.hasParent && raw['parentId']) payload['parentId'] = raw['parentId'];
     if (this.hasRate) payload['ratePercent'] = Number(raw['ratePercent']) || 0;
+    if (this.hasBehaviour) payload['behaviour'] = raw['behaviour'];
 
     const validation = zodValidate(createLookupSchema, payload);
     if (!validation.success) {

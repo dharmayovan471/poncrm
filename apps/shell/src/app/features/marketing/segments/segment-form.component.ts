@@ -13,6 +13,7 @@ import type { CrmMasterRow } from '../../crm/models/crm-master.models';
 import { CrmMasterService } from '../../crm/services/crm-master.service';
 import type { SegmentPreview } from '../models/segment.models';
 import { SegmentService } from '../services/segment.service';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
@@ -26,7 +27,7 @@ interface FilterDef {
 
 @Component({
   selector: 'app-segment-form',
-  imports: [FormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent],
+  imports: [FormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, AutoCapitalizeDirective],
   templateUrl: './segment-form.component.html',
 })
 export class SegmentFormComponent {

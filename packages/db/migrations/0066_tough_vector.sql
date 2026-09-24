@@ -1,0 +1,1 @@
+ALTER TYPE "public"."template_document_type" ADD VALUE 'PAYSLIP';

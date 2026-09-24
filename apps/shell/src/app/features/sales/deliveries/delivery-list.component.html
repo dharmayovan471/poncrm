@@ -1,0 +1,63 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'Sales' }, { label: 'Deliveries' }]" />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Deliveries</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">Shipments against sale orders. Posting a delivery moves stock.</p>
+    </div>
+    <button class="btn-primary" type="button" (click)="createDelivery()">
+      <mat-icon>add</mat-icon>
+      New Delivery
+    </button>
+  </div>
+
+  <app-list-filters
+    [filters]="filterDefs()"
+    [values]="filterValues()"
+    searchPlaceholder="Search by delivery number, order or customer..."
+    (valuesChange)="onFiltersChange($event)"
+  />
+
+  @if (saleOrderId()) {
+    <div class="flex flex-wrap items-center gap-2">
+      <button type="button" class="btn-secondary btn-sm" (click)="clearSoFilter()">
+        <mat-icon>filter_alt_off</mat-icon>
+        Showing one order — clear
+      </button>
+    </div>
+  }
+
+  <app-data-table
+    [columns]="columns"
+    [rows]="rows()"
+    [loading]="loading()"
+    [total]="total()"
+    [page]="page()"
+    [pageSize]="pageSize()"
+    [rowClickable]="true"
+    [showToolbar]="true"
+
+    exportName="deliveries"
+
+    emptyIcon="local_shipping"
+
+    [emptyMessage]="emptyMessage()"
+    (pageChange)="onPageChange($event)"
+    (sortChange)="onSortChange($event)"
+    (rowClick)="onRowClick($event)"
+  (refresh)="reload()"
+  >
+    <ng-template appDataTableCell="deliveryNumber" let-row>
+      <span class="font-mono text-xs font-medium text-gray-900 dark:text-gray-100">{{ row.deliveryNumber }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="deliveryDate" let-row>{{ row.deliveryDate | date: 'dd MMM yyyy' }}</ng-template>
+    <ng-template appDataTableCell="totalDeliveredQuantity" let-row>{{ row.totalDeliveredQuantity | qty }}</ng-template>
+    <ng-template appDataTableCell="totalValue" let-row>
+      <span class="font-medium">{{ row.totalValue | money }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="status" let-row>
+      <app-status-chip [status]="row.status" variant="delivery-status" />
+    </ng-template>
+  </app-data-table>
+</div>

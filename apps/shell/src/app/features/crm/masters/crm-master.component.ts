@@ -15,6 +15,7 @@ import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/bread
 import { confirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import type { CrmMasterRow } from '../models/crm-master.models';
 import { CrmMasterService } from '../services/crm-master.service';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 /** Route `data` config that specialises this one component per master. */
 export interface CrmMasterConfig {
@@ -39,7 +40,7 @@ type LoadState = 'loading' | 'ready' | 'error';
 
 @Component({
   selector: 'app-crm-master',
-  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, BreadcrumbComponent],
+  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, BreadcrumbComponent, AutoCapitalizeDirective],
   templateUrl: './crm-master.component.html',
 })
 export class CrmMasterComponent {

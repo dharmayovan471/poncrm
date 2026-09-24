@@ -15,12 +15,13 @@ import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/bread
 import { confirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import type { LookupRow } from '../models/purchase.models';
 import { LookupService, SupplierService } from '../services/purchase.service';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
 @Component({
   selector: 'app-supplier-form',
-  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent],
+  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, AutoCapitalizeDirective],
   templateUrl: './supplier-form.component.html',
 })
 export class SupplierFormComponent {

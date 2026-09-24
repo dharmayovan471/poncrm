@@ -20,6 +20,7 @@ export const GET = withAuth<{ id: string }>(async (_req, ctx) => {
     ...division,
     leadCount: summary.leadsByDivision.get(division.id) ?? 0,
     opportunityCount: summary.oppsByDivision.get(division.id) ?? 0,
+    contactCount: summary.contactsByDivision.get(division.id) ?? 0,
   }));
 
   return ok(items);

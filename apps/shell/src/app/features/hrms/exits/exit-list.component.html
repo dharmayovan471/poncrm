@@ -1,0 +1,273 @@
+<div class="flex flex-col gap-5">
+  <app-breadcrumb
+    [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'HRMS', route: '/hrms/dashboard' }, { label: 'Exits & Settlements' }]"
+  />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Exits &amp; Settlements</h1>
+      <p class="text-page-subtitle">
+        What is owed when somebody leaves: salary for the days worked, leave encashed, loans recovered, notice settled.
+      </p>
+    </div>
+    <a class="btn-secondary" routerLink="/hrms/payroll">
+      <mat-icon>payments</mat-icon>
+      Payroll
+    </a>
+  </div>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading...</span>
+      </div>
+    }
+
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn-secondary" (click)="load()">Retry</button>
+      </div>
+    }
+
+    @case ('ready') {
+      <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <div class="theme-card bg-white p-3 dark:bg-gray-900">
+          <div class="text-xs text-gray-500 dark:text-gray-400">In clearance</div>
+          <div class="text-xl font-bold tabular-nums">{{ inClearance() }}</div>
+        </div>
+        <div class="theme-card bg-white p-3 dark:bg-gray-900">
+          <div class="text-xs text-gray-500 dark:text-gray-400">Cleared, awaiting settlement</div>
+          <div class="text-xl font-bold tabular-nums">{{ awaitingSettlement() }}</div>
+        </div>
+        <div class="theme-card bg-white p-3 dark:bg-gray-900">
+          <div class="text-xs text-gray-500 dark:text-gray-400">Settled</div>
+          <div class="text-xl font-bold tabular-nums">{{ settled() }}</div>
+        </div>
+      </div>
+
+      <div class="theme-card flex flex-col gap-4 bg-white p-4 dark:bg-gray-900">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <label class="flex items-center gap-2 text-sm">
+            <span class="text-gray-500 dark:text-gray-400">Status</span>
+            <select class="form-select-sm w-40" name="exitStatus" [ngModel]="statusFilter()" (ngModelChange)="setStatus($event)">
+              <option value="">All</option>
+              @for (s of exitStatuses; track s) {
+                <option [value]="s">{{ s }}</option>
+              }
+            </select>
+          </label>
+          @if (canManage()) {
+            <button type="button" class="btn-primary" (click)="newExit()">
+              <mat-icon>logout</mat-icon>
+              Record Exit
+            </button>
+          }
+        </div>
+
+        @if (exits().length === 0) {
+          <p class="py-8 text-center text-sm text-gray-500 dark:text-gray-400">No exits match this filter.</p>
+        } @else {
+          <div class="flex flex-col gap-2">
+            @for (exit of exits(); track exit.id) {
+              <div class="rounded border border-gray-100 dark:border-gray-800">
+                <button
+                  type="button"
+                  class="flex w-full flex-wrap items-center gap-3 p-3 text-left hover:bg-gray-50 dark:hover:bg-gray-800/50"
+                  (click)="toggle(exit)"
+                >
+                  <mat-icon class="text-gray-400">{{ expandedId() === exit.id ? 'expand_less' : 'expand_more' }}</mat-icon>
+
+                  <div class="min-w-[200px] flex-1">
+                    <div class="font-medium">{{ nameOf(exit) }}</div>
+                    <div class="text-xs text-gray-500 dark:text-gray-400">
+                      {{ exit.employeeCode }}@if (exit.designation) { · {{ exit.designation }} }
+                    </div>
+                  </div>
+
+                  <div class="min-w-[150px] text-xs">
+                    <div class="text-gray-500 dark:text-gray-400">Last working day</div>
+                    <div class="tabular-nums">{{ exit.lastWorkingDate | date: 'dd MMM yyyy' }}</div>
+                  </div>
+
+                  <div class="min-w-[130px] text-xs">
+                    <div class="text-gray-500 dark:text-gray-400">Notice</div>
+                    <div class="tabular-nums">
+                      {{ exit.noticeDaysServed }} of {{ exit.noticeDaysRequired }} days
+                      @if (shortfallOf(exit) > 0) {
+                        @if (exit.noticeShortfallWaived) {
+                          <span class="ml-1 text-gray-500 dark:text-gray-400">(waived)</span>
+                        } @else {
+                          <span class="ml-1 text-amber-700 dark:text-amber-300">(short {{ shortfallOf(exit) }})</span>
+                        }
+                      }
+                    </div>
+                  </div>
+
+                  <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [class]="exitStatusClass(exit.status)">
+                    {{ exit.status }}
+                  </span>
+                </button>
+
+                @if (expandedId() === exit.id) {
+                  <div class="border-t border-gray-100 p-4 dark:border-gray-800">
+                    @if (expanding()) {
+                      <div class="flex items-center gap-2 py-4 text-sm text-gray-500 dark:text-gray-400">
+                        <mat-spinner diameter="18" />
+                        Loading...
+                      </div>
+                    } @else if (expanded(); as detail) {
+                      <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                        <!-- ---------------------------- clearance ---------------------------- -->
+                        <div>
+                          <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Clearance</h3>
+                          @if (detail.clearance.length === 0) {
+                            <p class="text-sm text-gray-500 dark:text-gray-400">No departments were asked to sign off.</p>
+                          } @else {
+                            <div class="flex flex-col gap-2">
+                              @for (item of detail.clearance; track item.id) {
+                                <div class="flex flex-wrap items-center gap-3 rounded border border-gray-100 p-2.5 dark:border-gray-800">
+                                  <div class="min-w-[120px] flex-1">
+                                    <div class="text-sm font-medium">{{ item.department }}</div>
+                                    @if (item.remarks) {
+                                      <div class="text-xs text-gray-500 dark:text-gray-400">{{ item.remarks }}</div>
+                                    }
+                                  </div>
+
+                                  @if (+item.recoveryAmount > 0) {
+                                    <div class="text-xs">
+                                      <span class="text-gray-500 dark:text-gray-400">Owed</span>
+                                      <span class="ml-1 font-medium tabular-nums">{{ item.recoveryAmount | money }}</span>
+                                    </div>
+                                  }
+
+                                  <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [class]="clearanceStatusClass(item.status)">
+                                    {{ item.status }}
+                                  </span>
+
+                                  @if (canManage() && detail.status !== 'SETTLED' && detail.status !== 'CANCELLED') {
+                                    <button
+                                      mat-icon-button
+                                      type="button"
+                                      class="row-action"
+                                      [matMenuTriggerFor]="clearanceMenu"
+                                      aria-label="Clearance actions"
+                                    >
+                                      <mat-icon>more_vert</mat-icon>
+                                    </button>
+                                    <mat-menu #clearanceMenu="matMenu">
+                                      <button mat-menu-item type="button" (click)="decideClearance(item, 'CLEARED')">
+                                        <mat-icon>check_circle</mat-icon>
+                                        <span>Clear</span>
+                                      </button>
+                                      <button mat-menu-item type="button" (click)="decideClearance(item, 'BLOCKED')">
+                                        <mat-icon>block</mat-icon>
+                                        <span>Block</span>
+                                      </button>
+                                    </mat-menu>
+                                  }
+                                </div>
+                              }
+                            </div>
+                            <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                              A settlement can be worked out while these are outstanding, but it cannot be approved until every one has signed off.
+                            </p>
+                          }
+                        </div>
+
+                        <!-- --------------------------- settlement ---------------------------- -->
+                        <div>
+                          <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Full &amp; final</h3>
+
+                          @if (detail.settlement; as fnf) {
+                            <div class="rounded border border-gray-100 p-3 dark:border-gray-800">
+                              <div class="flex flex-wrap items-baseline justify-between gap-2">
+                                <div class="font-semibold">{{ fnf.documentNumber }}</div>
+                                <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [class]="fnfStatusClass(fnf.status)">
+                                  {{ fnf.status }}
+                                </span>
+                              </div>
+                              <dl class="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 text-xs">
+                                <dt class="text-gray-500 dark:text-gray-400">Period</dt>
+                                <dd class="tabular-nums">{{ fnf.periodStart }} → {{ fnf.periodEnd }}</dd>
+                                <dt class="text-gray-500 dark:text-gray-400">Payable</dt>
+                                <dd class="tabular-nums">{{ fnf.totalEarnings | money }}</dd>
+                                <dt class="text-gray-500 dark:text-gray-400">Recovered</dt>
+                                <dd class="tabular-nums">{{ fnf.totalDeductions | money }}</dd>
+                              </dl>
+                              <div class="mt-3 flex items-baseline justify-between border-t border-gray-100 pt-2 dark:border-gray-800">
+                                <span class="text-sm font-semibold">{{ owes(fnf.netPayable) ? 'Recoverable' : 'Net payable' }}</span>
+                                <span
+                                  class="text-lg font-bold tabular-nums"
+                                  [class.text-red-700]="owes(fnf.netPayable)"
+                                  [class.dark:text-red-300]="owes(fnf.netPayable)"
+                                >
+                                  {{ fnf.netPayable | money }}
+                                </span>
+                              </div>
+
+                              <div class="mt-3 flex flex-wrap gap-2">
+                                @if (canProcess() && fnf.status === 'DRAFT') {
+                                  <button type="button" class="btn-secondary" (click)="openSettlement()" [disabled]="busy()">
+                                    <mat-icon>calculate</mat-icon>
+                                    Recalculate
+                                  </button>
+                                }
+                                @if (canApprove() && fnf.status === 'DRAFT') {
+                                  <button type="button" class="btn-primary" (click)="approveSettlement()" [disabled]="busy()">
+                                    <mat-icon>done_all</mat-icon>
+                                    Approve
+                                  </button>
+                                }
+                                @if (canApprove() && fnf.status === 'APPROVED') {
+                                  <button type="button" class="btn-secondary" (click)="reopenSettlement()" [disabled]="busy()">
+                                    <mat-icon>lock_open</mat-icon>
+                                    Reopen
+                                  </button>
+                                  <button type="button" class="btn-primary" (click)="paySettlement()" [disabled]="busy()">
+                                    <mat-icon>payments</mat-icon>
+                                    Mark Paid
+                                  </button>
+                                }
+                              </div>
+                            </div>
+                          } @else {
+                            <div class="rounded border border-dashed border-gray-200 p-4 text-center dark:border-gray-700">
+                              <p class="text-sm text-gray-500 dark:text-gray-400">Nothing has been worked out yet.</p>
+                              @if (canProcess() && detail.status !== 'CANCELLED') {
+                                <button type="button" class="btn-primary mt-3" (click)="openSettlement()">
+                                  <mat-icon>calculate</mat-icon>
+                                  Work Out Settlement
+                                </button>
+                              }
+                            </div>
+                          }
+
+                          @if (canManage() && detail.status !== 'SETTLED' && detail.status !== 'CANCELLED') {
+                            <button type="button" class="btn-tertiary mt-3" (click)="cancelExit(exit)" [disabled]="busy()">
+                              Withdraw this exit
+                            </button>
+                          }
+                        </div>
+                      </div>
+
+                      @if (detail.remarks) {
+                        <p class="mt-4 border-t border-gray-100 pt-3 text-xs text-gray-600 dark:border-gray-800 dark:text-gray-300">
+                          {{ detail.remarks }}
+                        </p>
+                      }
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+    }
+  }
+</div>

@@ -42,6 +42,31 @@
         <div class="theme-card flex flex-col gap-4 bg-white p-5 dark:bg-gray-900">
           <h2 class="text-section-heading border-b border-gray-100 pb-2 dark:border-gray-800">Lead Information</h2>
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div class="sm:col-span-2 xl:col-span-3">
+              <label class="form-label">Number Type<span class="form-required">*</span></label>
+              <div class="flex items-center gap-5">
+                <label class="flex items-center gap-1.5 text-sm">
+                  <input type="radio" name="numberType" [checked]="numberType() === 'AUTO'" (change)="setNumberType('AUTO')" />
+                  Auto Number
+                </label>
+                <label class="flex items-center gap-1.5 text-sm">
+                  <input type="radio" name="numberType" [checked]="numberType() === 'MANUAL'" (change)="setNumberType('MANUAL')" />
+                  Manual Number
+                </label>
+              </div>
+            </div>
+            <div>
+              <label class="form-label" for="leadNumber">Lead No.<span class="form-required">*</span></label>
+              <input
+                id="leadNumber"
+                class="form-input"
+                [class.has-error]="hasError('leadNumber')"
+                formControlName="leadNumber"
+                [placeholder]="numberType() === 'AUTO' ? 'Auto generated on save' : 'e.g. CUSTOMER-ENQ-2026-015'"
+                maxlength="30"
+              />
+              @if (error('leadNumber'); as message) { <p class="form-error-text">{{ message }}</p> }
+            </div>
             <div>
               <label class="form-label" for="leadName">Lead name<span class="form-required">*</span></label>
               <input id="leadName" class="form-input" [class.has-error]="hasError('leadName')" formControlName="leadName" placeholder="e.g. ABC School — ERP requirement" maxlength="150" />
@@ -53,11 +78,20 @@
             </div>
             <div>
               <label class="form-label" for="customerId">Customer</label>
-              <select id="customerId" class="form-select" formControlName="customerId" (change)="onCustomerChanged()">
-                <option value="">New prospect — not an existing customer</option>
-                @for (c of customers(); track c.id) { <option [value]="c.id">{{ c.customerName }} ({{ c.customerCode }})</option> }
-              </select>
+              <app-customer-search
+                placeholder="Search Customer No / Short Code / Customer Name — leave blank for a new prospect"
+                [selectedCustomer]="selectedCustomer()"
+                (customerSelected)="onCustomerChanged($event)"
+              />
               <p class="form-helper">Only if this inquiry came from a customer we already sell to.</p>
+            </div>
+            <div>
+              <label class="form-label" for="customerCategory">Customer Type<span class="form-required">*</span></label>
+              <select id="customerCategory" class="form-select" [class.has-error]="hasError('customerCategory')" formControlName="customerCategory">
+                <option value="" disabled>Select customer type</option>
+                @for (option of customerCategories; track option) { <option [value]="option">{{ customerCategoryLabel(option) }}</option> }
+              </select>
+              @if (error('customerCategory'); as message) { <p class="form-error-text">{{ message }}</p> }
             </div>
             @if (form.get('customerId')?.value) {
               <div>
@@ -115,13 +149,6 @@
               </select>
             </div>
             <div>
-              <label class="form-label" for="priority">Lead priority</label>
-              <select id="priority" class="form-select" formControlName="priority">
-                <option value="">Not specified</option>
-                @for (p of priorities; track p) { <option [value]="p">{{ p.charAt(0) + p.slice(1).toLowerCase() }}</option> }
-              </select>
-            </div>
-            <div>
               <label class="form-label" for="assignedTo">Lead owner</label>
               <select id="assignedTo" class="form-select" formControlName="assignedTo">
                 <option value="">Unassigned</option>
@@ -172,31 +199,34 @@
           </div>
 
           <div class="rounded-md border border-gray-200 p-4 dark:border-gray-700">
-            <h3 class="mb-3 text-sm font-semibold">CRM Products</h3>
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-4">
               <div>
                 <label class="form-label" for="rqProductType">Product Type</label>
                 <select id="rqProductType" class="form-select" [(ngModel)]="newProductTypeId" [ngModelOptions]="{ standalone: true }">
-                  <option value="">Not yet known</option>
+                  <option value="">Select Product Type</option>
                   @for (t of productTypes(); track t.id) { <option [value]="t.id">{{ t.name }}</option> }
                 </select>
               </div>
               <div>
-                <label class="form-label" for="rqProduct">CRM Product</label>
+                <label class="form-label" for="rqProduct">Product / MPN No.</label>
                 <select id="rqProduct" class="form-select" [(ngModel)]="newProductId" [ngModelOptions]="{ standalone: true }">
-                  <option value="">Not yet known</option>
-                  @for (p of products(); track p.id) { <option [value]="p.id">{{ p.productName }} ({{ p.productCode }})</option> }
+                  <option value="">Select Product / MPN No.</option>
+                  @for (p of products(); track p.id) { <option [value]="p.id">{{ p.productName }}{{ p.mpnNumber ? ' (' + p.mpnNumber + ')' : '' }}</option> }
                 </select>
                 @if (priceRange(selectedProduct()); as range) {
                   <p class="form-helper">Price range: {{ range }}</p>
                 }
               </div>
               <div>
+                <label class="form-label" for="rqSku">SKU / Case Model No.</label>
+                <input id="rqSku" class="form-input" [value]="selectedProduct()?.sku || '—'" readonly disabled />
+              </div>
+              <div>
                 <label class="form-label" for="rqQty">Quantity</label>
                 <input id="rqQty" type="number" min="0" step="1" class="form-input" [(ngModel)]="newQuantity" [ngModelOptions]="{ standalone: true }" />
               </div>
               <div>
-                <label class="form-label" for="rqPrice">Estimated price</label>
+                <label class="form-label" for="rqPrice">Estimated Price</label>
                 <input id="rqPrice" type="number" min="0" step="0.01" class="form-input" [(ngModel)]="newEstimatedUnitPrice" [ngModelOptions]="{ standalone: true }" />
               </div>
             </div>
@@ -216,68 +246,90 @@
             <div class="mt-3">
               <button type="button" class="btn-secondary btn-sm" (click)="addStagedProduct()">
                 <mat-icon class="!text-base">add</mat-icon>
-                Add CRM Product
+                Save Requirement
               </button>
             </div>
 
             @if (stagedProducts().length > 0) {
-              <div cdkDropList class="mt-4 flex flex-col gap-2" (cdkDropListDropped)="onStagedProductsDrop($event)">
-                @for (line of stagedProducts(); track line.localId; let i = $index) {
-                  <div cdkDrag class="rounded-md border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900">
-                    <div class="flex cursor-pointer items-center gap-2 p-3" (click)="toggleExpandedProduct(line)">
-                      <mat-icon class="!text-[18px] cursor-move text-gray-400" cdkDragHandle (click)="$event.stopPropagation()">drag_indicator</mat-icon>
-                      <span class="flex-1 text-sm font-medium">
-                        Product Requirement #{{ i + 1 }} —
-                        {{ line.productId ? productName(line.productId) : (line.productTypeId ? productTypeName(line.productTypeId) + ' (type)' : 'Not yet known') }}
-                      </span>
-                      <span class="text-xs font-medium text-gray-500 dark:text-gray-400">{{ lineValue(line) ? ('₹' + lineValue(line).toLocaleString('en-IN')) : '—' }}</span>
-                      <button type="button" class="btn-tertiary !p-1" (click)="$event.stopPropagation(); removeStagedProduct(line)" aria-label="Remove">
-                        <mat-icon class="!text-base">delete_outline</mat-icon>
-                      </button>
-                      <mat-icon class="!text-[18px] text-gray-400">{{ expandedProductLocalId() === line.localId ? 'expand_less' : 'expand_more' }}</mat-icon>
+              <div class="mt-4 flex flex-col gap-2">
+                <div class="hidden grid-cols-[1fr_1fr_5rem_7rem_2.5rem] gap-2 px-3 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400 sm:grid">
+                  <span>Product / MPN No.</span>
+                  <span>SKU / Case Model No.</span>
+                  <span>Qty</span>
+                  <span>Estimated Price</span>
+                  <span></span>
+                </div>
+                <div cdkDropList class="flex flex-col gap-2" (cdkDropListDropped)="onStagedProductsDrop($event)">
+                  @for (line of stagedProducts(); track line.localId; let i = $index) {
+                    <div cdkDrag class="rounded-md border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900">
+                      <div
+                        class="grid cursor-pointer grid-cols-2 items-center gap-2 p-3 text-sm sm:grid-cols-[1fr_1fr_5rem_7rem_2.5rem]"
+                        (click)="toggleExpandedProduct(line)"
+                      >
+                        <span class="col-span-2 flex items-center gap-1.5 font-medium sm:col-span-1">
+                          <mat-icon class="!text-[18px] cursor-move text-gray-400" cdkDragHandle (click)="$event.stopPropagation()">drag_indicator</mat-icon>
+                          {{ line.productId ? productName(line.productId) : (line.productTypeId ? productTypeName(line.productTypeId) + ' (type)' : 'Not yet known') }}
+                        </span>
+                        <span class="text-gray-500 dark:text-gray-400">{{ line.sku || '—' }}</span>
+                        <span class="tabular-nums">{{ line.quantity }}</span>
+                        <span class="tabular-nums">{{ lineValue(line) ? ('₹' + lineValue(line).toLocaleString('en-IN')) : '—' }}</span>
+                        <span class="flex items-center justify-end gap-1">
+                          <button type="button" class="btn-tertiary !p-1" (click)="$event.stopPropagation(); removeStagedProduct(line)" aria-label="Remove">
+                            <mat-icon class="!text-base">delete_outline</mat-icon>
+                          </button>
+                          <mat-icon class="!text-[18px] text-gray-400">{{ expandedProductLocalId() === line.localId ? 'expand_less' : 'expand_more' }}</mat-icon>
+                        </span>
+                      </div>
+                      @if (expandedProductLocalId() === line.localId) {
+                        <div class="grid grid-cols-1 gap-3 border-t border-gray-100 p-3 text-sm dark:border-gray-800 sm:grid-cols-4" (click)="$event.stopPropagation()">
+                          <div>
+                            <label class="form-label" for="lineType-{{ line.localId }}">Product Type</label>
+                            <select id="lineType-{{ line.localId }}" class="form-select" [ngModel]="line.productTypeId" (ngModelChange)="onStagedProductTypeChanged(line, $event)" [ngModelOptions]="{ standalone: true }">
+                              <option value="">Select Product Type</option>
+                              @for (t of productTypes(); track t.id) { <option [value]="t.id">{{ t.name }}</option> }
+                            </select>
+                          </div>
+                          <div>
+                            <label class="form-label" for="lineProduct-{{ line.localId }}">Product / MPN No.</label>
+                            <select id="lineProduct-{{ line.localId }}" class="form-select" [ngModel]="line.productId" (ngModelChange)="onStagedProductChanged(line, $event)" [ngModelOptions]="{ standalone: true }">
+                              <option value="">Select Product / MPN No.</option>
+                              @for (p of products(); track p.id) { <option [value]="p.id">{{ p.productName }}{{ p.mpnNumber ? ' (' + p.mpnNumber + ')' : '' }}</option> }
+                            </select>
+                          </div>
+                          <div>
+                            <label class="form-label" for="lineSku-{{ line.localId }}">SKU / Case Model No.</label>
+                            <input id="lineSku-{{ line.localId }}" class="form-input" [value]="line.sku || '—'" readonly disabled />
+                          </div>
+                          <div>
+                            <label class="form-label" for="lineQty-{{ line.localId }}">Quantity</label>
+                            <input id="lineQty-{{ line.localId }}" type="number" min="0" step="1" class="form-input" [(ngModel)]="line.quantity" [ngModelOptions]="{ standalone: true }" (ngModelChange)="touchStagedProducts()" />
+                          </div>
+                          <div>
+                            <label class="form-label" for="linePrice-{{ line.localId }}">Estimated Price</label>
+                            <input id="linePrice-{{ line.localId }}" type="number" min="0" step="0.01" class="form-input" [(ngModel)]="line.estimatedUnitPrice" [ngModelOptions]="{ standalone: true }" (ngModelChange)="touchStagedProducts()" />
+                          </div>
+                          <div class="sm:col-span-4">
+                            <label class="form-label" for="lineDesc-{{ line.localId }}">Product description</label>
+                            <textarea id="lineDesc-{{ line.localId }}" class="form-textarea" rows="2" maxlength="500" [(ngModel)]="line.description" [ngModelOptions]="{ standalone: true }" (ngModelChange)="touchStagedProducts()"></textarea>
+                            <p class="mt-0.5 text-right text-[11px] text-gray-400">{{ line.description.length }} / 500</p>
+                          </div>
+                        </div>
+                        <div class="border-t border-gray-100 p-3 dark:border-gray-800" (click)="$event.stopPropagation()">
+                          @if (stagedQuestionsLoading()[line.localId] || (stagedQuestions()[line.localId] ?? []).length > 0) {
+                            <h4 class="mb-2 text-sm font-semibold">Questions / Essential Data</h4>
+                          }
+                          @if (stagedQuestionsLoading()[line.localId]) {
+                            <p class="text-xs text-gray-400">Loading product questions...</p>
+                          } @else if ((stagedQuestions()[line.localId] ?? []).length > 0) {
+                            <app-product-question-fields [questions]="stagedQuestions()[line.localId] ?? []" [answers]="line.answers" [pendingFiles]="line.pendingFiles" />
+                          } @else {
+                            <p class="text-xs text-gray-400">No questions configured for this product type.</p>
+                          }
+                        </div>
+                      }
                     </div>
-                    @if (expandedProductLocalId() === line.localId) {
-                      <div class="grid grid-cols-1 gap-3 border-t border-gray-100 p-3 text-sm dark:border-gray-800 sm:grid-cols-4" (click)="$event.stopPropagation()">
-                        <div>
-                          <label class="form-label" for="lineType-{{ line.localId }}">Product Type</label>
-                          <select id="lineType-{{ line.localId }}" class="form-select" [ngModel]="line.productTypeId" (ngModelChange)="onStagedProductTypeChanged(line, $event)" [ngModelOptions]="{ standalone: true }">
-                            <option value="">Not yet known</option>
-                            @for (t of productTypes(); track t.id) { <option [value]="t.id">{{ t.name }}</option> }
-                          </select>
-                        </div>
-                        <div>
-                          <label class="form-label" for="lineProduct-{{ line.localId }}">CRM Product</label>
-                          <select id="lineProduct-{{ line.localId }}" class="form-select" [ngModel]="line.productId" (ngModelChange)="onStagedProductChanged(line, $event)" [ngModelOptions]="{ standalone: true }">
-                            <option value="">Not yet known</option>
-                            @for (p of products(); track p.id) { <option [value]="p.id">{{ p.productName }} ({{ p.productCode }})</option> }
-                          </select>
-                        </div>
-                        <div>
-                          <label class="form-label" for="lineQty-{{ line.localId }}">Quantity</label>
-                          <input id="lineQty-{{ line.localId }}" type="number" min="0" step="1" class="form-input" [(ngModel)]="line.quantity" [ngModelOptions]="{ standalone: true }" (ngModelChange)="touchStagedProducts()" />
-                        </div>
-                        <div>
-                          <label class="form-label" for="linePrice-{{ line.localId }}">Estimated price</label>
-                          <input id="linePrice-{{ line.localId }}" type="number" min="0" step="0.01" class="form-input" [(ngModel)]="line.estimatedUnitPrice" [ngModelOptions]="{ standalone: true }" (ngModelChange)="touchStagedProducts()" />
-                        </div>
-                        <div class="sm:col-span-4">
-                          <label class="form-label" for="lineDesc-{{ line.localId }}">Product description</label>
-                          <textarea id="lineDesc-{{ line.localId }}" class="form-textarea" rows="2" maxlength="500" [(ngModel)]="line.description" [ngModelOptions]="{ standalone: true }" (ngModelChange)="touchStagedProducts()"></textarea>
-                          <p class="mt-0.5 text-right text-[11px] text-gray-400">{{ line.description.length }} / 500</p>
-                        </div>
-                      </div>
-                      <div class="border-t border-gray-100 p-3 dark:border-gray-800" (click)="$event.stopPropagation()">
-                        @if (stagedQuestionsLoading()[line.localId]) {
-                          <p class="text-xs text-gray-400">Loading product questions...</p>
-                        } @else if ((stagedQuestions()[line.localId] ?? []).length > 0) {
-                          <app-product-question-fields [questions]="stagedQuestions()[line.localId] ?? []" [answers]="line.answers" [pendingFiles]="line.pendingFiles" />
-                        } @else {
-                          <p class="text-xs text-gray-400">No questions configured for this product type.</p>
-                        }
-                      </div>
-                    }
-                  </div>
-                }
+                  }
+                </div>
               </div>
               <p class="mt-2 text-right text-sm font-semibold">Requirement total: ₹{{ requirementTotal().toLocaleString('en-IN') }}</p>
             }
@@ -486,11 +538,17 @@
               <dd class="text-sm font-medium">{{ form.get('companyName')?.value || '—' }}</dd>
             </div>
             <div>
+              <dt class="text-xs uppercase tracking-wide text-gray-400">Customer Type</dt>
+              <dd class="text-sm font-medium">
+                @if (form.get('customerCategory')?.value; as category) { {{ customerCategoryLabel(category) }} } @else { — }
+              </dd>
+            </div>
+            <div>
               <dt class="text-xs uppercase tracking-wide text-gray-400">Contact</dt>
               <dd class="text-sm font-medium">{{ form.get('contactPerson')?.value || '—' }} @if (form.get('mobile')?.value) { · {{ form.get('mobile')?.value }} }</dd>
             </div>
             <div>
-              <dt class="text-xs uppercase tracking-wide text-gray-400">CRM Products</dt>
+              <dt class="text-xs uppercase tracking-wide text-gray-400">Business Requirement</dt>
               <dd class="text-sm font-medium">
                 @if (stagedProducts().length === 0) { — } @else {
                   {{ stagedProducts().length }} line(s), est. ₹{{ requirementTotal().toLocaleString('en-IN') }}
@@ -545,8 +603,7 @@
           @if (!form.get('assignedTo')?.value) { Unassigned }
         </p>
         <p><span class="text-gray-400">Customer:</span>
-          @for (c of customers(); track c.id) { @if (c.id === form.get('customerId')?.value) { {{ c.customerName }} } }
-          @if (!form.get('customerId')?.value) { — }
+          {{ selectedCustomer()?.customerName ?? '—' }}
         </p>
         <p><span class="text-gray-400">Division:</span>
           @for (d of divisions(); track d.id) { @if (d.id === form.get('divisionId')?.value) { {{ d.divisionName }} } }
@@ -560,7 +617,10 @@
           @for (i of industries(); track i.id) { @if (i.id === form.get('industryId')?.value) { {{ i.name }} } }
           @if (!form.get('industryId')?.value) { — }
         </p>
-        <p><span class="text-gray-400">Priority:</span> {{ form.get('priority')?.value || '—' }}</p>
+        <p><span class="text-gray-400">Temperature:</span>
+          @for (t of temperatures(); track t.id) { @if (t.id === form.get('leadTemperatureId')?.value) { {{ t.name }} } }
+          @if (!form.get('leadTemperatureId')?.value) { — }
+        </p>
         <p><span class="text-gray-400">Expected Value:</span> ₹{{ requirementTotal().toLocaleString('en-IN') }}</p>
         <p><span class="text-gray-400">Product Requirements:</span> {{ stagedProducts().length }}</p>
         <p><span class="text-gray-400">Attachments:</span> {{ stagedFiles().length }}</p>

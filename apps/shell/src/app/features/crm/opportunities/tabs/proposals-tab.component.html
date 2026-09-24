@@ -1,0 +1,153 @@
+<div class="flex flex-col gap-4">
+  <div class="flex items-center justify-between">
+    <p class="text-sm text-gray-500 dark:text-gray-400">Version-controlled proposals for this opportunity — nothing is ever overwritten.</p>
+    @if (!creating()) {
+      <button type="button" class="btn-secondary text-sm" *appHasPermission="'PROPOSAL_CREATE'" (click)="startCreate()">
+        <mat-icon class="text-base">note_add</mat-icon>
+        New Proposal
+      </button>
+    }
+  </div>
+
+  @if (creating()) {
+    <div class="theme-card bg-white p-4 dark:bg-gray-900">
+      <form [formGroup]="createForm" (ngSubmit)="submitCreate()" class="flex flex-col gap-3">
+        <div>
+          <label class="form-label" for="executiveSummary">Executive summary</label>
+          <textarea id="executiveSummary" class="form-textarea" formControlName="executiveSummary" rows="2"></textarea>
+        </div>
+        <div>
+          <label class="form-label" for="customerRequirement">Customer requirement</label>
+          <textarea id="customerRequirement" class="form-textarea" formControlName="customerRequirement" rows="2"></textarea>
+        </div>
+        <div>
+          <label class="form-label" for="solutionDescription">Solution description</label>
+          <textarea id="solutionDescription" class="form-textarea" formControlName="solutionDescription" rows="3"></textarea>
+        </div>
+        <div>
+          <label class="form-label" for="commercialSummary">Commercial summary</label>
+          <textarea id="commercialSummary" class="form-textarea" formControlName="commercialSummary" rows="2"></textarea>
+        </div>
+        <div class="flex gap-2">
+          <button type="submit" class="btn-primary text-sm" [disabled]="saving()">
+            @if (saving()) {
+              <mat-spinner diameter="14" />
+            }
+            Create Proposal
+          </button>
+          <button type="button" class="btn-tertiary text-sm" (click)="cancelCreate()">Cancel</button>
+        </div>
+      </form>
+    </div>
+  }
+
+  @if (loading()) {
+    <div class="flex items-center justify-center gap-3 py-8">
+      <mat-spinner diameter="24" />
+      <span class="text-sm text-gray-500 dark:text-gray-400">Loading proposals...</span>
+    </div>
+  } @else if (proposals().length === 0 && !creating()) {
+    <p class="text-sm text-gray-500 dark:text-gray-400">No proposals yet for this opportunity.</p>
+  } @else {
+    <div class="flex flex-col gap-2">
+      @for (p of proposals(); track p.id) {
+        <div class="theme-card overflow-hidden bg-white dark:bg-gray-900">
+          <button type="button" class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-gray-50 dark:hover:bg-gray-800/40" (click)="openProposal(p.id)">
+            <div class="flex flex-col">
+              <span class="font-medium text-gray-900 dark:text-gray-100">{{ p.proposalNumber }} <span class="font-normal text-gray-400">v{{ p.currentVersion }}</span></span>
+              <span class="text-xs text-gray-500 dark:text-gray-400">{{ p.customerName }} &middot; {{ p.proposalDate | date: 'mediumDate' }} &middot; {{ p.preparedByName }}</span>
+            </div>
+            <span class="rounded px-2 py-0.5 text-xs font-medium" [class]="statusStyle(p.status)">{{ p.status.replaceAll('_', ' ') }}</span>
+          </button>
+
+          @if (selectedId() === p.id) {
+            <div class="border-t border-gray-100 p-4 dark:border-gray-800">
+              @if (selectedLoading()) {
+                <div class="flex items-center justify-center gap-2 py-4">
+                  <mat-spinner diameter="20" />
+                </div>
+              } @else if (selected(); as detail) {
+                <div class="flex flex-col gap-4">
+                  <!-- Status actions -->
+                  <div class="flex flex-wrap items-center gap-2">
+                    @if (nextStatuses(detail.status).length > 0) {
+                      <span class="text-xs text-gray-500 dark:text-gray-400">Move to:</span>
+                      @for (next of nextStatuses(detail.status); track next) {
+                        <button type="button" class="btn-secondary text-xs" [disabled]="saving()" (click)="decide(p.id, next)">
+                          {{ next.replaceAll('_', ' ') }}
+                        </button>
+                      }
+                    }
+                    @if (!['REJECTED', 'EXPIRED', 'CONVERTED'].includes(detail.status)) {
+                      <button type="button" class="btn-primary text-xs" [disabled]="saving()" (click)="convertToQuotation(p.id, p.proposalNumber)">
+                        <mat-icon class="text-base">request_quote</mat-icon>
+                        Convert to Quotation
+                      </button>
+                    }
+                    @if (detail.convertedToQuotationId) {
+                      <a class="btn-secondary text-xs" [routerLink]="['/sales/quotations', detail.convertedToQuotationId]">
+                        <mat-icon class="text-base">open_in_new</mat-icon>
+                        View Quotation
+                      </a>
+                    }
+                  </div>
+
+                  <!-- Current content -->
+                  <dl class="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+                    @if (detail.solutionDescription) {
+                      <div class="sm:col-span-2"><dt class="text-gray-500 dark:text-gray-400">Solution</dt><dd class="mt-0.5">{{ detail.solutionDescription }}</dd></div>
+                    }
+                    @if (detail.implementationPlan) {
+                      <div class="sm:col-span-2"><dt class="text-gray-500 dark:text-gray-400">Implementation plan</dt><dd class="mt-0.5">{{ detail.implementationPlan }}</dd></div>
+                    }
+                    @if (detail.commercialSummary) {
+                      <div class="sm:col-span-2"><dt class="text-gray-500 dark:text-gray-400">Commercial summary</dt><dd class="mt-0.5">{{ detail.commercialSummary }}</dd></div>
+                    }
+                  </dl>
+
+                  <!-- Version history -->
+                  <div class="border-t border-gray-100 pt-3 dark:border-gray-800">
+                    <h4 class="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Versions</h4>
+                    <div class="flex flex-col gap-1.5">
+                      @for (v of detail.versions; track v.id) {
+                        <div class="flex items-center justify-between text-sm">
+                          <span>
+                            v{{ v.versionNumber }}
+                            @if (v.status === 'ACTIVE') {
+                              <span class="ml-1.5 rounded bg-green-50 px-1.5 py-0.5 text-[11px] font-medium text-green-700 dark:bg-green-950 dark:text-green-300">Active</span>
+                            }
+                            @if (v.reason) {
+                              <span class="text-gray-500 dark:text-gray-400"> — {{ v.reason }}</span>
+                            }
+                          </span>
+                          <span class="text-xs text-gray-400">{{ v.createdAt | date: 'mediumDate' }}</span>
+                        </div>
+                      }
+                    </div>
+                  </div>
+
+                  <!-- New version — hidden once the proposal has reached a terminal status -->
+                  @if (!['REJECTED', 'EXPIRED', 'CONVERTED'].includes(detail.status)) {
+                    <form [formGroup]="versionForm" (ngSubmit)="submitVersion()" class="flex flex-col gap-2 border-t border-gray-100 pt-3 dark:border-gray-800">
+                      <h4 class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">New Version</h4>
+                      <input class="form-input form-input-sm" formControlName="reason" placeholder="Reason for this version (required)" />
+                      <textarea class="form-textarea" rows="2" formControlName="solutionDescription" placeholder="Solution description"></textarea>
+                      <textarea class="form-textarea" rows="2" formControlName="implementationPlan" placeholder="Implementation plan"></textarea>
+                      <textarea class="form-textarea" rows="2" formControlName="commercialSummary" placeholder="Commercial summary"></textarea>
+                      <div>
+                        <button type="submit" class="btn-secondary text-sm" [disabled]="saving()">
+                          <mat-icon class="text-base">history_edu</mat-icon>
+                          Save New Version
+                        </button>
+                      </div>
+                    </form>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+      }
+    </div>
+  }
+</div>

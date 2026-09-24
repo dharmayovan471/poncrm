@@ -1,5 +1,6 @@
 import { and, desc, eq, isNull } from 'drizzle-orm';
-import { db, documentTypes, employeeDocuments, employees, tenants } from '../db';
+import type { VerifyEmployeeDocumentInput } from '@pon/shared';
+import { db, documentTypes, employeeDocuments, employees, tenants, users } from '../db';
 import { ConflictError, NotFoundError } from '@/lib/http';
 import { assertEmployeeInScope } from './hr-scope.service';
 import { buildKey, deleteFile, isS3Configured, streamFile, uploadFile } from './s3-storage.service';
@@ -26,17 +27,19 @@ export function documentStatus(expiryDate: string | null): EmployeeDocumentStatu
 export async function listEmployeeDocuments(tenantId: string, employeeId: string) {
   await assertEmployeeInScope(employeeId);
   const rows = await db
-    .select({ document: employeeDocuments, documentTypeName: documentTypes.name })
+    .select({ document: employeeDocuments, documentTypeName: documentTypes.name, verifiedByName: users.firstName })
     .from(employeeDocuments)
     .leftJoin(documentTypes, eq(documentTypes.id, employeeDocuments.documentTypeId))
+    .leftJoin(users, eq(users.id, employeeDocuments.verifiedBy))
     .where(
       and(eq(employeeDocuments.tenantId, tenantId), eq(employeeDocuments.employeeId, employeeId), isNull(employeeDocuments.deletedAt)),
     )
     .orderBy(desc(employeeDocuments.createdAt));
 
-  return rows.map(({ document, documentTypeName }) => ({
+  return rows.map(({ document, documentTypeName, verifiedByName }) => ({
     ...document,
     documentTypeName,
+    verifiedByName,
     status: documentStatus(document.expiryDate),
   }));
 }
@@ -100,6 +103,26 @@ export async function downloadEmployeeDocument(tenantId: string, employeeId: str
   if (!document.storageKey) throw new ConflictError('This file was never fully uploaded');
   const stream = await streamFile(document.storageKey);
   return { document, stream };
+}
+
+/** §3's document verification workflow (Verified by / Verified date) — a dedicated action rather than a generic PATCH, since it also stamps who verified it and when. */
+export async function verifyEmployeeDocument(
+  tenantId: string,
+  employeeId: string,
+  id: string,
+  input: VerifyEmployeeDocumentInput,
+  verifiedBy: string,
+) {
+  await assertEmployeeInScope(employeeId);
+  await getEmployeeDocumentOrThrow(tenantId, employeeId, id);
+
+  const [updated] = await db
+    .update(employeeDocuments)
+    .set({ verificationStatus: input.verificationStatus, verifiedBy, verifiedAt: new Date() })
+    .where(and(eq(employeeDocuments.id, id), eq(employeeDocuments.tenantId, tenantId)))
+    .returning();
+  if (!updated) throw new NotFoundError('Document');
+  return { ...updated, status: documentStatus(updated.expiryDate) };
 }
 
 export async function deleteEmployeeDocument(tenantId: string, employeeId: string, id: string) {

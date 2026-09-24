@@ -15,6 +15,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSortModule, type Sort } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
+import { MatMenuModule } from '@angular/material/menu';
+import { MatTooltipModule } from '@angular/material/tooltip';
 
 import { BrandLoaderComponent } from '../brand-loader/brand-loader.component';
 import { DataTableCellDirective } from './data-table-cell.directive';
@@ -23,6 +25,16 @@ export interface DataTableColumn {
   key: string;
   label: string;
   sortable?: boolean;
+  /**
+   * Header and cell alignment. Amounts and quantities belong on the right so
+   * their digits line up down the column; without this every numeric column in
+   * the product was left-aligned regardless of what the cell template did.
+   */
+  align?: 'left' | 'right' | 'center';
+  /** Hidden by default, and offered in the column chooser. */
+  hidden?: boolean;
+  /** Kept out of the column chooser — an identifier column nobody should lose. */
+  locked?: boolean;
 }
 
 export interface DataTablePageEvent {
@@ -55,6 +67,8 @@ export interface DataTableSortEvent {
     MatProgressBarModule,
     MatIconModule,
     MatCheckboxModule,
+    MatMenuModule,
+    MatTooltipModule,
     BrandLoaderComponent,
   ],
   templateUrl: './data-table.component.html',
@@ -75,19 +89,81 @@ export class DataTableComponent<T = Record<string, unknown>> {
   @Input() selectable = false;
   @Input() idKey = 'id';
 
+  /** Shows the toolbar strip above the table. Off by default so existing screens are unchanged. */
+  @Input() showToolbar = false;
+  /** Offers a column chooser in the toolbar. */
+  @Input() columnChooser = true;
+  /** Offers Export CSV. Exports the rows currently loaded, not the whole result set. */
+  @Input() exportable = true;
+  /** Filename stem for the export, e.g. `sale-orders`. */
+  @Input() exportName = 'export';
+
   @Output() readonly pageChange = new EventEmitter<DataTablePageEvent>();
   @Output() readonly sortChange = new EventEmitter<DataTableSortEvent>();
   @Output() readonly rowClick = new EventEmitter<T>();
   @Output() readonly selectionChange = new EventEmitter<T[]>();
+  @Output() readonly refresh = new EventEmitter<void>();
 
   @ContentChildren(DataTableCellDirective) cellTemplates?: QueryList<DataTableCellDirective>;
 
   protected readonly skeletonRows = [0, 1, 2, 3, 4];
   protected readonly selectedIds = signal<Set<unknown>>(new Set());
 
+  /**
+   * The user's explicit choices only: key -> shown. A column absent from this
+   * map falls back to its declared `hidden` flag, so the chooser can both hide
+   * a default-visible column and reveal a default-hidden one without needing
+   * sentinel values.
+   */
+  private readonly columnOverrides = signal<Record<string, boolean>>({});
+
+  protected isColumnVisible(column: DataTableColumn): boolean {
+    return this.columnOverrides()[column.key] ?? !column.hidden;
+  }
+
+  /** Columns actually rendered — the chooser's state applied over the declared set. */
+  protected get visibleColumns(): DataTableColumn[] {
+    return this.columns.filter((c) => this.isColumnVisible(c));
+  }
+
   protected get columnKeys(): string[] {
-    const keys = this.columns.map((column) => column.key);
+    const keys = this.visibleColumns.map((column) => column.key);
     return this.selectable ? ['__select', ...keys] : keys;
+  }
+
+  protected toggleColumn(column: DataTableColumn): void {
+    if (column.locked) return;
+    // Never let the last column be hidden — an empty table is not a useful view.
+    if (this.isColumnVisible(column) && this.visibleColumns.length <= 1) return;
+    this.columnOverrides.update((current) => ({ ...current, [column.key]: !this.isColumnVisible(column) }));
+  }
+
+  protected alignClass(column: DataTableColumn): string {
+    return column.align === 'right' ? 'text-right' : column.align === 'center' ? 'text-center' : '';
+  }
+
+  /**
+   * Exports what is on screen, which is what the user is looking at — not a
+   * second server query that could return something different. The button says
+   * so by exporting only the loaded page.
+   */
+  protected exportCsv(): void {
+    const cols = this.visibleColumns;
+    const escape = (v: unknown) => {
+      const s = v === null || v === undefined ? '' : String(v);
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const lines = [
+      cols.map((c) => escape(c.label)).join(','),
+      ...this.rows.map((row) => cols.map((c) => escape(this.cellValue(row, c.key))).join(',')),
+    ];
+    const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${this.exportName}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   protected get totalPages(): number {

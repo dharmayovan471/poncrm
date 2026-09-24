@@ -4,23 +4,26 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ActivatedRoute, Router } from '@angular/router';
-import { createOpportunitySchema } from '@pon/shared';
+import { createOpportunitySchema, CUSTOMER_CATEGORIES, type CustomerCategory } from '@pon/shared';
 
 import { extractApiError } from '../../../core/api/api-error.util';
 import { ToastService } from '../../../core/notifications/toast.service';
 import { applyZodErrors, fieldError, zodValidate } from '../../../core/validation/zod-form';
+import { uniqueNumberValidator } from '../../../core/validation/unique-number.validator';
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
 import type { CrmMasterRow } from '../models/crm-master.models';
 import type { Customer, CustomerDivision } from '../models/customer.models';
 import { CrmMasterService } from '../services/crm-master.service';
 import { CustomerDivisionService, CustomerService } from '../services/customer.service';
 import { OpportunityService } from '../services/opportunity.service';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
+import { CustomerSearchComponent } from '../../../shared/components/customer-search/customer-search.component';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
 @Component({
   selector: 'app-opportunity-form',
-  imports: [FormsModule, ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent],
+  imports: [FormsModule, ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, AutoCapitalizeDirective, CustomerSearchComponent],
   templateUrl: './opportunity-form.component.html',
 })
 export class OpportunityFormComponent {
@@ -43,17 +46,52 @@ export class OpportunityFormComponent {
   protected readonly stages = signal<CrmMasterRow[]>([]);
   protected readonly territories = signal<CrmMasterRow[]>([]);
   protected readonly sources = signal<CrmMasterRow[]>([]);
-  protected readonly customers = signal<Customer[]>([]);
-  protected readonly customerTypes = signal<CrmMasterRow[]>([]);
-  protected readonly customerTypeFilter = signal('');
+  /** The currently-selected customer, chosen via the Advanced Customer Search — never a full pre-loaded list, since tenants can have 1,000+ customers. */
+  protected readonly selectedCustomer = signal<Customer | null>(null);
   protected readonly divisions = signal<CustomerDivision[]>([]);
+  protected readonly industries = signal<CrmMasterRow[]>([]);
+  protected readonly temperatures = signal<CrmMasterRow[]>([]);
+  protected readonly customerCategories = CUSTOMER_CATEGORIES;
+
+  private static readonly CUSTOMER_CATEGORY_LABELS: Record<CustomerCategory, string> = {
+    NEW_CUSTOMER: 'New Customer',
+    EX_CUSTOMER: 'Ex-Customer',
+    REPEAT_LEAD: 'Repeat Lead',
+  };
+
+  protected customerCategoryLabel(value: CustomerCategory): string {
+    return OpportunityFormComponent.CUSTOMER_CATEGORY_LABELS[value];
+  }
 
   /** Bumped on input so the weighted preview recomputes. */
   private readonly formVersion = signal(0);
 
+  /**
+   * Auto (locked, keeps whatever number the record already has) vs Manual
+   * (editable, checked live for duplicates). Editing an existing opportunity
+   * always starts on Manual with its current number shown, since that
+   * number already exists — switching back to Auto here does not renumber
+   * the deal, it just re-locks the field (see `setNumberType`).
+   */
+  protected readonly numberType = signal<'AUTO' | 'MANUAL'>('AUTO');
+
+  protected setNumberType(type: 'AUTO' | 'MANUAL'): void {
+    this.numberType.set(type);
+    const control = this.form.get('opportunityNumber');
+    if (!control) return;
+    if (type === 'AUTO') control.disable();
+    else control.enable();
+  }
+
   protected readonly form: FormGroup = this.fb.group({
     opportunityName: ['', [Validators.required, Validators.maxLength(255)]],
+    opportunityNumber: [
+      { value: '', disabled: true },
+      [],
+      [uniqueNumberValidator((v) => this.opportunityService.checkNumber(v, this.opportunityId ?? undefined), 'Opportunity number')],
+    ],
     customerId: [''],
+    customerCategory: [''],
     divisionId: [''],
     stageId: [''],
     expectedValue: [0],
@@ -62,6 +100,26 @@ export class OpportunityFormComponent {
     territoryId: [''],
     sourceId: [''],
     remarks: [''],
+
+    // The Lead's own field set — offered here so a deal raised directly
+    // captures exactly what a converted lead brings with it.
+    companyName: [''],
+    contactPerson: [''],
+    email: [''],
+    mobile: [''],
+    alternateMobile: [''],
+    industryId: [''],
+    temperatureId: [''],
+    productInterest: [''],
+    addressLine1: [''],
+    city: [''],
+    district: [''],
+    state: [''],
+    country: [''],
+    postalCode: [''],
+    gstNumber: [''],
+    panNumber: [''],
+    qualificationNotes: [''],
   });
 
   /**
@@ -92,9 +150,6 @@ export class OpportunityFormComponent {
   protected onFieldChanged(): void {
     this.formVersion.update((v) => v + 1);
   }
-
-  /** True when there are more customers than the dropdown could load. */
-  protected readonly customersTruncated = signal(false);
 
   /**
    * Stages are required — without them the form cannot be submitted, so a
@@ -136,31 +191,21 @@ export class OpportunityFormComponent {
       next: (res) => { if (res.success) this.sources.set(res.data.items); },
       error: () => undefined,
     });
-    this.masterService.list('customer-types', active).subscribe({
-      next: (res) => { if (res.success) this.customerTypes.set(res.data.items); },
+    this.masterService.list('industries', active).subscribe({
+      next: (res) => { if (res.success) this.industries.set(res.data.items); },
       error: () => undefined,
     });
-    this.loadCustomers();
-  }
-
-  /** Reloads the customer picker, filtered server-side by type when one is selected. */
-  protected loadCustomers(): void {
-    // 100 is the API's ceiling; a tenant with more accounts needs a searchable
-    // picker rather than a longer list, so say so instead of truncating silently.
-    this.customerService.list({ pageSize: 100, status: 'ACTIVE', customerTypeId: this.customerTypeFilter() || undefined }).subscribe({
-      next: (res) => {
-        if (!res.success) return;
-        this.customers.set(res.data.items);
-        this.customersTruncated.set(res.data.total > res.data.items.length);
-      },
+    this.masterService.list('lead-temperatures', active).subscribe({
+      next: (res) => { if (res.success) this.temperatures.set(res.data.items); },
       error: () => undefined,
     });
   }
 
   /** Cascading: picking a customer loads its divisions and clears whatever division was previously chosen. */
-  protected onCustomerChanged(): void {
-    const customerId = this.form.get('customerId')?.value as string;
-    this.form.patchValue({ divisionId: '' });
+  protected onCustomerChanged(customer: Customer | null): void {
+    this.selectedCustomer.set(customer);
+    const customerId = customer?.id ?? '';
+    this.form.patchValue({ customerId, divisionId: '' });
     if (!customerId) {
       this.divisions.set([]);
       return;
@@ -180,9 +225,15 @@ export class OpportunityFormComponent {
           return;
         }
         const d = res.data;
+        // Editing always starts on Manual — the opportunity already has a
+        // real number, there is nothing to "auto-generate" here, only
+        // whether the user is allowed to change it right now.
+        this.setNumberType('MANUAL');
         this.form.patchValue({
           opportunityName: d.opportunityName,
+          opportunityNumber: d.opportunityNumber,
           customerId: d.customerId ?? '',
+          customerCategory: d.customerCategory ?? '',
           divisionId: d.divisionId ?? '',
           stageId: d.stageId,
           expectedValue: Number(d.expectedValue),
@@ -191,6 +242,23 @@ export class OpportunityFormComponent {
           territoryId: d.territoryId ?? '',
           sourceId: d.sourceId ?? '',
           remarks: d.remarks ?? '',
+          companyName: d.companyName ?? '',
+          contactPerson: d.contactPerson ?? '',
+          email: d.email ?? '',
+          mobile: d.mobile ?? '',
+          alternateMobile: d.alternateMobile ?? '',
+          industryId: d.industryId ?? '',
+          temperatureId: d.temperatureId ?? '',
+          productInterest: d.productInterest ?? '',
+          addressLine1: d.addressLine1 ?? '',
+          city: d.city ?? '',
+          district: d.district ?? '',
+          state: d.state ?? '',
+          country: d.country ?? '',
+          postalCode: d.postalCode ?? '',
+          gstNumber: d.gstNumber ?? '',
+          panNumber: d.panNumber ?? '',
+          qualificationNotes: d.qualificationNotes ?? '',
         });
         // Stage changes go through the move endpoint so the history records
         // them; editing here would move a deal with no trail.
@@ -198,6 +266,10 @@ export class OpportunityFormComponent {
         if (d.customerId) {
           this.divisionService.list({ customerId: d.customerId, isActive: true, pageSize: 200 }).subscribe({
             next: (divRes) => { if (divRes.success) this.divisions.set(divRes.data.items); },
+            error: () => undefined,
+          });
+          this.customerService.get(d.customerId).subscribe({
+            next: (custRes) => { if (custRes.success) this.selectedCustomer.set(custRes.data); },
             error: () => undefined,
           });
         }
@@ -216,13 +288,37 @@ export class OpportunityFormComponent {
   }
 
   protected submit(): void {
+    if (this.numberType() === 'MANUAL' && !this.form.get('opportunityNumber')?.value?.trim()) {
+      this.toast.error('Enter an Opportunity No., or switch to Auto Number.');
+      return;
+    }
+    if (this.form.get('opportunityNumber')?.pending) {
+      this.toast.error('Still checking the Opportunity No. — try again in a moment.');
+      return;
+    }
+    if (this.hasError('opportunityNumber')) {
+      this.toast.error(fieldError(this.form.get('opportunityNumber'))!);
+      return;
+    }
+
     const raw = this.form.getRawValue() as Record<string, unknown>;
 
     const payload: Record<string, unknown> = {
       opportunityName: raw['opportunityName'],
+      // Only sent when Manual — Auto means "leave the existing number
+      // alone", the same convention the backend's `updateOpportunity`
+      // treats a blank as.
+      opportunityNumber: this.numberType() === 'MANUAL' ? (raw['opportunityNumber'] as string)?.trim() || undefined : undefined,
       expectedValue: Number(raw['expectedValue']) || 0,
     };
-    for (const key of ['customerId', 'divisionId', 'territoryId', 'sourceId', 'expectedClosingDate', 'remarks']) {
+    for (const key of [
+      'customerId', 'customerCategory', 'divisionId', 'territoryId', 'sourceId', 'expectedClosingDate', 'remarks',
+      // The Lead-derived fields, sent by exactly the same rule.
+      'companyName', 'contactPerson', 'email', 'mobile', 'alternateMobile',
+      'industryId', 'temperatureId', 'productInterest',
+      'addressLine1', 'city', 'district', 'state', 'country', 'postalCode',
+      'gstNumber', 'panNumber', 'qualificationNotes',
+    ]) {
       if (raw[key]) payload[key] = raw[key];
     }
     // The stage is only settable at creation; afterwards it moves via history.

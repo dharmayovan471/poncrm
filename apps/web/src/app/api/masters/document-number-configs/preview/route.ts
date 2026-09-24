@@ -1,13 +1,19 @@
-import { PERMISSIONS, previewDocumentNumberSchema } from '@pon/shared';
+import { previewDocumentNumberSchema } from '@pon/shared';
 import { withAuth } from '@/server/middleware/with-auth';
-import { requirePermission } from '@/server/middleware/require-permission';
+import { requireAnyPermission } from '@/server/middleware/require-permission';
 import { RequestContext } from '@/server/context/request-context';
-import { previewDocumentNumber } from '@/server/services/document-numbering.service';
+import { anyNumberConfigPermission, previewDocumentNumber } from '@/server/services/document-numbering.service';
 import { ok } from '@/lib/http';
 
-/** No sequence is touched — safe to call on every keystroke while the admin edits a pattern. */
+/**
+ * No sequence is touched — safe to call on every keystroke while the admin
+ * edits a pattern. The request carries no docType (pure string assembly from
+ * whatever pattern the caller is drafting), so this can only be gated by
+ * "has numbering access to some module" — the actual per-module boundary is
+ * enforced on the GET/PUT config routes, which do know the docType.
+ */
 export const POST = withAuth(async (req) => {
-  requirePermission(PERMISSIONS.NUMBER_CONFIG_VIEW);
+  requireAnyPermission(anyNumberConfigPermission());
   const tenantId = RequestContext.requireTenantId();
   const body = previewDocumentNumberSchema.parse(await req.json());
 

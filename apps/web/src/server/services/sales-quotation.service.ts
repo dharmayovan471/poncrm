@@ -1,10 +1,13 @@
 import { and, asc, count, desc, eq, gte, ilike, isNull, lte, or } from 'drizzle-orm';
 import { SALES_QUOTATION_EDITABLE_STATUSES, type CreateSalesQuotationInput, type SalesQuotationListQuery, type UpdateSalesQuotationInput } from '@pon/shared';
-import { customerDivisions, customers, db, products, quotationItems, quotations } from '../db';
+import { contacts, customerDivisions, customers, db, products, quotationItems, quotations } from '../db';
 import { ConflictError, NotFoundError } from '@/lib/http';
 import { allocateDocumentNumber } from './document-numbering.service';
 import { recalculateSalesTotals } from './sales-calc.service';
 import { assertSalesLinesValid, assertSalesReferencesValid } from './sales-validation.service';
+import { getCompanyHeader, getPrintCustomer } from './company-header.service';
+import { getDefaultTermsSet } from './terms-set.service';
+import type { DbLike } from './number-series.service';
 
 function notDeleted() {
   return isNull(quotations.deletedAt);
@@ -13,6 +16,28 @@ function notDeleted() {
 const MONEY = 2;
 const QTY = 4;
 
+/**
+ * The printed-document fields — heading, references, covering note and the two
+ * terms blocks. Shared by create and update, and returning only the keys
+ * actually supplied, so a partial update never blanks a term block the caller
+ * simply didn't mention.
+ */
+function quotationDocumentValues(input: Partial<CreateSalesQuotationInput & UpdateSalesQuotationInput>) {
+  const pick = <K extends string>(key: K, value: unknown) => (value === undefined ? {} : { [key]: value });
+  return {
+    ...pick('documentTitle', input.documentTitle),
+    ...pick('enquiryNumber', input.enquiryNumber),
+    ...pick('customerReference', input.customerReference),
+    ...pick('validityDays', input.validityDays),
+    ...pick('introNote', input.introNote),
+    ...pick('footerNote', input.footerNote),
+    ...pick('specialTerms', input.specialTerms),
+    ...pick('standardTerms', input.standardTerms),
+    ...pick('queryContacts', input.queryContacts),
+    ...pick('checkedBy', input.checkedBy),
+  };
+}
+
 export async function listSalesQuotations(tenantId: string, query: SalesQuotationListQuery) {
   const conditions = [eq(quotations.tenantId, tenantId), notDeleted()];
   if (query.search) {
@@ -20,6 +45,7 @@ export async function listSalesQuotations(tenantId: string, query: SalesQuotatio
   }
   if (query.status) conditions.push(eq(quotations.status, query.status));
   if (query.customerId) conditions.push(eq(quotations.customerId, query.customerId));
+  if (query.opportunityId) conditions.push(eq(quotations.opportunityId, query.opportunityId));
   if (query.dateFrom) conditions.push(gte(quotations.quotationDate, query.dateFrom));
   if (query.dateTo) conditions.push(lte(quotations.quotationDate, query.dateTo));
   const where = and(...conditions);
@@ -60,19 +86,32 @@ export async function listSalesQuotations(tenantId: string, query: SalesQuotatio
   return { items, page: query.page, pageSize: query.pageSize, total, totalPages: Math.max(1, Math.ceil(total / query.pageSize)) };
 }
 
-export async function getSalesQuotationById(tenantId: string, id: string) {
-  const quotation = await db.query.quotations.findFirst({
+/**
+ * Accepts an optional transaction handle for the same reason
+ * `getCurrentFinancialYear`/`getDocumentNumberConfig` do: a caller inside its
+ * own `db.transaction(...)` that reads via the plain `db` import gets a
+ * separate pooled connection, which — under read-committed isolation —
+ * cannot see that same transaction's own uncommitted writes. Without this,
+ * quotation-revision.service.ts's post-update re-read would silently
+ * snapshot the PRE-revision state, which is exactly the bug this parameter
+ * exists to prevent (found by testing: an empty revision diff that should
+ * not have been empty).
+ */
+export async function getSalesQuotationById(tenantId: string, id: string, conn: DbLike = db) {
+  const quotation = await conn.query.quotations.findFirst({
     where: and(eq(quotations.id, id), eq(quotations.tenantId, tenantId), notDeleted()),
   });
   if (!quotation) throw new NotFoundError('Quotation');
 
-  const items = await db
+  const items = await conn
     .select({
       id: quotationItems.id,
       lineNumber: quotationItems.lineNumber,
       productId: quotationItems.productId,
       productName: products.productName,
       sku: products.sku,
+      /** Printed as the "MPN No" column — the customer-facing part number, distinct from our internal SKU. */
+      mpnNumber: products.mpnNumber,
       description: quotationItems.description,
       quantity: quotationItems.quantity,
       uomId: quotationItems.uomId,
@@ -89,12 +128,49 @@ export async function getSalesQuotationById(tenantId: string, id: string) {
     .where(and(eq(quotationItems.quotationId, id), eq(quotationItems.tenantId, tenantId)))
     .orderBy(asc(quotationItems.lineNumber));
 
-  return { ...quotation, items };
+  const [customer, company, contact] = await Promise.all([
+    getPrintCustomer(quotation.customerId),
+    getCompanyHeader(tenantId),
+    // The printed copy names the customer's point of contact with their
+    // designation and number, which only the contact record carries.
+    quotation.contactId
+      ? conn.query.contacts
+          .findFirst({
+            where: and(eq(contacts.id, quotation.contactId), eq(contacts.tenantId, tenantId)),
+            columns: { contactName: true, designation: true, mobile: true, email: true },
+          })
+          .then((row) => row ?? null)
+      : Promise.resolve(null),
+  ]);
+
+  return { ...quotation, items, customer, company, contact };
+}
+
+/**
+ * Copies the tenant's default terms onto a new quotation when the caller did
+ * not supply its own. Copied, never referenced: amending the master set later
+ * must not rewrite the terms on a quotation already sent to a customer.
+ */
+async function applyDefaultTerms(tenantId: string, input: CreateSalesQuotationInput): Promise<Partial<CreateSalesQuotationInput>> {
+  const needsSpecial = input.specialTerms === undefined;
+  const needsStandard = input.standardTerms === undefined;
+  if (!needsSpecial && !needsStandard) return {};
+
+  const [special, standard] = await Promise.all([
+    needsSpecial ? getDefaultTermsSet(tenantId, 'SPECIAL', 'SALES_QUOTATION') : null,
+    needsStandard ? getDefaultTermsSet(tenantId, 'STANDARD', 'SALES_QUOTATION') : null,
+  ]);
+
+  return {
+    ...(special ? { specialTerms: special.terms } : {}),
+    ...(standard ? { standardTerms: standard.clauses } : {}),
+  };
 }
 
 export async function createSalesQuotation(tenantId: string, input: CreateSalesQuotationInput, createdBy: string) {
   await assertSalesReferencesValid(tenantId, input);
   await assertSalesLinesValid(tenantId, input.items);
+  input = { ...input, ...(await applyDefaultTerms(tenantId, input)) };
 
   const totals = recalculateSalesTotals(input.items, input.orderDiscountPercent, input.shippingCharge, input.otherCharges);
   const customer = await db.query.customers.findFirst({ where: eq(customers.id, input.customerId), columns: { customerCode: true } });
@@ -124,6 +200,7 @@ export async function createSalesQuotation(tenantId: string, input: CreateSalesQ
         territoryId: input.territoryId,
         currencyId: input.currencyId,
         paymentTermId: input.paymentTermId,
+        ...quotationDocumentValues(input),
         subtotal: totals.subtotal.toFixed(MONEY),
         orderDiscountPercent: input.orderDiscountPercent.toFixed(MONEY),
         orderDiscountAmount: totals.orderDiscountAmount.toFixed(MONEY),
@@ -218,6 +295,7 @@ export async function updateSalesQuotation(tenantId: string, id: string, input: 
         currencyId: input.currencyId,
         paymentTermId: input.paymentTermId,
         remarks: input.remarks,
+        ...quotationDocumentValues(input),
         ...(totals
           ? {
               subtotal: totals.subtotal.toFixed(MONEY),

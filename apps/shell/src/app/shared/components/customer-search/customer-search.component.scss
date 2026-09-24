@@ -1,0 +1,104 @@
+.customer-search {
+  position: relative;
+  width: 100%;
+}
+
+.customer-search-input-wrap {
+  position: relative;
+}
+
+.customer-search-icon {
+  position: absolute;
+  top: 50%;
+  left: 0.6rem;
+  transform: translateY(-50%);
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  color: var(--app-text-muted, #9ca3af);
+  pointer-events: none;
+}
+
+.customer-search-input {
+  padding-left: 2rem;
+  width: 100%;
+}
+
+.customer-search-panel {
+  position: absolute;
+  z-index: 30;
+  margin-top: 0.25rem;
+  width: 100%;
+  max-height: 16rem;
+  overflow-y: auto;
+  border-radius: var(--app-radius, 0.5rem);
+  border: 1px solid var(--app-border, #e5e7eb);
+  background: var(--app-surface, #fff);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12);
+}
+
+.customer-search-hint {
+  padding: 0.6rem 0.75rem;
+  font-size: 0.8rem;
+  color: var(--app-text-muted, #9ca3af);
+}
+
+.customer-search-option {
+  display: flex;
+  width: 100%;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  font-size: 0.85rem;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.customer-search-option:hover {
+  background: var(--app-hover, rgba(0, 0, 0, 0.04));
+}
+
+.customer-search-selected {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--app-radius, 0.5rem);
+  border: 1px solid var(--app-border, #e5e7eb);
+  background: var(--app-surface-subtle, #f9fafb);
+}
+
+.customer-search-selected-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.customer-search-code {
+  font-family: var(--app-font-mono, monospace);
+  font-size: 0.8rem;
+  color: var(--app-text-muted, #6b7280);
+  white-space: nowrap;
+}
+
+.customer-search-shortcode {
+  font-weight: 600;
+  font-size: 0.75rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 0.25rem;
+  background: var(--app-accent-subtle, #eef2ff);
+  color: var(--app-accent, #4338ca);
+  white-space: nowrap;
+}
+
+.customer-search-name {
+  font-size: 0.85rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

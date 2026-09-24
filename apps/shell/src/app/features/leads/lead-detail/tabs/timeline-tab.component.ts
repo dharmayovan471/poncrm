@@ -6,6 +6,7 @@ import { extractApiError } from '../../../../core/api/api-error.util';
 import { ToastService } from '../../../../core/notifications/toast.service';
 import type { TimelineEntry } from '../../models/lead.models';
 import { LeadService } from '../../services/lead.service';
+import { OpportunityService } from '../../../crm/services/opportunity.service';
 
 const KIND_ICONS: Record<string, string> = {
   // Actual /timeline `kind` values (see apps/web/src/server/services/lead-timeline.service.ts)
@@ -32,16 +33,19 @@ const KIND_ICONS: Record<string, string> = {
   templateUrl: './timeline-tab.component.html',
 })
 export class TimelineTabComponent implements OnChanges {
-  @Input({ required: true }) leadId = '';
+  @Input() leadId = '';
+  /** Pass exactly one of `leadId` / `opportunityId` — this tab serves both. */
+  @Input() opportunityId = '';
 
   private readonly leadService = inject(LeadService);
+  private readonly opportunityService = inject(OpportunityService);
   private readonly toast = inject(ToastService);
 
   protected readonly loading = signal(false);
   protected readonly entries = signal<TimelineEntry[]>([]);
 
   ngOnChanges(): void {
-    if (this.leadId) {
+    if (this.leadId || this.opportunityId) {
       this.load();
     }
   }
@@ -52,7 +56,8 @@ export class TimelineTabComponent implements OnChanges {
 
   private load(): void {
     this.loading.set(true);
-    this.leadService.timeline(this.leadId).subscribe({
+    const timeline$ = this.leadId ? this.leadService.timeline(this.leadId) : this.opportunityService.timeline(this.opportunityId);
+    timeline$.subscribe({
       next: (res) => {
         this.loading.set(false);
         if (res.success) {

@@ -1,0 +1,1 @@
+ALTER TABLE "hr_payslips" ADD COLUMN "template_version_id" uuid;

@@ -6,6 +6,7 @@ import { ToastService } from '../../../core/notifications/toast.service';
 import { FileUploadComponent } from '../../../shared/components/file-upload/file-upload.component';
 import type { AttachmentParent } from '../services/attachment.service';
 import type { AnswerValue, FileConfig, ProductQuestion } from '../models/product-requirement.models';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 const DEFAULT_FILE_CONFIG: FileConfig = {
   allowMultiple: true,
@@ -24,7 +25,7 @@ const DEFAULT_FILE_CONFIG: FileConfig = {
  */
 @Component({
   selector: 'app-product-question-fields',
-  imports: [FormsModule, MatIconModule, FileUploadComponent],
+  imports: [FormsModule, MatIconModule, FileUploadComponent, AutoCapitalizeDirective],
   templateUrl: './product-question-fields.component.html',
 })
 export class ProductQuestionFieldsComponent {

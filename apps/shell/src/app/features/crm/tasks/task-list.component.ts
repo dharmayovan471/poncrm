@@ -16,6 +16,7 @@ import type { TenantUserListItem } from '../../settings/models/tenant-user.model
 import { TenantUserService } from '../../settings/services/tenant-user.service';
 import type { CrmTask } from '../models/task.models';
 import { TaskService } from '../services/task.service';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 type QuickFilter = 'all' | 'today' | 'overdue' | 'upcoming';
 
@@ -28,7 +29,7 @@ const QUICK_FILTERS: Array<{ code: QuickFilter; label: string }> = [
 
 @Component({
   selector: 'app-task-list',
-  imports: [FormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent],
+  imports: [FormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, AutoCapitalizeDirective],
   templateUrl: './task-list.component.html',
 })
 export class TaskListComponent {

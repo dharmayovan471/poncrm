@@ -15,29 +15,86 @@ import {
 export interface CrmDashboardFilters {
   dateFrom?: string;
   dateTo?: string;
+  /** What the date range filters against — see `LeadListQuery.dateBasis`. Absent behaves as `CREATED`. */
+  dateBasis?: 'CREATED' | 'FOLLOW_UP';
   assignedTo?: string;
+  /** Multiple salespeople at once — the top-bar "Sales Person" filter, kept alongside the single-value `assignedTo` other callers already pass. */
+  assignedToIds?: string[];
   territoryId?: string;
+  /** The linked Customer's own type — a lead/opportunity with no Customer yet never matches. */
+  customerTypeIds?: string[];
+  /** One box searching company name, contact person, mobile, email, lead number and opportunity number. */
+  search?: string;
 }
 
 const num = (v: unknown) => (v === null || v === undefined ? 0 : Number(v));
 const round2 = (v: number) => Math.round(v * 100) / 100;
 
+/** `column in (...)`, built the same safe way as `lead.service.ts`'s equivalent: an interpolated array expands to a parameter list, not a bound array, so the id list is joined into its own parenthesised group. */
+function inList(ids: string[]): SQL {
+  return sql.join(ids.map((id) => sql`${id}`), sql`, `);
+}
+
+/** The linked Customer's own type, correlated from either `leads` or `opportunities` via whichever `customerId` column the caller passes. */
+function customerTypeCondition(customerIdColumn: SQL, customerTypeIds: string[]): SQL {
+  return sql`exists (select 1 from customers c where c.id = ${customerIdColumn} and c.customer_type_id in (${inList(customerTypeIds)}))`;
+}
+
 /** Shared scope for leads, so every card and chart shows the same slice. */
 function leadScope(tenantId: string, f: CrmDashboardFilters): SQL[] {
   const c: SQL[] = [eq(leads.tenantId, tenantId), isNull(leads.deletedAt)];
-  if (f.dateFrom) c.push(gte(leads.createdAt, new Date(f.dateFrom)));
-  if (f.dateTo) c.push(lte(leads.createdAt, new Date(f.dateTo)));
+  if (f.dateBasis === 'FOLLOW_UP') {
+    if (f.dateFrom) c.push(sql`exists (select 1 from lead_follow_ups lfu where lfu.lead_id = ${leads.id} and lfu.follow_up_date >= ${f.dateFrom})`);
+    if (f.dateTo) c.push(sql`exists (select 1 from lead_follow_ups lfu where lfu.lead_id = ${leads.id} and lfu.follow_up_date <= ${f.dateTo})`);
+  } else {
+    if (f.dateFrom) c.push(gte(leads.createdAt, new Date(f.dateFrom)));
+    if (f.dateTo) c.push(lte(leads.createdAt, new Date(f.dateTo)));
+  }
   if (f.assignedTo) c.push(eq(leads.assignedTo, f.assignedTo));
+  if (f.assignedToIds?.length) c.push(sql`${leads.assignedTo} in (${inList(f.assignedToIds)})`);
   if (f.territoryId) c.push(eq(leads.territoryId, f.territoryId));
+  if (f.customerTypeIds?.length) c.push(customerTypeCondition(sql`${leads.customerId}`, f.customerTypeIds));
+  if (f.search) {
+    const term = `%${f.search}%`;
+    c.push(
+      sql`(
+        ${leads.companyName} ilike ${term}
+        or ${leads.contactPerson} ilike ${term}
+        or ${leads.mobile} ilike ${term}
+        or ${leads.email} ilike ${term}
+        or ${leads.leadNumber} ilike ${term}
+        or exists (select 1 from opportunities o where o.lead_id = ${leads.id} and o.opportunity_number ilike ${term})
+      )`,
+    );
+  }
   return c;
 }
 
 function opportunityScope(tenantId: string, f: CrmDashboardFilters): SQL[] {
   const c: SQL[] = [eq(opportunities.tenantId, tenantId), isNull(opportunities.deletedAt)];
-  if (f.dateFrom) c.push(gte(opportunities.createdAt, new Date(f.dateFrom)));
-  if (f.dateTo) c.push(lte(opportunities.createdAt, new Date(f.dateTo)));
+  if (f.dateBasis === 'FOLLOW_UP') {
+    if (f.dateFrom) c.push(sql`exists (select 1 from lead_follow_ups lfu where lfu.opportunity_id = ${opportunities.id} and lfu.follow_up_date >= ${f.dateFrom})`);
+    if (f.dateTo) c.push(sql`exists (select 1 from lead_follow_ups lfu where lfu.opportunity_id = ${opportunities.id} and lfu.follow_up_date <= ${f.dateTo})`);
+  } else {
+    if (f.dateFrom) c.push(gte(opportunities.createdAt, new Date(f.dateFrom)));
+    if (f.dateTo) c.push(lte(opportunities.createdAt, new Date(f.dateTo)));
+  }
   if (f.assignedTo) c.push(eq(opportunities.assignedTo, f.assignedTo));
+  if (f.assignedToIds?.length) c.push(sql`${opportunities.assignedTo} in (${inList(f.assignedToIds)})`);
   if (f.territoryId) c.push(eq(opportunities.territoryId, f.territoryId));
+  if (f.customerTypeIds?.length) c.push(customerTypeCondition(sql`${opportunities.customerId}`, f.customerTypeIds));
+  if (f.search) {
+    const term = `%${f.search}%`;
+    c.push(
+      sql`(
+        ${opportunities.companyName} ilike ${term}
+        or ${opportunities.contactPerson} ilike ${term}
+        or ${opportunities.mobile} ilike ${term}
+        or ${opportunities.email} ilike ${term}
+        or ${opportunities.opportunityNumber} ilike ${term}
+      )`,
+    );
+  }
   return c;
 }
 
@@ -82,6 +139,9 @@ export async function getCrmDashboardKpis(tenantId: string, f: CrmDashboardFilte
     [lostRow],
     [overdueFollowUps],
     [customerCount],
+    [newCustomerDeals],
+    [exCustomerDeals],
+    [repeatLeadDeals],
   ] = await Promise.all([
     db.select({ v: count() }).from(leads).where(leadWhere),
     db.select({ v: count() }).from(leads).where(and(leadWhere, leadBehaviour('OPEN'))),
@@ -121,6 +181,12 @@ export async function getCrmDashboardKpis(tenantId: string, f: CrmDashboardFilte
         ),
       ),
     db.select({ v: count() }).from(customers).where(and(eq(customers.tenantId, tenantId), isNull(customers.deletedAt))),
+    // The shared new/ex/repeat classification - counted over Opportunities
+    // here (unlike the Lead Dashboard's own count over Leads) since this
+    // card's drill-down goes to the Opportunity list, not the Lead list.
+    db.select({ v: count() }).from(opportunities).where(and(...oppScope, eq(opportunities.customerCategory, 'NEW_CUSTOMER'))),
+    db.select({ v: count() }).from(opportunities).where(and(...oppScope, eq(opportunities.customerCategory, 'EX_CUSTOMER'))),
+    db.select({ v: count() }).from(opportunities).where(and(...oppScope, eq(opportunities.customerCategory, 'REPEAT_LEAD'))),
   ]);
 
   const decidedLeads = (convertedLeads?.v ?? 0) + (lostLeads?.v ?? 0);
@@ -151,6 +217,10 @@ export async function getCrmDashboardKpis(tenantId: string, f: CrmDashboardFilte
 
     overdueFollowUps: overdueFollowUps?.v ?? 0,
     totalCustomers: customerCount?.v ?? 0,
+
+    newCustomerDeals: newCustomerDeals?.v ?? 0,
+    exCustomerDeals: exCustomerDeals?.v ?? 0,
+    repeatLeadDeals: repeatLeadDeals?.v ?? 0,
   };
 }
 

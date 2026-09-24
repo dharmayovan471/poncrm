@@ -26,8 +26,42 @@ export const salesQuotationItemSchema = z.object({
 });
 export type SalesQuotationItemInput = z.infer<typeof salesQuotationItemSchema>;
 
+/** One "M.O.Q. : 150 Nos" line in the SPECIAL TERMS block. */
+export const termLineSchema = z.object({
+  label: z.string().min(1, 'Term label is required').max(100),
+  value: z.string().max(500).default(''),
+});
+export type TermLineInput = z.infer<typeof termLineSchema>;
+
+/** One entry in the printed "Queries to be addressed to" footer. */
+export const queryContactSchema = z.object({
+  name: z.string().min(1, 'Contact name is required').max(150),
+  mobile: z.string().max(30).optional(),
+  email: z.string().max(255).optional(),
+});
+export type QueryContactInput = z.infer<typeof queryContactSchema>;
+
+/**
+ * Everything printed on a quotation that drives no calculation — the heading,
+ * references, covering note and the two terms blocks. Shared by create and
+ * update so the two cannot drift.
+ */
+const quotationDocumentFields = {
+  documentTitle: z.string().max(100).optional(),
+  enquiryNumber: z.string().max(100).optional(),
+  customerReference: z.string().max(100).optional(),
+  validityDays: z.number().int().min(0).max(3650).optional(),
+  introNote: z.string().max(4000).optional(),
+  footerNote: z.string().max(2000).optional(),
+  specialTerms: z.array(termLineSchema).max(40, 'Too many special terms').optional(),
+  standardTerms: z.array(z.string().max(2000)).max(60, 'Too many standard terms').optional(),
+  queryContacts: z.array(queryContactSchema).max(10, 'Too many query contacts').optional(),
+  checkedBy: z.string().uuid().optional(),
+};
+
 export const createSalesQuotationSchema = z
   .object({
+    ...quotationDocumentFields,
     quotationDate: z.string().min(1, 'Quotation date is required'),
     validUntil: z.string().optional(),
     customerId: z.string().uuid('Select a customer'),
@@ -53,6 +87,7 @@ export const createSalesQuotationSchema = z
 export type CreateSalesQuotationInput = z.infer<typeof createSalesQuotationSchema>;
 
 export const updateSalesQuotationSchema = z.object({
+  ...quotationDocumentFields,
   quotationDate: z.string().min(1).optional(),
   validUntil: z.string().optional(),
   customerId: z.string().uuid().optional(),
@@ -99,6 +134,7 @@ export const salesQuotationListQuerySchema = z.object({
   search: z.string().max(255).optional(),
   status: z.enum(SALES_QUOTATION_STATUSES).optional(),
   customerId: z.string().uuid().optional(),
+  opportunityId: z.string().uuid().optional(),
   dateFrom: z.string().optional(),
   dateTo: z.string().optional(),
   page: z.coerce.number().int().positive().default(1),

@@ -1,0 +1,290 @@
+<div class="flex flex-col gap-5">
+  <app-breadcrumb
+    [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'Sales', route: '/sales/dashboard' }, { label: 'Negotiations' }]"
+  />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Negotiation Dashboard</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">Where price is being conceded, by whom, and to which customers.</p>
+    </div>
+    <a class="btn-secondary" routerLink="/sales/quotations">
+      <mat-icon>request_quote</mat-icon>
+      Quotations
+    </a>
+  </div>
+
+  <div class="segmented w-fit">
+    @for (option of ranges; track option.key) {
+      <button type="button" class="segmented-btn" [class.segmented-btn-active]="range() === option.key" (click)="setRange(option.key)">
+        {{ option.label }}
+      </button>
+    }
+  </div>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading dashboard...</span>
+      </div>
+    }
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn-secondary" (click)="retry()">Retry</button>
+      </div>
+    }
+    @case ('ready') {
+      @if (data(); as d) {
+        <!-- KPI cards -->
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div class="theme-card stat-card bg-brand! p-4 text-on-brand">
+            <div class="flex items-center gap-3">
+              <span class="stat-icon bg-white/15 text-white"><mat-icon>handshake</mat-icon></span>
+              <div class="flex flex-col">
+                <span class="text-xs font-medium uppercase tracking-wide text-white/70">Negotiated Value</span>
+                <span class="text-2xl font-bold leading-tight">{{ compact(d.summary.negotiatedValue) }}</span>
+                <span class="text-[11px] text-white/60">from {{ compact(d.summary.openingValue) }} opening</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="theme-card stat-card bg-white p-4 dark:bg-gray-900">
+            <div class="flex items-center gap-3">
+              <span class="stat-icon bg-rose-100 text-rose-600 dark:bg-rose-900/40 dark:text-rose-300"><mat-icon>trending_down</mat-icon></span>
+              <div class="flex flex-col">
+                <span class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Total Concession</span>
+                <span class="text-2xl font-bold leading-tight">{{ compact(totalConcession()) }}</span>
+                <span class="text-[11px] text-gray-400">{{ d.summary.averageDiscountPercent }}% average per deal</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="theme-card stat-card bg-white p-4 dark:bg-gray-900">
+            <div class="flex items-center gap-3">
+              <span class="stat-icon bg-green-100 text-green-600 dark:bg-green-900/40 dark:text-green-300"><mat-icon>verified</mat-icon></span>
+              <div class="flex flex-col">
+                <span class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Win Rate</span>
+                <span class="text-2xl font-bold leading-tight">{{ d.summary.winRatePercent }}%</span>
+                <span class="text-[11px] text-gray-400">{{ d.summary.accepted }} accepted &middot; {{ d.summary.rejected }} rejected</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="theme-card stat-card bg-white p-4 dark:bg-gray-900">
+            <div class="flex items-center gap-3">
+              <span class="stat-icon bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300"><mat-icon>schedule</mat-icon></span>
+              <div class="flex flex-col">
+                <span class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Avg Cycle Time</span>
+                <span class="text-2xl font-bold leading-tight">{{ d.summary.averageNegotiationDays }}<span class="ml-1 text-base font-medium">d</span></span>
+                <span class="text-[11px] text-gray-400">open to settled</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pipeline counters -->
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 flex items-center gap-2">
+            <mat-icon class="text-accent">forum</mat-icon>
+            Negotiation pipeline
+            <span class="ml-auto text-sm font-normal text-gray-500 dark:text-gray-400">{{ d.summary.total }} total</span>
+          </h2>
+          <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            <div class="rounded-theme bg-blue-50 px-3 py-3 dark:bg-blue-900/20">
+              <div class="text-2xl font-bold text-blue-700 dark:text-blue-300">{{ d.summary.open }}</div>
+              <div class="text-xs text-gray-600 dark:text-gray-400">Open</div>
+            </div>
+            <div class="rounded-theme bg-orange-50 px-3 py-3 dark:bg-orange-900/20">
+              <div class="text-2xl font-bold text-orange-700 dark:text-orange-300">{{ d.summary.customerCounterOffers }}</div>
+              <div class="text-xs text-gray-600 dark:text-gray-400">Counter offers</div>
+            </div>
+            <div class="rounded-theme bg-amber-50 px-3 py-3 dark:bg-amber-900/20">
+              <div class="text-2xl font-bold text-amber-700 dark:text-amber-300">{{ d.summary.pendingApproval }}</div>
+              <div class="text-xs text-gray-600 dark:text-gray-400">Pending approval</div>
+            </div>
+            <div class="rounded-theme bg-green-50 px-3 py-3 dark:bg-green-900/20">
+              <div class="text-2xl font-bold text-green-700 dark:text-green-300">{{ d.summary.accepted }}</div>
+              <div class="text-xs text-gray-600 dark:text-gray-400">Accepted</div>
+            </div>
+            <div class="rounded-theme bg-red-50 px-3 py-3 dark:bg-red-900/20">
+              <div class="text-2xl font-bold text-red-700 dark:text-red-300">{{ d.summary.rejected }}</div>
+              <div class="text-xs text-gray-600 dark:text-gray-400">Rejected</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Discount trend -->
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-1 flex items-center gap-2">
+            <mat-icon class="text-accent">show_chart</mat-icon>
+            Discount trend
+          </h2>
+          <p class="mb-4 text-xs text-gray-500 dark:text-gray-400">
+            Settled deals only. The percentage is <strong>value-weighted</strong> (total concession &divide; total opening value), so it can differ
+            from the {{ d.summary.averageDiscountPercent }}% headline above, which is the unweighted mean per deal.
+          </p>
+          @if (d.discountTrend.length === 0) {
+            <p class="py-8 text-center text-sm text-gray-500 dark:text-gray-400">No settled negotiations in this period.</p>
+          } @else {
+            <div class="relative flex h-56 gap-2 pt-2">
+              <div class="flex h-full flex-col justify-between pb-10 text-right">
+                @for (tick of trendAxis(); track $index) {
+                  <span class="text-xs text-gray-400 dark:text-gray-600">{{ compact(tick) }}</span>
+                }
+              </div>
+              <div class="relative flex flex-1 items-end justify-between gap-3 border-l border-gray-100 pb-10 dark:border-gray-800">
+                @for (tick of trendAxis(); track $index; let i = $index) {
+                  <div class="pointer-events-none absolute left-0 right-0 border-t border-gray-100 dark:border-gray-800" [style.bottom.%]="(4 - i) * 25"></div>
+                }
+                @for (point of d.discountTrend; track point.month) {
+                  <div class="group relative flex h-full flex-1 flex-col items-center justify-end">
+                    <span class="mb-1 text-xs font-medium text-gray-600 opacity-0 transition-opacity group-hover:opacity-100 dark:text-gray-300">
+                      {{ compact(point.settledValue) }} of {{ compact(point.openingValue) }}
+                    </span>
+                    <!-- Opening value is the full bar; the settled value fills it, so the empty head is the concession. -->
+                    <div class="relative w-full max-w-12 rounded-t bg-gray-100 dark:bg-gray-800" [style.height]="barHeight(point.openingValue)">
+                      <div class="chart-bar-vertical absolute bottom-0 left-0 w-full rounded-t" [style.height]="settledFill(point.settledValue, point.openingValue)"></div>
+                    </div>
+                    <span class="absolute -bottom-10 flex flex-col items-center">
+                      <span class="text-xs text-gray-500 dark:text-gray-400">{{ point.month }}</span>
+                      <span class="text-[11px] font-semibold text-rose-600 dark:text-rose-400">&minus;{{ point.discountPercent }}%</span>
+                    </span>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+        </div>
+
+        <!-- Who is discounting -->
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-1">By salesperson</h2>
+            <p class="mb-4 text-xs text-gray-500 dark:text-gray-400">Bar is the settled book. Deals still on the table carry no concession yet.</p>
+            @if (d.bySalesperson.length === 0) {
+              <p class="text-sm text-gray-500 dark:text-gray-400">No negotiations in this period.</p>
+            } @else {
+              <div class="flex flex-col gap-3">
+                @for (row of d.bySalesperson; track row.name) {
+                  <div class="flex flex-col gap-1">
+                    <div class="flex items-center justify-between gap-2 text-sm">
+                      <span class="truncate text-gray-700 dark:text-gray-300">{{ row.name }}</span>
+                      @if (row.settledCount > 0) {
+                        <span class="shrink-0 text-gray-500 dark:text-gray-400">
+                          {{ compact(row.openingValue) }}
+                          <span class="ml-1 font-semibold text-rose-600 dark:text-rose-400">&minus;{{ row.discountPercent }}%</span>
+                        </span>
+                      } @else {
+                        <span class="shrink-0 text-xs text-gray-400">nothing settled yet</span>
+                      }
+                    </div>
+                    @if (row.settledCount > 0) {
+                      <div class="h-2 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                        <div class="chart-bar-h" [style.width]="barWidth(row.openingValue, salespersonMax())"></div>
+                      </div>
+                    }
+                    <div class="text-[11px] text-gray-400">
+                      {{ row.settledCount }} of {{ row.negotiations }} settled
+                      @if (row.settledCount > 0) {
+                        &middot; {{ compact(row.concession) }} conceded
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-1">By customer</h2>
+            <p class="mb-4 text-xs text-gray-500 dark:text-gray-400">Who negotiates hardest, measured on deals that actually closed.</p>
+            @if (d.byCustomer.length === 0) {
+              <p class="text-sm text-gray-500 dark:text-gray-400">No negotiations in this period.</p>
+            } @else {
+              <div class="flex flex-col gap-3">
+                @for (row of d.byCustomer; track row.name) {
+                  <div class="flex flex-col gap-1">
+                    <div class="flex items-center justify-between gap-2 text-sm">
+                      <span class="truncate text-gray-700 dark:text-gray-300">{{ row.name }}</span>
+                      @if (row.settledCount > 0) {
+                        <span class="shrink-0 text-gray-500 dark:text-gray-400">
+                          {{ compact(row.openingValue) }}
+                          <span class="ml-1 font-semibold text-rose-600 dark:text-rose-400">&minus;{{ row.discountPercent }}%</span>
+                        </span>
+                      } @else {
+                        <span class="shrink-0 text-xs text-gray-400">nothing settled yet</span>
+                      }
+                    </div>
+                    @if (row.settledCount > 0) {
+                      <div class="h-2 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                        <div class="chart-bar-h" [style.width]="barWidth(row.openingValue, customerMax())"></div>
+                      </div>
+                    }
+                    <div class="text-[11px] text-gray-400">
+                      {{ row.settledCount }} of {{ row.negotiations }} settled
+                      @if (row.settledCount > 0) {
+                        &middot; {{ compact(row.concession) }} conceded
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </div>
+
+        <!-- Open negotiations needing attention -->
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 flex items-center gap-2">
+            <mat-icon class="text-accent">priority_high</mat-icon>
+            Largest open negotiations
+          </h2>
+          @if (d.topOpen.length === 0) {
+            <p class="text-sm text-gray-500 dark:text-gray-400">Nothing open — every negotiation in this period is settled.</p>
+          } @else {
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm">
+                <thead>
+                  <tr class="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-700 dark:text-gray-400">
+                    <th class="py-2 pr-3 font-medium">Customer</th>
+                    <th class="py-2 pr-3 font-medium">Negotiated by</th>
+                    <th class="py-2 pr-3 font-medium">Status</th>
+                    <th class="py-2 pr-3 text-right font-medium">Opening</th>
+                    <th class="py-2 pr-3 text-right font-medium">Latest offer</th>
+                    <th class="py-2 text-right font-medium">Gap</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of d.topOpen; track row.id) {
+                    <tr class="border-b border-gray-100 last:border-0 hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800/50">
+                      <td class="py-2 pr-3">
+                        <a class="font-medium text-accent hover:underline" [routerLink]="['/sales/negotiations', row.id]">{{ row.customerName }}</a>
+                        @if (row.awaitingApproval) {
+                          <span class="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
+                            awaiting approval
+                          </span>
+                        }
+                      </td>
+                      <td class="py-2 pr-3 text-gray-600 dark:text-gray-400">{{ row.negotiatedBy }}</td>
+                      <td class="py-2 pr-3"><app-status-chip [status]="row.status" variant="negotiation-status" /></td>
+                      <td class="py-2 pr-3 text-right tabular-nums">{{ compact(row.openingValue) }}</td>
+                      <td class="py-2 pr-3 text-right tabular-nums">{{ compact(row.latestOffer) }}</td>
+                      <td class="py-2 text-right tabular-nums font-medium text-rose-600 dark:text-rose-400">
+                        &minus;{{ compact(row.openingValue - row.latestOffer) }}
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </div>
+      }
+    }
+  }
+</div>

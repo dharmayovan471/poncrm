@@ -7,7 +7,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTabsModule } from '@angular/material/tabs';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { PERMISSIONS } from '@pon/shared';
 
@@ -21,9 +21,18 @@ import type { CrmMasterRow } from '../models/crm-master.models';
 import type { OpportunityDetail } from '../models/opportunity.models';
 import { CrmMasterService } from '../services/crm-master.service';
 import { OpportunityService } from '../services/opportunity.service';
+import { ProductRequirementService } from '../services/product-requirement.service';
 import { lostReasonDialog } from '../pipeline/lost-reason-dialog.component';
+import { copyOpportunityDialog } from './copy-opportunity-dialog.component';
+import { reopenOpportunityDialog } from './reopen-opportunity-dialog.component';
 import { ProductsTabComponent } from '../product-requirements/products-tab.component';
 import { FollowUpsTabComponent } from '../../leads/lead-detail/tabs/follow-ups-tab.component';
+import { ContactsTabComponent } from '../../leads/lead-detail/tabs/contacts-tab.component';
+import { DocumentsTabComponent } from '../../leads/lead-detail/tabs/documents-tab.component';
+import { NotesTabComponent } from '../../leads/lead-detail/tabs/notes-tab.component';
+import { TimelineTabComponent } from '../../leads/lead-detail/tabs/timeline-tab.component';
+import { LinkedSalesTabComponent } from './tabs/linked-sales-tab.component';
+import { ProposalsTabComponent } from './tabs/proposals-tab.component';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
@@ -37,9 +46,16 @@ type LoadState = 'loading' | 'ready' | 'error';
     MatMenuModule,
     MatProgressSpinnerModule,
     MatTabsModule,
+    RouterLink,
     BreadcrumbComponent,
     ProductsTabComponent,
     FollowUpsTabComponent,
+    ContactsTabComponent,
+    NotesTabComponent,
+    DocumentsTabComponent,
+    TimelineTabComponent,
+    LinkedSalesTabComponent,
+    ProposalsTabComponent,
     AiIntelligenceCardComponent,
   ],
   templateUrl: './opportunity-detail.component.html',
@@ -47,6 +63,7 @@ type LoadState = 'loading' | 'ready' | 'error';
 export class OpportunityDetailComponent {
   private readonly opportunityService = inject(OpportunityService);
   private readonly masterService = inject(CrmMasterService);
+  private readonly requirementService = inject(ProductRequirementService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -65,6 +82,8 @@ export class OpportunityDetailComponent {
   protected readonly deal = signal<OpportunityDetail | null>(null);
   protected readonly stages = signal<CrmMasterRow[]>([]);
   protected readonly lostReasons = signal<CrmMasterRow[]>([]);
+  /** Only used to tell the copy dialog how many lines it will carry across. */
+  protected readonly requirementCount = signal(0);
 
   /** A closed deal is read-only — reopening would rewrite reported figures. */
   protected readonly isClosed = computed(() => {
@@ -84,6 +103,13 @@ export class OpportunityDetailComponent {
     return this.stages().filter((s) => s.id !== current);
   });
 
+  /** The enquiry address as one line; empty when the deal carries no address at all. */
+  protected readonly enquiryAddress = computed(() => {
+    const d = this.deal();
+    if (!d) return '';
+    return [d.addressLine1, d.city, d.district, d.state, d.postalCode, d.country].filter(Boolean).join(', ');
+  });
+
   protected readonly ownerName = computed(() => {
     const d = this.deal();
     const name = [d?.ownerFirstName, d?.ownerLastName].filter((p) => !!p).join(' ');
@@ -98,6 +124,10 @@ export class OpportunityDetailComponent {
     });
     this.masterService.list('lost-reasons', active).subscribe({
       next: (res) => { if (res.success) this.lostReasons.set(res.data.items); },
+      error: () => undefined,
+    });
+    this.requirementService.listForOpportunity(this.id).subscribe({
+      next: (res) => { if (res.success) this.requirementCount.set(res.data.length); },
       error: () => undefined,
     });
     this.load();
@@ -188,6 +218,105 @@ export class OpportunityDetailComponent {
         this.busy.set(false);
         this.toast.error(extractApiError(err).message);
       },
+    });
+  }
+
+  /**
+   * Puts a closed enquiry back into the pipeline for the SAME customer — the
+   * repeat/follow-on order case. Everything already recorded against the deal
+   * (requirements, follow-ups, history, sale orders) is kept.
+   */
+  protected reopen(): void {
+    const deal = this.deal();
+    if (!deal) return;
+    reopenOpportunityDialog(this.dialog, {
+      opportunityName: deal.opportunityName,
+      opportunityNumber: deal.opportunityNumber,
+      expectedValue: deal.expectedValue,
+      // Re-opening into another closed stage is refused server-side, so don't offer one.
+      stages: this.stages().filter((s) => s.behaviour !== 'CONVERTED' && s.behaviour !== 'LOST'),
+    }).subscribe((result) => {
+      if (!result) return;
+      this.busy.set(true);
+      this.opportunityService.reopen(this.id, result).subscribe({
+        next: (res) => {
+          this.busy.set(false);
+          if (res.success) {
+            this.deal.set(res.data);
+            this.toast.success('Enquiry re-opened — its previous history is intact.');
+          } else {
+            this.toast.error(res.error.message);
+          }
+        },
+        error: (err: unknown) => {
+          this.busy.set(false);
+          this.toast.error(extractApiError(err).message);
+        },
+      });
+    });
+  }
+
+  /** Copies this enquiry's requirements to a DIFFERENT customer; this deal is left untouched. */
+  protected copyToCustomer(): void {
+    const deal = this.deal();
+    if (!deal) return;
+    copyOpportunityDialog(this.dialog, {
+      opportunityName: deal.opportunityName,
+      opportunityNumber: deal.opportunityNumber,
+      sourceCustomerId: deal.customerId,
+      requirementCount: this.requirementCount(),
+    }).subscribe((result) => {
+      if (!result) return;
+      this.busy.set(true);
+      this.opportunityService.copyToCustomer(this.id, result).subscribe({
+        next: (res) => {
+          this.busy.set(false);
+          if (res.success) {
+            this.toast.success(`Copied to ${res.data.opportunityNumber}.`);
+            void this.router.navigate(['/crm/opportunities', res.data.id]);
+          } else {
+            this.toast.error(res.error.message);
+          }
+        },
+        error: (err: unknown) => {
+          this.busy.set(false);
+          this.toast.error(extractApiError(err).message);
+        },
+      });
+    });
+  }
+
+  /**
+   * Duplicates this opportunity in place for the SAME customer, numbered off
+   * the original with a lettered suffix (A, B, ... Z, AA, ...) rather than
+   * consuming the tenant's next running number. Distinct from "Copy to
+   * Customer", which re-targets a different account.
+   */
+  protected duplicate(): void {
+    const deal = this.deal();
+    if (!deal) return;
+    confirmDialog(this.dialog, {
+      title: 'Copy opportunity',
+      message: `Create a copy of ${deal.opportunityName} (${deal.opportunityNumber}) for the same customer?`,
+      confirmLabel: 'Copy',
+    }).subscribe((confirmed) => {
+      if (!confirmed) return;
+      this.busy.set(true);
+      this.opportunityService.duplicate(this.id).subscribe({
+        next: (res) => {
+          this.busy.set(false);
+          if (res.success) {
+            this.toast.success(`Copied to ${res.data.opportunityNumber}.`);
+            void this.router.navigate(['/crm/opportunities', res.data.id]);
+          } else {
+            this.toast.error(res.error.message);
+          }
+        },
+        error: (err: unknown) => {
+          this.busy.set(false);
+          this.toast.error(extractApiError(err).message);
+        },
+      });
     });
   }
 

@@ -24,6 +24,7 @@ import type { AdjustmentItem } from '../models/stock-operations.models';
 import type { Product, Warehouse } from '../../purchase/models/purchase.models';
 import { ProductService, WarehouseService } from '../../purchase/services/purchase.service';
 import { StockAdjustmentService } from '../services/stock-operations.service';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
@@ -35,7 +36,7 @@ type LoadState = 'loading' | 'ready' | 'error';
  */
 @Component({
   selector: 'app-adjustment-form',
-  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent],
+  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, AutoCapitalizeDirective],
   templateUrl: './adjustment-form.component.html',
 })
 export class AdjustmentFormComponent {

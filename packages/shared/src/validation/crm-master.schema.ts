@@ -7,6 +7,15 @@ import { z } from 'zod';
 export const LEAD_BEHAVIOURS = ['OPEN', 'QUALIFIED', 'CONVERTED', 'LOST', 'UNQUALIFIED'] as const;
 export type LeadBehaviour = (typeof LEAD_BEHAVIOURS)[number];
 
+/**
+ * The one shared "Customer Type" classification for both Leads and
+ * Opportunities - NOT `customer-types` (the configurable master an actual
+ * `customers` row's own type is drawn from). Fixed, not tenant-customisable,
+ * and identical on both tables so dashboard counts never disagree.
+ */
+export const CUSTOMER_CATEGORIES = ['NEW_CUSTOMER', 'EX_CUSTOMER', 'REPEAT_LEAD'] as const;
+export type CustomerCategory = (typeof CUSTOMER_CATEGORIES)[number];
+
 /** The CRM masters that share the plain code/name/description/active shape. */
 export const CRM_MASTER_TYPES = [
   'lead-sources',
@@ -15,6 +24,8 @@ export const CRM_MASTER_TYPES = [
   'lead-temperatures',
   'customer-types',
   'industries',
+  'customer-origins',
+  'customer-sectors',
   'activity-types',
   'lost-reasons',
   'product-types',

@@ -1,0 +1,85 @@
+<h2 mat-dialog-title>Record a repayment — {{ data.loan.documentNumber }}</h2>
+
+<mat-dialog-content>
+  @if (errorMessage()) {
+    <div class="mb-4 rounded border-l-4 border-red-500 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-900/20 dark:text-red-200">
+      {{ errorMessage() }}
+    </div>
+  }
+
+  <div class="mb-4 rounded bg-gray-50 p-3 text-sm dark:bg-gray-800/50">
+    <div class="font-medium">{{ data.loan.firstName }} {{ data.loan.lastName }}</div>
+    <div class="text-xs text-gray-500 dark:text-gray-400">
+      {{ data.loan.employeeCode }} &middot; lent {{ data.loan.principalAmount }} &middot; instalment {{ data.loan.emiAmount }}
+    </div>
+    <div class="mt-2 text-xs text-gray-600 dark:text-gray-300">
+      Outstanding: <strong class="tabular-nums">{{ outstanding }}</strong>
+    </div>
+  </div>
+
+  <div class="mb-4 rounded border-l-4 border-blue-500 bg-blue-50 p-3 text-xs text-blue-800 dark:bg-blue-900/20 dark:text-blue-200">
+    This is for money repaid outside payroll. Instalments recovered through a payroll run are recorded by that run.
+  </div>
+
+  <div class="flex flex-col gap-4">
+    <label class="form-field">
+      <span class="form-label">What this is</span>
+      <select class="form-select" name="source" [ngModel]="source()" (ngModelChange)="source.set($event)">
+        @for (s of sources; track s) {
+          <option [value]="s">{{ sourceLabel(s) }}</option>
+        }
+      </select>
+    </label>
+
+    <div class="grid grid-cols-2 gap-3">
+      <label class="form-field">
+        <span class="form-label">Amount <span class="form-required">*</span></span>
+        <input class="form-input" type="number" min="0.01" [max]="outstanding" step="0.01" name="amount" [ngModel]="amount()" (ngModelChange)="amount.set($event)" />
+        <span class="form-helper">At most {{ outstanding }}</span>
+      </label>
+      <label class="form-field">
+        <span class="form-label">Date <span class="form-required">*</span></span>
+        <input class="form-input" type="date" name="repaymentDate" [ngModel]="repaymentDate()" (ngModelChange)="repaymentDate.set($event)" />
+      </label>
+    </div>
+
+    @if (exceedsOutstanding()) {
+      <p class="form-error-text">Only {{ outstanding }} is outstanding.</p>
+    } @else if (clearsLoan()) {
+      <div class="rounded border-l-4 border-green-500 bg-green-50 p-3 text-sm text-green-800 dark:bg-green-900/20 dark:text-green-200">
+        This clears the loan. It will close automatically and payroll will stop deducting.
+      </div>
+    } @else {
+      <p class="text-sm text-gray-600 dark:text-gray-300">
+        <strong class="tabular-nums">{{ remaining() }}</strong> would remain, still recovered by payroll at
+        {{ data.loan.emiAmount }} a month.
+      </p>
+    }
+
+    <label class="form-field">
+      <span class="form-label">
+        Notes
+        @if (isWaiver()) { <span class="form-required">*</span> }
+      </span>
+      <textarea
+        class="form-textarea"
+        rows="3"
+        name="notes"
+        [placeholder]="isWaiver() ? 'Say who authorised the write-off and why' : 'Optional'"
+        [ngModel]="notes()"
+        (ngModelChange)="notes.set($event)"
+      ></textarea>
+      @if (isWaiver()) {
+        <span class="form-helper">A write-off without a recorded reason is what an audit stops on.</span>
+      }
+    </label>
+  </div>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button type="button" class="btn-tertiary" (click)="cancel()" [disabled]="saving()">Cancel</button>
+  <button type="button" class="btn-primary" (click)="save()" [disabled]="!valid() || saving()">
+    @if (saving()) { <mat-spinner diameter="18" /> }
+    Record
+  </button>
+</mat-dialog-actions>

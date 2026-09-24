@@ -37,10 +37,13 @@ export class ReportIndexComponent {
    * adding a report group should not require touching this template.
    */
   private readonly GROUP_META: Record<string, { title: string; icon: string }> = {
-    CRM: { title: 'CRM & Sales Reports', icon: 'contacts' },
+    CRM: { title: 'CRM & Pipeline Reports', icon: 'contacts' },
     MARKETING: { title: 'Marketing Reports', icon: 'campaign' },
+    SALES: { title: 'Sales Reports', icon: 'point_of_sale' },
     PURCHASE: { title: 'Purchase Reports', icon: 'shopping_cart' },
     INVENTORY: { title: 'Stock & Inventory Reports', icon: 'warehouse' },
+    HRMS: { title: 'HRMS Reports', icon: 'badge' },
+    PAYROLL: { title: 'Payroll Reports', icon: 'payments' },
   };
 
   protected readonly sections = computed(() => {

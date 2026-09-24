@@ -1,0 +1,215 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'Settings' }, { label: 'Terms & Conditions' }]" />
+
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Terms &amp; Conditions</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">
+        Reusable wording for printed documents. A document copies the wording it uses, so editing a set here never changes
+        a quotation already sent.
+      </p>
+    </div>
+    <label class="flex flex-col gap-1 text-xs text-gray-500 dark:text-gray-400">
+      Document
+      <select class="form-select form-select-sm w-auto" [value]="documentType()" (change)="onDocumentTypeChange($any($event.target).value)">
+        @for (type of documentTypes; track type.value) {
+          <option [value]="type.value">{{ type.label }}</option>
+        }
+      </select>
+    </label>
+  </div>
+
+  @if (loading()) {
+    <div class="flex items-center justify-center gap-3 py-12">
+      <mat-spinner diameter="28" />
+      <span class="text-sm text-gray-500 dark:text-gray-400">Loading terms...</span>
+    </div>
+  } @else {
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <!-- STANDARD sets -->
+      <div class="theme-card bg-white p-5 dark:bg-gray-900">
+        <div class="mb-3 flex items-center justify-between border-b border-gray-100 pb-2 dark:border-gray-800">
+          <h2 class="text-section-heading">Standard clauses</h2>
+          <button type="button" class="btn-secondary text-sm" *appHasPermission="'TERMS_SET_MANAGE'" (click)="startCreate('STANDARD')">
+            <mat-icon class="text-base">add</mat-icon>
+            New set
+          </button>
+        </div>
+        @if (standardSets().length === 0) {
+          <p class="text-sm text-gray-500 dark:text-gray-400">No standard clause sets for this document yet.</p>
+        } @else {
+          <div class="flex flex-col gap-2">
+            @for (set of standardSets(); track set.id) {
+              <div class="flex items-center justify-between gap-2 rounded-theme border border-gray-100 px-3 py-2 dark:border-gray-800">
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-medium text-gray-900 dark:text-gray-100">{{ set.name }}</span>
+                    @if (set.isDefault) {
+                      <span class="rounded bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-950 dark:text-blue-300"
+                        matTooltip="Applied automatically to new documents">Default</span>
+                    }
+                    @if (!set.isActive) {
+                      <span class="rounded bg-gray-100 px-1.5 py-0.5 text-[11px] text-gray-600 dark:bg-gray-800 dark:text-gray-400">Inactive</span>
+                    }
+                  </div>
+                  <span class="text-xs text-gray-500 dark:text-gray-400">{{ set.clauses.length }} clause(s)</span>
+                </div>
+                <div class="flex shrink-0 items-center gap-1" *appHasPermission="'TERMS_SET_MANAGE'">
+                  <button type="button" class="flex h-7 w-7 items-center justify-center rounded text-gray-400 hover:bg-gray-100 hover:text-accent dark:hover:bg-gray-800"
+                    matTooltip="Edit" aria-label="Edit set" (click)="startEdit(set)">
+                    <mat-icon class="text-[16px]">edit</mat-icon>
+                  </button>
+                  <button type="button" class="flex h-7 w-7 items-center justify-center rounded text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-gray-800 dark:hover:text-red-400"
+                    matTooltip="Delete" aria-label="Delete set" (click)="remove(set)">
+                    <mat-icon class="text-[16px]">delete</mat-icon>
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- SPECIAL sets -->
+      <div class="theme-card bg-white p-5 dark:bg-gray-900">
+        <div class="mb-3 flex items-center justify-between border-b border-gray-100 pb-2 dark:border-gray-800">
+          <h2 class="text-section-heading">Special terms</h2>
+          <button type="button" class="btn-secondary text-sm" *appHasPermission="'TERMS_SET_MANAGE'" (click)="startCreate('SPECIAL')">
+            <mat-icon class="text-base">add</mat-icon>
+            New set
+          </button>
+        </div>
+        @if (specialSets().length === 0) {
+          <p class="text-sm text-gray-500 dark:text-gray-400">No special term sets for this document yet.</p>
+        } @else {
+          <div class="flex flex-col gap-2">
+            @for (set of specialSets(); track set.id) {
+              <div class="flex items-center justify-between gap-2 rounded-theme border border-gray-100 px-3 py-2 dark:border-gray-800">
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-medium text-gray-900 dark:text-gray-100">{{ set.name }}</span>
+                    @if (set.isDefault) {
+                      <span class="rounded bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-950 dark:text-blue-300">Default</span>
+                    }
+                    @if (!set.isActive) {
+                      <span class="rounded bg-gray-100 px-1.5 py-0.5 text-[11px] text-gray-600 dark:bg-gray-800 dark:text-gray-400">Inactive</span>
+                    }
+                  </div>
+                  <span class="text-xs text-gray-500 dark:text-gray-400">{{ set.terms.length }} term(s)</span>
+                </div>
+                <div class="flex shrink-0 items-center gap-1" *appHasPermission="'TERMS_SET_MANAGE'">
+                  <button type="button" class="flex h-7 w-7 items-center justify-center rounded text-gray-400 hover:bg-gray-100 hover:text-accent dark:hover:bg-gray-800"
+                    matTooltip="Edit" aria-label="Edit set" (click)="startEdit(set)">
+                    <mat-icon class="text-[16px]">edit</mat-icon>
+                  </button>
+                  <button type="button" class="flex h-7 w-7 items-center justify-center rounded text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-gray-800 dark:hover:text-red-400"
+                    matTooltip="Delete" aria-label="Delete set" (click)="remove(set)">
+                    <mat-icon class="text-[16px]">delete</mat-icon>
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </div>
+
+    <!-- Editor -->
+    @if (editing() !== undefined) {
+      <div class="theme-card bg-white p-5 dark:bg-gray-900">
+        <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">
+          {{ editing() ? 'Edit' : 'New' }} {{ kind === 'STANDARD' ? 'standard clause' : 'special term' }} set
+        </h2>
+
+        <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4">
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div>
+              <label class="form-label" for="name">Name<span class="form-required">*</span></label>
+              <input id="name" class="form-input" formControlName="name" />
+              @if (fieldError(form.get('name')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div class="md:col-span-2">
+              <label class="form-label" for="description">Description</label>
+              <input id="description" class="form-input" formControlName="description" />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-6">
+            <label class="flex items-center gap-2 text-sm">
+              <input type="checkbox" formControlName="isDefault" class="form-checkbox" />
+              Use automatically on new documents
+            </label>
+            <label class="flex items-center gap-2 text-sm">
+              <input type="checkbox" formControlName="isActive" class="form-checkbox" />
+              Active
+            </label>
+          </div>
+
+          @if (kind === 'STANDARD') {
+            <div class="border-t border-gray-100 pt-4 dark:border-gray-800">
+              <div class="mb-2 flex items-center justify-between">
+                <p class="form-label mb-0">Clauses <span class="font-normal text-gray-500">(printed in this order)</span></p>
+                <button type="button" class="btn-secondary text-sm" (click)="addClause()">
+                  <mat-icon class="text-base">add</mat-icon>
+                  Add clause
+                </button>
+              </div>
+              <div class="flex flex-col gap-2" formArrayName="clauses">
+                @for (clause of clauses.controls; track $index; let i = $index) {
+                  <div class="flex items-start gap-2">
+                    <span class="pt-2 text-xs text-gray-400 tabular-nums">{{ i + 1 }}.</span>
+                    <textarea class="form-textarea flex-1" rows="2" [formControlName]="i" aria-label="Clause text"></textarea>
+                    <div class="flex flex-col">
+                      <button type="button" class="text-gray-400 hover:text-accent" (click)="moveClause(i, -1)" [disabled]="i === 0" aria-label="Move up">
+                        <mat-icon class="text-[18px]">arrow_upward</mat-icon>
+                      </button>
+                      <button type="button" class="text-gray-400 hover:text-accent" (click)="moveClause(i, 1)" [disabled]="i === clauses.length - 1" aria-label="Move down">
+                        <mat-icon class="text-[18px]">arrow_downward</mat-icon>
+                      </button>
+                    </div>
+                    <button type="button" class="mt-1 text-gray-400 hover:text-red-600" (click)="removeClause(i)" aria-label="Remove clause">
+                      <mat-icon class="text-[20px]">delete_outline</mat-icon>
+                    </button>
+                  </div>
+                }
+              </div>
+            </div>
+          } @else {
+            <div class="border-t border-gray-100 pt-4 dark:border-gray-800">
+              <div class="mb-2 flex items-center justify-between">
+                <p class="form-label mb-0">Terms</p>
+                <button type="button" class="btn-secondary text-sm" (click)="addTerm()">
+                  <mat-icon class="text-base">add</mat-icon>
+                  Add term
+                </button>
+              </div>
+              <div class="flex flex-col gap-2" formArrayName="terms">
+                @for (term of terms.controls; track $index; let i = $index) {
+                  <div [formGroupName]="i" class="flex items-center gap-2">
+                    <input class="form-input form-input-sm w-56" formControlName="label" placeholder="Label (e.g. M.O.Q.)" aria-label="Term label" />
+                    <input class="form-input form-input-sm flex-1" formControlName="value" placeholder="Value" aria-label="Term value" />
+                    <button type="button" class="text-gray-400 hover:text-red-600" (click)="removeTerm(i)" aria-label="Remove term">
+                      <mat-icon class="text-[20px]">delete_outline</mat-icon>
+                    </button>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+
+          <div class="flex gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
+            <button type="submit" class="btn-primary" [disabled]="saving()">
+              @if (saving()) {
+                <mat-spinner diameter="16" />
+              }
+              {{ editing() ? 'Save Changes' : 'Create Set' }}
+            </button>
+            <button type="button" class="btn-tertiary" (click)="cancelEdit()" [disabled]="saving()">Cancel</button>
+          </div>
+        </form>
+      </div>
+    }
+  }
+</div>

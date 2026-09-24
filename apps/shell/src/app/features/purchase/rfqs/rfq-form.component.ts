@@ -15,12 +15,13 @@ import type { SourceableRequisition } from '../models/procurement.models';
 import type { Product, Supplier } from '../models/purchase.models';
 import { RequisitionService, RfqService } from '../services/procurement.service';
 import { ProductService, SupplierService } from '../services/purchase.service';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
 @Component({
   selector: 'app-rfq-form',
-  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent],
+  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, AutoCapitalizeDirective],
   templateUrl: './rfq-form.component.html',
 })
 export class RfqFormComponent {

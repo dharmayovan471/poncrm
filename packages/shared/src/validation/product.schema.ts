@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { PRODUCT_TYPES } from '../constants/purchase';
+import { EMPLOYMENT_BEHAVIOURS } from './employee.schema';
 
 /** Base field shape, kept separate so the update schema can be derived without the cross-field refinements. */
 const productFields = z.object({
@@ -25,6 +26,8 @@ const productFields = z.object({
     taxGroupId: z.string().uuid().optional(),
     hsnSacCode: z.string().max(20).optional(),
     barcode: z.string().max(50).optional(),
+    /** Manufacturer Part Number — the maker's catalogue number, searchable from Lead and Opportunity. */
+    mpnNumber: z.string().max(100).optional(),
     imageUrl: z.string().max(500).url('Invalid image URL').optional().or(z.literal('')),
 
     minimumStock: z.number().min(0, 'Minimum stock cannot be negative').default(0),
@@ -102,6 +105,12 @@ export const createLookupSchema = z.object({
   isActive: z.boolean().default(true),
   /** "system"-shape masters only (the Setup Master registry's CRM-style tables) — ignored for "plain"-shape ones. */
   sortOrder: z.number().int().default(0).optional(),
+  /**
+   * Employment statuses only. The label is the tenant's to choose; this is what
+   * the application branches on. Without it there is no way to mark a status as
+   * EXITED, and a paid settlement would leave the employee on the payroll.
+   */
+  behaviour: z.enum(EMPLOYMENT_BEHAVIOURS).optional(),
 });
 export type CreateLookupInput = z.infer<typeof createLookupSchema>;
 

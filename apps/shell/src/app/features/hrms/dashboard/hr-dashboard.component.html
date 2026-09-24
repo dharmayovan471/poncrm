@@ -1,0 +1,669 @@
+<div class="flex flex-col gap-5">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'HRMS' }]" />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">HR Dashboard</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">Headcount, movement and the people side of the business at a glance.</p>
+    </div>
+    <a class="btn-primary" routerLink="/hrms/employees">
+      <mat-icon>badge</mat-icon>
+      Employees
+    </a>
+  </div>
+
+  <!-- Filters -->
+  <div class="theme-card flex flex-wrap items-center gap-2 bg-white p-3 dark:bg-gray-900">
+    <select class="form-select-sm w-auto" name="financialYearId" [ngModel]="financialYearId()" (ngModelChange)="financialYearId.set($event); onFilterChange()">
+      <option value="">Financial Year: All</option>
+      @for (fy of financialYears(); track fy.id) { <option [value]="fy.id">{{ fy.description }}</option> }
+    </select>
+    @if (financialYearId()) {
+      <select class="form-select-sm w-auto" name="month" [ngModel]="month()" (ngModelChange)="month.set($event); onFilterChange()">
+        <option value="">Month: All</option>
+        @for (m of months; track m; let i = $index) { <option [value]="i + 1">{{ m }}</option> }
+      </select>
+    }
+    <select class="form-select-sm w-auto" name="branchId" [ngModel]="branchId()" (ngModelChange)="branchId.set($event); onFilterChange()">
+      <option value="">Branch: All</option>
+      @for (b of branches(); track b.id) { <option [value]="b.id">{{ b.name }}</option> }
+    </select>
+    <select class="form-select-sm w-auto" name="departmentId" [ngModel]="departmentId()" (ngModelChange)="departmentId.set($event); onFilterChange()">
+      <option value="">Department: All</option>
+      @for (d of departments(); track d.id) { <option [value]="d.id">{{ d.name }}</option> }
+    </select>
+    <select class="form-select-sm w-auto" name="designationId" [ngModel]="designationId()" (ngModelChange)="designationId.set($event); onFilterChange()">
+      <option value="">Designation: All</option>
+      @for (d of designations(); track d.id) { <option [value]="d.id">{{ d.name }}</option> }
+    </select>
+    <select class="form-select-sm w-auto" name="employeeTypeId" [ngModel]="employeeTypeId()" (ngModelChange)="employeeTypeId.set($event); onFilterChange()">
+      <option value="">Employee Type: All</option>
+      @for (t of employeeTypes(); track t.id) { <option [value]="t.id">{{ t.name }}</option> }
+    </select>
+    @if (hasActiveFilters()) {
+      <button type="button" class="btn-tertiary btn-sm" (click)="clearFilters()">Clear All</button>
+    }
+  </div>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading dashboard...</span>
+      </div>
+    }
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn-secondary" (click)="load()">Retry</button>
+      </div>
+    }
+    @case ('ready') {
+      @if (data(); as d) {
+        <!-- KPI strip — every card real data, every card a link to the screen that explains it. -->
+        <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+          @for (kpi of kpiCards(); track kpi.label) {
+            <a class="kpi-card" [routerLink]="kpi.route" [queryParams]="kpi.queryParams">
+              <span class="kpi-value" [class.text-base]="kpi.isText">{{ kpi.value }}</span>
+              <span class="kpi-label">{{ kpi.label }}</span>
+            </a>
+          }
+        </div>
+
+        <!-- A data-quality prompt, deliberately not dressed up as a KPI. -->
+        @if (hasUnassigned()) {
+          <div class="theme-card flex flex-wrap items-center gap-3 border-l-4 border-amber-500 bg-white p-4 dark:bg-gray-900">
+            <mat-icon class="text-amber-500">warning_amber</mat-icon>
+            <span class="text-sm">
+              <strong>{{ d.headcount.unassigned }}</strong> employee(s) have no employment status set, so they are counted in the
+              total but not as active, on probation or exited.
+            </span>
+            <a class="btn-secondary btn-sm ml-auto" routerLink="/hrms/employees">Review</a>
+          </div>
+        }
+
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <!-- Department headcount -->
+          <div class="theme-card bg-white p-5 dark:bg-gray-900 lg:col-span-2">
+            <h2 class="text-section-heading mb-4">Headcount by department</h2>
+            @if (d.byDepartment.length === 0) {
+              <p class="py-6 text-sm text-gray-500 dark:text-gray-400">No employees yet.</p>
+            } @else {
+              <div class="flex flex-col gap-3">
+                @for (row of d.byDepartment; track row.departmentName) {
+                  <div class="flex flex-col gap-1">
+                    <div class="flex items-center justify-between text-sm">
+                      <span class="truncate text-gray-700 dark:text-gray-300">{{ row.departmentName }}</span>
+                      <span class="tabular-nums text-gray-500 dark:text-gray-400">
+                        {{ row.employees }} <span class="text-xs">({{ row.percent }}%)</span>
+                      </span>
+                    </div>
+                    <div class="h-2 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                      <div class="h-full rounded-full bg-[var(--app-accent)]" [style.width]="barWidth(row.employees, departmentMax())"></div>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+
+          <!-- Celebrations -->
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-1">Coming up</h2>
+            <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">Birthdays and work anniversaries in the next 30 days.</p>
+            @if (d.celebrations.birthdays.length === 0 && d.celebrations.anniversaries.length === 0) {
+              <p class="text-sm text-gray-500 dark:text-gray-400">Nothing in the next 30 days.</p>
+            } @else {
+              <div class="flex flex-col gap-2">
+                @for (b of d.celebrations.birthdays; track b.id) {
+                  <div class="flex items-center gap-2 text-sm">
+                    <mat-icon class="text-[18px] text-pink-500">cake</mat-icon>
+                    <span class="truncate">{{ b.name }}</span>
+                  </div>
+                }
+                @for (a of d.celebrations.anniversaries; track a.id) {
+                  <div class="flex items-center gap-2 text-sm">
+                    <mat-icon class="text-[18px] text-amber-500">workspace_premium</mat-icon>
+                    <span class="truncate">{{ a.name }}</span>
+                    <span class="ml-auto shrink-0 text-xs text-gray-400">{{ a.years }} yr</span>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </div>
+
+        <!-- Charts: joiners vs exits trend, gender and employment-type distribution -->
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <div class="theme-card bg-white p-5 dark:bg-gray-900 lg:col-span-2">
+            <h2 class="text-section-heading mb-1">New Joiners vs Exits</h2>
+            <p class="mb-4 text-xs text-gray-500 dark:text-gray-400">By month.</p>
+            @if (d.workforceTrend.length === 0) {
+              <p class="py-6 text-center text-sm text-gray-500 dark:text-gray-400">No joining or exit dates recorded yet.</p>
+            } @else {
+              <div class="flex items-end gap-3 overflow-x-auto pb-1" style="min-height: 140px">
+                @for (row of d.workforceTrend; track row.month) {
+                  <div class="flex shrink-0 flex-col items-center gap-1" style="width: 44px">
+                    <div class="flex h-24 items-end gap-1">
+                      <div
+                        class="w-3.5 rounded-t bg-green-500"
+                        [style.height]="barWidth(row.joiners, trendMax())"
+                        [title]="row.joiners + ' joiner(s)'"
+                      ></div>
+                      <div
+                        class="w-3.5 rounded-t bg-rose-500"
+                        [style.height]="barWidth(row.exits, trendMax())"
+                        [title]="row.exits + ' exit(s)'"
+                      ></div>
+                    </div>
+                    <span class="text-[10px] text-gray-400">{{ row.month }}</span>
+                  </div>
+                }
+              </div>
+              <div class="mt-3 flex items-center gap-4 text-xs text-gray-500 dark:text-gray-400">
+                <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-green-500"></span> Joiners</span>
+                <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-rose-500"></span> Exits</span>
+              </div>
+            }
+          </div>
+
+          <div class="theme-card flex flex-col gap-5 bg-white p-5 dark:bg-gray-900">
+            <div>
+              <h2 class="text-section-heading mb-3">Gender Distribution</h2>
+              @if (d.byGender.length === 0) {
+                <p class="text-sm text-gray-500 dark:text-gray-400">No employees yet.</p>
+              } @else {
+                <div class="flex flex-col gap-2">
+                  @for (g of d.byGender; track g.gender) {
+                    <div class="flex flex-col gap-1">
+                      <div class="flex items-center justify-between text-sm">
+                        <span class="text-gray-700 dark:text-gray-300">{{ genderLabel(g.gender) }}</span>
+                        <span class="tabular-nums text-gray-500 dark:text-gray-400">{{ g.total }} ({{ g.percent }}%)</span>
+                      </div>
+                      <div class="h-1.5 w-full rounded-full bg-gray-100 dark:bg-gray-800">
+                        <div class="h-1.5 rounded-full bg-[var(--app-accent)]" [style.width]="barWidth(g.total, genderMax())"></div>
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+
+            <div>
+              <h2 class="text-section-heading mb-3">Employment Type</h2>
+              @if (d.byEmploymentType.length === 0) {
+                <p class="text-sm text-gray-500 dark:text-gray-400">No employees yet.</p>
+              } @else {
+                <div class="flex flex-col gap-2">
+                  @for (t of d.byEmploymentType; track t.employmentTypeName) {
+                    <div class="flex flex-col gap-1">
+                      <div class="flex items-center justify-between text-sm">
+                        <span class="truncate text-gray-700 dark:text-gray-300">{{ t.employmentTypeName }}</span>
+                        <span class="tabular-nums text-gray-500 dark:text-gray-400">{{ t.total }} ({{ t.percent }}%)</span>
+                      </div>
+                      <div class="h-1.5 w-full rounded-full bg-gray-100 dark:bg-gray-800">
+                        <div class="h-1.5 rounded-full bg-[var(--app-accent)]" [style.width]="barWidth(t.total, employmentTypeMax())"></div>
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+
+        <!-- Charts: branch headcount, department salary cost, payroll cost trend -->
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-3">Branch-wise Headcount</h2>
+            @if (d.byBranch.length === 0) {
+              <p class="py-6 text-center text-sm text-gray-500 dark:text-gray-400">No employees yet.</p>
+            } @else {
+              <div class="flex flex-col gap-2">
+                @for (row of d.byBranch; track row.branchName) {
+                  <div class="flex flex-col gap-1">
+                    <div class="flex items-center justify-between text-sm">
+                      <span class="truncate text-gray-700 dark:text-gray-300">{{ row.branchName }}</span>
+                      <span class="tabular-nums text-gray-500 dark:text-gray-400">{{ row.employees }} ({{ row.percent }}%)</span>
+                    </div>
+                    <div class="h-1.5 w-full rounded-full bg-gray-100 dark:bg-gray-800">
+                      <div class="h-1.5 rounded-full bg-[var(--app-accent)]" [style.width]="barWidth(row.employees, branchMax())"></div>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-1">Department Salary Cost</h2>
+            <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">Net pay, most recent run.</p>
+            @if (d.departmentSalaryCost.length === 0) {
+              <p class="py-6 text-center text-sm text-gray-500 dark:text-gray-400">No payroll run yet.</p>
+            } @else {
+              <div class="flex flex-col gap-2">
+                @for (row of d.departmentSalaryCost; track row.department) {
+                  <div class="flex flex-col gap-1">
+                    <div class="flex items-center justify-between text-sm">
+                      <span class="truncate text-gray-700 dark:text-gray-300">{{ row.department }}</span>
+                      <span class="tabular-nums text-gray-500 dark:text-gray-400">{{ row.net | money: 'compact' }}</span>
+                    </div>
+                    <div class="h-1.5 w-full rounded-full bg-gray-100 dark:bg-gray-800">
+                      <div class="h-1.5 rounded-full bg-[var(--app-accent)]" [style.width]="barWidth(row.net, departmentCostMax())"></div>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-1">Payroll Cost Trend</h2>
+            <p class="mb-4 text-xs text-gray-500 dark:text-gray-400">Gross vs net, last 12 runs.</p>
+            @if (d.payrollCostTrend.length === 0) {
+              <p class="py-6 text-center text-sm text-gray-500 dark:text-gray-400">No payroll run yet.</p>
+            } @else {
+              <div class="flex items-end gap-2 overflow-x-auto pb-1" style="min-height: 120px">
+                @for (row of d.payrollCostTrend; track row.month) {
+                  <div class="flex shrink-0 flex-col items-center gap-1" style="width: 36px">
+                    <div class="flex h-20 items-end gap-1">
+                      <div class="w-3 rounded-t bg-blue-400" [style.height]="barWidth(row.gross, payrollTrendMax())" [title]="'Gross ' + row.gross"></div>
+                      <div class="w-3 rounded-t bg-[var(--app-accent)]" [style.height]="barWidth(row.net, payrollTrendMax())" [title]="'Net ' + row.net"></div>
+                    </div>
+                    <span class="text-[9px] text-gray-400">{{ row.month }}</span>
+                  </div>
+                }
+              </div>
+              <div class="mt-3 flex items-center gap-4 text-xs text-gray-500 dark:text-gray-400">
+                <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-blue-400"></span> Gross</span>
+                <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-[var(--app-accent)]"></span> Net</span>
+              </div>
+            }
+          </div>
+        </div>
+
+        <!-- Charts: attendance trend, leave trend, overtime cost, LOP cost -->
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-1">Attendance Trend</h2>
+            <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">Present rate, last 6 months.</p>
+            @if (d.attendanceTrend.length === 0) {
+              <p class="py-6 text-center text-sm text-gray-500 dark:text-gray-400">No attendance recorded yet.</p>
+            } @else {
+              <div class="flex flex-col gap-2">
+                @for (row of d.attendanceTrend; track row.month) {
+                  <div class="flex flex-col gap-1">
+                    <div class="flex items-center justify-between text-sm">
+                      <span class="text-gray-700 dark:text-gray-300">{{ row.month }}</span>
+                      <span class="tabular-nums text-gray-500 dark:text-gray-400">{{ row.presentPercent }}%</span>
+                    </div>
+                    <div class="h-1.5 w-full rounded-full bg-gray-100 dark:bg-gray-800">
+                      <div class="h-1.5 rounded-full bg-green-500" [style.width]="barWidth(row.presentPercent, 100)"></div>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-1">Leave Trend</h2>
+            <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">Approved leave days, last 6 months.</p>
+            @if (d.leaveTrend.length === 0) {
+              <p class="py-6 text-center text-sm text-gray-500 dark:text-gray-400">No approved leave yet.</p>
+            } @else {
+              <div class="flex flex-col gap-2">
+                @for (row of d.leaveTrend; track row.month) {
+                  <div class="flex flex-col gap-1">
+                    <div class="flex items-center justify-between text-sm">
+                      <span class="text-gray-700 dark:text-gray-300">{{ row.month }}</span>
+                      <span class="tabular-nums text-gray-500 dark:text-gray-400">{{ row.days }} day(s)</span>
+                    </div>
+                    <div class="h-1.5 w-full rounded-full bg-gray-100 dark:bg-gray-800">
+                      <div class="h-1.5 rounded-full bg-[var(--app-accent)]" [style.width]="barWidth(row.days, leaveTrendMax())"></div>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-1">Overtime Cost</h2>
+            <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">Paid overtime, per payroll run.</p>
+            @if (d.overtimeCost.length === 0) {
+              <p class="py-6 text-center text-sm text-gray-500 dark:text-gray-400">No overtime paid yet.</p>
+            } @else {
+              <div class="flex flex-col gap-2">
+                @for (row of d.overtimeCost; track row.month) {
+                  <div class="flex flex-col gap-1">
+                    <div class="flex items-center justify-between text-sm">
+                      <span class="text-gray-700 dark:text-gray-300">{{ row.month }}</span>
+                      <span class="tabular-nums text-gray-500 dark:text-gray-400">{{ row.amount | money: 'compact' }}</span>
+                    </div>
+                    <div class="h-1.5 w-full rounded-full bg-gray-100 dark:bg-gray-800">
+                      <div class="h-1.5 rounded-full bg-orange-500" [style.width]="barWidth(row.amount, overtimeCostMax())"></div>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-1">LOP Cost</h2>
+            <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">Estimated from each payslip's own day rate.</p>
+            @if (d.lopCost.length === 0) {
+              <p class="py-6 text-center text-sm text-gray-500 dark:text-gray-400">No loss-of-pay recorded yet.</p>
+            } @else {
+              <div class="flex flex-col gap-2">
+                @for (row of d.lopCost; track row.month) {
+                  <div class="flex flex-col gap-1">
+                    <div class="flex items-center justify-between text-sm">
+                      <span class="text-gray-700 dark:text-gray-300">{{ row.month }}</span>
+                      <span class="tabular-nums text-gray-500 dark:text-gray-400">{{ row.amount | money: 'compact' }}</span>
+                    </div>
+                    <div class="h-1.5 w-full rounded-full bg-gray-100 dark:bg-gray-800">
+                      <div class="h-1.5 rounded-full bg-red-500" [style.width]="barWidth(row.amount, lopCostMax())"></div>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </div>
+
+        <!-- Management cards: documents expiring, probation/confirmation due, statutory compliance -->
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-1">Documents Expiring</h2>
+            <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">Within the next 30 days.</p>
+            @if (d.documentsExpiring.length === 0) {
+              <p class="py-6 text-center text-sm text-gray-500 dark:text-gray-400">Nothing expiring soon.</p>
+            } @else {
+              <div class="flex flex-col gap-2">
+                @for (doc of d.documentsExpiring.slice(0, 5); track doc.id) {
+                  <a class="flex items-center gap-2 text-sm hover:underline" [routerLink]="['/hrms/employees', doc.employeeId]">
+                    <mat-icon class="text-[18px] text-amber-500">description</mat-icon>
+                    <span class="truncate">{{ doc.name }} — {{ doc.fileName }}</span>
+                    <span class="ml-auto shrink-0 text-xs text-gray-400">{{ doc.expiryDate | date: 'dd MMM' }}</span>
+                  </a>
+                }
+                @if (d.documentsExpiring.length > 5) {
+                  <span class="text-xs text-gray-400">+{{ d.documentsExpiring.length - 5 }} more</span>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-1">Probation Due</h2>
+            <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">Probation ending within 30 days.</p>
+            @if (d.probationDue.length === 0) {
+              <p class="py-6 text-center text-sm text-gray-500 dark:text-gray-400">Nothing due soon.</p>
+            } @else {
+              <div class="flex flex-col gap-2">
+                @for (e of d.probationDue.slice(0, 5); track e.id) {
+                  <a class="flex items-center gap-2 text-sm hover:underline" [routerLink]="['/hrms/employees', e.id]">
+                    <mat-icon class="text-[18px] text-blue-500">hourglass_top</mat-icon>
+                    <span class="truncate">{{ e.name }}</span>
+                    <span class="ml-auto shrink-0 text-xs text-gray-400">{{ e.probationEnd | date: 'dd MMM' }}</span>
+                  </a>
+                }
+                @if (d.probationDue.length > 5) {
+                  <span class="text-xs text-gray-400">+{{ d.probationDue.length - 5 }} more</span>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-1">Confirmation Due</h2>
+            <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">Probation already ended, no decision recorded.</p>
+            @if (d.confirmationDue.length === 0) {
+              <p class="py-6 text-center text-sm text-gray-500 dark:text-gray-400">Nothing overdue.</p>
+            } @else {
+              <div class="flex flex-col gap-2">
+                @for (e of d.confirmationDue.slice(0, 5); track e.id) {
+                  <a class="flex items-center gap-2 text-sm hover:underline" [routerLink]="['/hrms/employees', e.id]">
+                    <mat-icon class="text-[18px] text-red-500">error_outline</mat-icon>
+                    <span class="truncate">{{ e.name }}</span>
+                    <span class="ml-auto shrink-0 text-xs text-gray-400">since {{ e.probationEnd | date: 'dd MMM' }}</span>
+                  </a>
+                }
+                @if (d.confirmationDue.length > 5) {
+                  <span class="text-xs text-gray-400">+{{ d.confirmationDue.length - 5 }} more</span>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-1">Statutory Compliance</h2>
+            <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">Deductions switched on with no rate in force today.</p>
+            @if (d.complianceAlerts.length === 0) {
+              <p class="py-6 text-center text-sm text-gray-500 dark:text-gray-400">Nothing outstanding.</p>
+            } @else {
+              <div class="flex flex-col gap-2">
+                @for (alert of d.complianceAlerts; track alert.statutoryType) {
+                  <a class="flex items-center gap-2 text-sm hover:underline" routerLink="/hrms/payroll/setup">
+                    <mat-icon class="text-[18px] text-red-500">gavel</mat-icon>
+                    <span class="truncate">{{ alert.message }}</span>
+                  </a>
+                }
+              </div>
+            }
+          </div>
+        </div>
+
+        <!-- Today, from the roster and the register -->
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <h2 class="text-section-heading">Today</h2>
+              <p class="text-xs text-gray-500 dark:text-gray-400">{{ d.today.date }}</p>
+            </div>
+            @if (todayRostered()) {
+              <a class="btn-secondary" routerLink="/hrms/attendance">
+                <mat-icon>schedule</mat-icon>
+                Attendance
+              </a>
+            }
+          </div>
+
+          @if (!d.availability.attendance) {
+            <p class="rounded-theme border border-dashed border-gray-200 p-4 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
+              Nothing has been recorded in attendance yet. This fills in from the first roster.
+            </p>
+          } @else if (!todayRostered()) {
+            <div class="rounded-theme border border-dashed border-gray-200 p-4 text-center dark:border-gray-700">
+              <p class="text-sm text-gray-500 dark:text-gray-400">No roster has been generated for today.</p>
+              <p class="mt-1 text-xs text-gray-400">
+                A percentage here would measure something nobody recorded, so it stays blank until the roster exists.
+              </p>
+              <a class="btn-secondary mt-3" routerLink="/hrms/attendance">Generate a roster</a>
+            </div>
+          } @else {
+            <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+              <div class="rounded-theme border border-gray-100 p-3 dark:border-gray-800">
+                <div class="text-xs text-gray-500 dark:text-gray-400">Expected in</div>
+                <div class="text-xl font-bold tabular-nums">{{ d.today.expected }}</div>
+              </div>
+              <div class="rounded-theme border border-gray-100 p-3 dark:border-gray-800">
+                <div class="text-xs text-gray-500 dark:text-gray-400">Present</div>
+                <div class="text-xl font-bold tabular-nums text-green-700 dark:text-green-300">{{ d.today.present }}</div>
+              </div>
+              <div class="rounded-theme border border-gray-100 p-3 dark:border-gray-800">
+                <div class="text-xs text-gray-500 dark:text-gray-400">Absent</div>
+                <div class="text-xl font-bold tabular-nums text-red-700 dark:text-red-300">{{ d.today.absent }}</div>
+              </div>
+              <div class="rounded-theme border border-gray-100 p-3 dark:border-gray-800">
+                <div class="text-xs text-gray-500 dark:text-gray-400">On leave</div>
+                <div class="text-xl font-bold tabular-nums">{{ d.today.onLeave }}</div>
+              </div>
+              <div class="rounded-theme border border-gray-100 p-3 dark:border-gray-800">
+                <div class="text-xs text-gray-500 dark:text-gray-400">On duty</div>
+                <div class="text-xl font-bold tabular-nums">{{ d.today.onDuty }}</div>
+              </div>
+              <div class="rounded-theme border border-gray-100 p-3 dark:border-gray-800">
+                <div class="text-xs text-gray-500 dark:text-gray-400">Attendance</div>
+                <div class="text-xl font-bold tabular-nums">{{ d.today.attendancePercent }}%</div>
+              </div>
+            </div>
+
+            <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">
+              {{ d.today.weeklyOff }} on a weekly off and {{ d.today.holiday }} on holiday are not counted as expected in.
+              @if (d.today.notMarked > 0) {
+                <span class="ml-1 text-amber-700 dark:text-amber-300">
+                  {{ d.today.notMarked }} rostered day(s) have not been marked yet.
+                </span>
+              }
+            </p>
+          }
+        </div>
+
+        <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <!-- What is waiting on somebody -->
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-1">Waiting on a decision</h2>
+            <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">
+              Everything raised and not yet decided, across leave, attendance requests and exits.
+            </p>
+
+            @if (approvalQueues().length === 0) {
+              <p class="py-6 text-center text-sm text-gray-500 dark:text-gray-400">Nothing is waiting on a decision.</p>
+            } @else {
+              <div class="flex flex-col gap-2">
+                @for (q of approvalQueues(); track q.label) {
+                  <a
+                    class="flex items-center gap-3 rounded-theme border border-gray-100 p-3 hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800/50"
+                    [routerLink]="q.route"
+                  >
+                    <mat-icon class="text-gray-400">{{ q.icon }}</mat-icon>
+                    <span class="flex-1 text-sm">{{ q.label }}</span>
+                    <span class="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 tabular-nums dark:bg-amber-900/40 dark:text-amber-200">
+                      {{ q.count }}
+                    </span>
+                    <mat-icon class="text-gray-300">chevron_right</mat-icon>
+                  </a>
+                }
+              </div>
+            }
+          </div>
+
+          <!-- Leave taken -->
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-1">Leave</h2>
+            <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">Days approved in this period, by type.</p>
+
+            @if (!d.availability.leave) {
+              <p class="rounded-theme border border-dashed border-gray-200 p-4 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
+                No leave has been applied for yet.
+              </p>
+            } @else if (d.leave.byType.length === 0) {
+              <p class="py-6 text-center text-sm text-gray-500 dark:text-gray-400">
+                No leave has been approved in this period.
+                @if (d.leave.pendingRequests > 0) {
+                  {{ d.leave.pendingRequests }} request(s) are still pending.
+                }
+              </p>
+            } @else {
+              <div class="flex flex-col gap-2">
+                @for (t of d.leave.byType; track t.leaveTypeId) {
+                  <div>
+                    <div class="flex items-baseline justify-between text-sm">
+                      <span class="truncate">{{ t.leaveTypeName }}</span>
+                      <span class="shrink-0 tabular-nums">{{ t.days }} day(s)</span>
+                    </div>
+                    <div class="mt-1 h-1.5 w-full rounded-full bg-gray-100 dark:bg-gray-800">
+                      <div class="h-1.5 rounded-full bg-[var(--app-accent)]" [style.width]="barWidth(t.days, leaveMax())"></div>
+                    </div>
+                  </div>
+                }
+              </div>
+              <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">
+                {{ d.leave.approvedDays }} day(s) approved in total{{ d.leave.pendingRequests > 0 ? ', ' + d.leave.pendingDays + ' more awaiting a decision' : '' }}.
+              </p>
+            }
+          </div>
+        </div>
+
+        <!-- The last payroll run -->
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <h2 class="text-section-heading">Last payroll run</h2>
+              <p class="text-xs text-gray-500 dark:text-gray-400">Summed from the payslips it issued, not from the run's own header.</p>
+            </div>
+            @if (d.payroll) {
+              <a class="btn-secondary" routerLink="/hrms/payroll">
+                <mat-icon>payments</mat-icon>
+                Payroll
+              </a>
+            }
+          </div>
+
+          @if (!d.payroll) {
+            <p class="rounded-theme border border-dashed border-gray-200 p-4 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
+              No payroll has been run yet.
+            </p>
+          } @else {
+            <div class="grid grid-cols-2 gap-3 sm:grid-cols-5">
+              <div class="rounded-theme border border-gray-100 p-3 dark:border-gray-800">
+                <div class="text-xs text-gray-500 dark:text-gray-400">Period</div>
+                <div class="text-sm font-semibold">{{ payrollPeriod() }}</div>
+                <div class="text-[11px] text-gray-400">{{ d.payroll.documentNumber }} &middot; {{ d.payroll.status }}</div>
+              </div>
+              <div class="rounded-theme border border-gray-100 p-3 dark:border-gray-800">
+                <div class="text-xs text-gray-500 dark:text-gray-400">Employees</div>
+                <div class="text-xl font-bold tabular-nums">{{ d.payroll.employees }}</div>
+              </div>
+              <div class="rounded-theme border border-gray-100 p-3 dark:border-gray-800">
+                <div class="text-xs text-gray-500 dark:text-gray-400">Gross</div>
+                <div class="text-lg font-bold tabular-nums">{{ d.payroll.gross | money: 'compact' }}</div>
+              </div>
+              <div class="rounded-theme border border-gray-100 p-3 dark:border-gray-800">
+                <div class="text-xs text-gray-500 dark:text-gray-400">Deductions</div>
+                <div class="text-lg font-bold tabular-nums">{{ d.payroll.deductions | money: 'compact' }}</div>
+              </div>
+              <div class="rounded-theme border border-gray-100 p-3 dark:border-gray-800">
+                <div class="text-xs text-gray-500 dark:text-gray-400">Net paid</div>
+                <div class="text-lg font-bold tabular-nums">{{ d.payroll.net | money: 'compact' }}</div>
+              </div>
+            </div>
+          }
+        </div>
+
+        <!-- Modules that have still recorded nothing: stated, never faked. -->
+        @if (!d.availability.attendance || !d.availability.leave || !d.availability.od || !d.availability.payroll) {
+          <div class="theme-card bg-white p-5 dark:bg-gray-900">
+            <h2 class="text-section-heading mb-1">Not tracking yet</h2>
+            <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">
+              These stay blank until the modules behind them record their first data. A zero here would read as a
+              measurement rather than an absence.
+            </p>
+            <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              @for (item of moduleStatus(); track item.label) {
+                <div
+                  class="rounded-theme border p-3 text-center"
+                  [class]="item.ready
+                    ? 'border-gray-100 dark:border-gray-800'
+                    : 'border-dashed border-gray-200 dark:border-gray-700'"
+                >
+                  <mat-icon [class]="item.ready ? 'text-green-600 dark:text-green-400' : 'text-gray-300 dark:text-gray-600'">
+                    {{ item.icon }}
+                  </mat-icon>
+                  <div class="mt-1 text-sm font-medium">{{ item.label }}</div>
+                  <div class="text-[11px] text-gray-400">{{ item.ready ? 'Tracking' : 'Not yet tracked' }}</div>
+                </div>
+              }
+            </div>
+          </div>
+        }
+      }
+    }
+  }
+</div>

@@ -63,6 +63,11 @@ export class LeadService {
     return this.api.get<TimelineEntry[]>(`/tenant/leads/${id}/timeline`);
   }
 
+  /** Live "is this Lead No. already taken?" check for a manually-entered number — `excludeId` lets an edit check against every *other* lead. */
+  checkNumber(value: string, excludeId?: string): Observable<ApiResponse<{ available: boolean }>> {
+    return this.api.get<{ available: boolean }>('/tenant/leads/check-number', excludeId ? { value, excludeId } : { value });
+  }
+
   /** Same-origin, cookie-authenticated CSV download URL for the given filters - use with a real `<a>`/`window.open`, not fetch+blob. `ids` scopes the export to a specific bulk selection instead of everything matching the filters. */
   exportUrl(filters: LeadListFilters, ids?: string[]): string {
     const params: ApiQueryParams = { ...(filters as ApiQueryParams) };

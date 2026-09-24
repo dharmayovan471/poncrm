@@ -1,0 +1,94 @@
+<h2 mat-dialog-title>Payslip — {{ data.periodLabel }}</h2>
+
+<mat-dialog-content class="!max-h-[76vh]">
+  @if (loading()) {
+    <div class="flex items-center justify-center gap-3 py-16">
+      <mat-spinner diameter="28" />
+      <span class="text-sm">Loading...</span>
+    </div>
+  } @else if (errorMessage()) {
+    <div class="rounded border-l-4 border-red-500 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-900/20 dark:text-red-200">
+      {{ errorMessage() }}
+    </div>
+  } @else if (payslip(); as slip) {
+    <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-gray-100 pb-3 dark:border-gray-800">
+      <div>
+        <div class="font-semibold">{{ slip.documentNumber }}</div>
+        <div class="text-xs text-gray-500 dark:text-gray-400">
+          {{ slip.employeeName }} · {{ slip.employeeCode }} · {{ slip.periodStart }} → {{ slip.periodEnd }}
+        </div>
+      </div>
+      <div class="text-xs text-gray-500 dark:text-gray-400">{{ slip.payableDays }} payable day(s)</div>
+    </div>
+
+    <div class="mt-4 grid grid-cols-1 gap-5 md:grid-cols-2">
+      <div>
+        <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Earnings</h3>
+        @for (line of earnings(); track line.id) {
+          <div class="flex items-baseline justify-between gap-3 py-1.5 text-sm">
+            <div>
+              <div>{{ line.componentName }}</div>
+              @if (line.calculationNote) {
+                <div class="text-xs text-gray-500 dark:text-gray-400">{{ line.calculationNote }}</div>
+              }
+            </div>
+            <span class="font-medium tabular-nums">{{ line.amount | money }}</span>
+          </div>
+        } @empty {
+          <p class="py-2 text-sm text-gray-500 dark:text-gray-400">Nothing earned this period.</p>
+        }
+        <div class="mt-2 flex items-baseline justify-between border-t border-gray-100 pt-2 text-sm font-semibold dark:border-gray-800">
+          <span>Gross</span>
+          <span class="tabular-nums">{{ slip.grossEarnings | money }}</span>
+        </div>
+      </div>
+
+      <div>
+        <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Deductions</h3>
+        @for (line of deductions(); track line.id) {
+          <div class="flex items-baseline justify-between gap-3 py-1.5 text-sm">
+            <div>
+              <div>{{ line.componentName }}</div>
+              @if (line.calculationNote) {
+                <div class="text-xs text-gray-500 dark:text-gray-400">{{ line.calculationNote }}</div>
+              }
+            </div>
+            <span class="font-medium tabular-nums">{{ line.amount | money }}</span>
+          </div>
+        } @empty {
+          <p class="py-2 text-sm text-gray-500 dark:text-gray-400">Nothing deducted this period.</p>
+        }
+        <div class="mt-2 flex items-baseline justify-between border-t border-gray-100 pt-2 text-sm font-semibold dark:border-gray-800">
+          <span>Total</span>
+          <span class="tabular-nums">{{ slip.totalDeductions | money }}</span>
+        </div>
+      </div>
+    </div>
+
+    @if (employer().length > 0) {
+      <div class="mt-5 rounded bg-gray-50 p-3 dark:bg-gray-800/50">
+        <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+          Paid by the company on your behalf
+        </h3>
+        @for (line of employer(); track line.id) {
+          <div class="flex items-baseline justify-between gap-3 py-1 text-sm">
+            <span>{{ line.componentName }}</span>
+            <span class="tabular-nums">{{ line.amount | money }}</span>
+          </div>
+        }
+        <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+          These are not taken out of your pay — they are a cost the company carries on top of it.
+        </p>
+      </div>
+    }
+
+    <div class="mt-5 flex flex-wrap items-baseline justify-between gap-2 rounded bg-gray-50 p-4 dark:bg-gray-800/50">
+      <span class="text-sm font-semibold">Net pay</span>
+      <span class="text-2xl font-bold tabular-nums">{{ slip.netPay | money }}</span>
+    </div>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button type="button" class="btn-primary" (click)="close()">Close</button>
+</mat-dialog-actions>

@@ -7,13 +7,16 @@ import type { Observable } from 'rxjs';
 import {
   createLeadSchema,
   updateLeadSchema,
+  CUSTOMER_CATEGORIES,
   type ApiResponse,
   type CreateLeadInput,
+  type CustomerCategory,
 } from '@pon/shared';
 
 import { extractApiError } from '../../../core/api/api-error.util';
 import { ToastService } from '../../../core/notifications/toast.service';
 import { applyZodErrors, fieldError, zodValidate } from '../../../core/validation/zod-form';
+import { uniqueNumberValidator } from '../../../core/validation/unique-number.validator';
 import { confirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import type { Lead } from '../models/lead.models';
 import { LeadService } from '../services/lead.service';
@@ -25,6 +28,8 @@ import type { Country, District, State } from '../../../core/api/geo.service';
 import { GeoService } from '../../../core/api/geo.service';
 import type { Customer, CustomerDivision } from '../../crm/models/customer.models';
 import { CustomerDivisionService, CustomerService } from '../../crm/services/customer.service';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
+import { CustomerSearchComponent } from '../../../shared/components/customer-search/customer-search.component';
 
 function emptyToUndefined(value: string | null | undefined): string | undefined {
   const trimmed = (value ?? '').trim();
@@ -39,7 +44,7 @@ function emptyToUndefined(value: string | null | undefined): string | undefined 
  */
 @Component({
   selector: 'app-lead-form',
-  imports: [FormsModule, ReactiveFormsModule, MatIconModule, MatProgressSpinnerModule],
+  imports: [FormsModule, ReactiveFormsModule, MatIconModule, MatProgressSpinnerModule, AutoCapitalizeDirective, CustomerSearchComponent],
   templateUrl: './lead-form.component.html',
   styleUrl: './lead-form.component.scss',
 })
@@ -71,7 +76,8 @@ export class LeadFormComponent implements OnChanges {
   protected readonly countries = signal<Country[]>([]);
   protected readonly states = signal<State[]>([]);
   protected readonly districts = signal<District[]>([]);
-  protected readonly customers = signal<Customer[]>([]);
+  /** The currently-selected customer, chosen via the Advanced Customer Search — never a full pre-loaded list, since tenants can have 1,000+ customers. */
+  protected readonly selectedCustomer = signal<Customer | null>(null);
   protected readonly divisions = signal<CustomerDivision[]>([]);
   protected readonly showAddDivision = signal(false);
   protected newDivisionCode = '';
@@ -112,22 +118,18 @@ export class LeadFormComponent implements OnChanges {
       next: (res) => { if (res.success) this.countries.set(res.data); },
       error: () => undefined,
     });
-    this.customerService.list({ pageSize: 200 }).subscribe({
-      next: (res) => { if (res.success) this.customers.set(res.data.items); },
-      error: () => undefined,
-    });
   }
 
   /** Cascading: picking a customer loads its divisions and clears whatever division was previously chosen. */
-  protected onCustomerChanged(): void {
-    const customerId = this.form.get('customerId')?.value as string;
-    this.form.patchValue({ divisionId: '' });
+  protected onCustomerChanged(customer: Customer | null): void {
+    this.selectedCustomer.set(customer);
+    this.form.patchValue({ customerId: customer?.id ?? '', divisionId: '' });
     this.showAddDivision.set(false);
-    if (!customerId) {
+    if (!customer) {
       this.divisions.set([]);
       return;
     }
-    this.divisionService.list({ customerId, isActive: true, pageSize: 200 }).subscribe({
+    this.divisionService.list({ customerId: customer.id, isActive: true, pageSize: 200 }).subscribe({
       next: (res) => { if (res.success) this.divisions.set(res.data.items); },
       error: () => undefined,
     });
@@ -194,10 +196,45 @@ export class LeadFormComponent implements OnChanges {
   }
   protected readonly formError = signal<string | null>(null);
 
+  protected readonly customerCategories = CUSTOMER_CATEGORIES;
+
+  private static readonly CUSTOMER_CATEGORY_LABELS: Record<CustomerCategory, string> = {
+    NEW_CUSTOMER: 'New Customer',
+    EX_CUSTOMER: 'Ex-Customer',
+    REPEAT_LEAD: 'Repeat Lead',
+  };
+
+  protected customerCategoryLabel(value: CustomerCategory): string {
+    return LeadFormComponent.CUSTOMER_CATEGORY_LABELS[value];
+  }
+
+  /**
+   * Auto (locked, keeps whatever number the record already has) vs Manual
+   * (editable, checked live for duplicates). Editing an existing lead always
+   * starts on Manual with its current number shown, since that number
+   * already exists — switching back to Auto here does not renumber the
+   * lead, it just re-locks the field (see `setNumberType`).
+   */
+  protected readonly numberType = signal<'AUTO' | 'MANUAL'>('AUTO');
+
+  protected setNumberType(type: 'AUTO' | 'MANUAL'): void {
+    this.numberType.set(type);
+    const control = this.form.get('leadNumber');
+    if (!control) return;
+    if (type === 'AUTO') control.disable();
+    else control.enable();
+  }
+
   protected readonly form = this.fb.group({
     leadName: [''],
     companyName: [''],
+    leadNumber: [
+      { value: '', disabled: true },
+      [],
+      [uniqueNumberValidator((v) => this.leadService.checkNumber(v, this.lead?.id), 'Lead number')],
+    ],
     customerId: [''],
+    customerCategory: [''],
     divisionId: [''],
     contactPerson: [''],
     email: [''],
@@ -264,11 +301,32 @@ export class LeadFormComponent implements OnChanges {
   }
 
   private runSubmit(confirmDuplicate: boolean): void {
+    if (this.numberType() === 'MANUAL' && !this.form.get('leadNumber')?.value?.trim()) {
+      this.toast.error('Enter a Lead No., or switch to Auto Number.');
+      return;
+    }
+    if (this.form.get('leadNumber')?.pending) {
+      this.toast.error('Still checking the Lead No. — try again in a moment.');
+      return;
+    }
+    if (this.hasError('leadNumber')) {
+      this.toast.error(this.error('leadNumber')!);
+      return;
+    }
+
     const raw = this.form.getRawValue();
     const payload: CreateLeadInput = {
       leadName: (raw.leadName ?? '').trim(),
+      // Only sent when Manual — Auto means "leave the existing number alone",
+      // the same convention the backend's `updateLead` treats a blank as.
+      leadNumber: this.numberType() === 'MANUAL' ? emptyToUndefined(raw.leadNumber) : undefined,
       companyName: emptyToUndefined(raw.companyName),
       customerId: emptyToUndefined(raw.customerId),
+      // Typed as required (the schema rejects an empty selection with a
+      // "Customer Type is required" message via `zodValidate` below) — an
+      // unselected '' is cast through rather than typed `| undefined` so
+      // this object literal still satisfies `CreateLeadInput`.
+      customerCategory: (raw.customerCategory || '') as CustomerCategory,
       divisionId: emptyToUndefined(raw.divisionId),
       contactPerson: emptyToUndefined(raw.contactPerson),
       email: raw.email ?? '',
@@ -375,10 +433,16 @@ export class LeadFormComponent implements OnChanges {
   }
 
   private patchFromLead(lead: Lead): void {
+    // Editing always starts on Manual — the lead already has a real number,
+    // there is nothing to "auto-generate" here, only whether the user is
+    // allowed to change it right now.
+    this.setNumberType('MANUAL');
     this.form.patchValue({
       leadName: lead.leadName,
+      leadNumber: lead.leadNumber,
       companyName: lead.companyName ?? '',
       customerId: lead.customerId ?? '',
+      customerCategory: lead.customerCategory ?? '',
       divisionId: lead.divisionId ?? '',
       contactPerson: lead.contactPerson ?? '',
       email: lead.email ?? '',
@@ -425,9 +489,14 @@ export class LeadFormComponent implements OnChanges {
 
     this.divisions.set([]);
     this.showAddDivision.set(false);
+    this.selectedCustomer.set(null);
     if (lead.customerId) {
       this.divisionService.list({ customerId: lead.customerId, isActive: true, pageSize: 200 }).subscribe({
         next: (res) => { if (res.success) this.divisions.set(res.data.items); },
+        error: () => undefined,
+      });
+      this.customerService.get(lead.customerId).subscribe({
+        next: (res) => { if (res.success) this.selectedCustomer.set(res.data); },
         error: () => undefined,
       });
     }

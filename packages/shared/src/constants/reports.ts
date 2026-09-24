@@ -17,11 +17,22 @@ export const REPORT_FILTERS = [
   'customerId',
   'divisionId',
   'behaviour',
+  // Sales
+  'salesTeamId',
   // Marketing
   'campaignId',
   'channelId',
   'campaignTypeId',
   'consentChannel',
+  // HRMS and Payroll. A payroll statement is addressed by its run, or by the
+  // year and month when somebody is asking for a period rather than a document.
+  'employeeId',
+  'departmentId',
+  'branchId',
+  'leaveTypeId',
+  'payrollRunId',
+  'year',
+  'month',
 ] as const;
 export type ReportFilterKey = (typeof REPORT_FILTERS)[number];
 
@@ -48,5 +59,14 @@ export interface ReportDefinition {
   note?: string;
 }
 
-export const REPORT_GROUPS = ['CRM', 'MARKETING', 'PURCHASE', 'INVENTORY'] as const;
+/**
+ * PAYROLL covers the statutory statements and the salary register — kept apart
+ * from HRMS because they are read by different people for different reasons,
+ * and because a payroll statement is always about a period that has closed.
+ *
+ * COMMERCIAL covers the proposal/quotation-revision/negotiation reports —
+ * kept apart from SALES because they answer a different question: SALES
+ * reports what was sold, COMMERCIAL reports how the price was arrived at.
+ */
+export const REPORT_GROUPS = ['CRM', 'MARKETING', 'SALES', 'COMMERCIAL', 'PURCHASE', 'INVENTORY', 'HRMS', 'PAYROLL'] as const;
 export type ReportGroup = (typeof REPORT_GROUPS)[number];

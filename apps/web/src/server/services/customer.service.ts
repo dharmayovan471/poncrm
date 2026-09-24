@@ -14,19 +14,22 @@ import {
   contacts,
   currencies,
   customerBankDetails,
+  customerOrigins,
   customers,
+  customerSectors,
   customerTypes,
   db,
   industries,
   leads,
+  opportunities,
   paymentTermsMaster,
+  priceLists,
   territories,
   users,
 } from '../db';
 import { ConflictError, NotFoundError, isUniqueViolation } from '@/lib/http';
 import { allocateDocumentNumber } from './document-numbering.service';
 import { assertDivisionBelongsToCustomer } from './customer-division.service';
-import { resolveStatusByBehaviour } from './crm-resolver.service';
 
 function notDeleted() {
   return isNull(customers.deletedAt);
@@ -40,11 +43,13 @@ function notDeleted() {
  * another company's territory to this customer.
  */
 async function assertCustomerMastersBelongToTenant(tenantId: string, input: Partial<CreateCustomerInput>) {
-  type MasterTable = typeof customerTypes | typeof industries | typeof territories;
+  type MasterTable = typeof customerTypes | typeof industries | typeof territories | typeof customerOrigins | typeof customerSectors;
   const checks: Array<[string | undefined, MasterTable, string]> = [
     [input.customerTypeId, customerTypes, 'customer type'],
     [input.industryId, industries, 'industry'],
     [input.territoryId, territories, 'territory'],
+    [input.originId, customerOrigins, 'customer origin'],
+    [input.sectorId, customerSectors, 'customer sector'],
   ];
   for (const [id, table, label] of checks) {
     if (!id) continue;
@@ -86,6 +91,18 @@ async function assertCustomerMastersBelongToTenant(tenantId: string, input: Part
       .limit(1);
     if (!row) throw new NotFoundError('User');
   }
+  if (input.priceListId) {
+    // An inactive list is rejected here rather than silently accepted: assigning
+    // one would leave the customer resolving to standard prices with nothing on
+    // screen explaining why their agreed list is being ignored.
+    const [row] = await db
+      .select({ id: priceLists.id, isActive: priceLists.isActive })
+      .from(priceLists)
+      .where(and(eq(priceLists.id, input.priceListId), eq(priceLists.tenantId, tenantId), isNull(priceLists.deletedAt)))
+      .limit(1);
+    if (!row) throw new ConflictError('That price list does not exist');
+    if (!row.isActive) throw new ConflictError('That price list is inactive and cannot be assigned');
+  }
 }
 
 /** An existing account with the same email, mobile or name. */
@@ -104,6 +121,13 @@ export async function findDuplicateCustomer(tenantId: string, input: { email?: s
   return row ?? null;
 }
 
+/** Powers both the live "is this code taken?" check and the create/update duplicate guard. `excludeId` lets an edit check against every *other* customer. */
+export async function findCustomerByCode(tenantId: string, customerCode: string, excludeId?: string) {
+  const conditions = [eq(customers.tenantId, tenantId), notDeleted(), eq(customers.customerCode, customerCode)];
+  if (excludeId) conditions.push(ne(customers.id, excludeId));
+  return db.query.customers.findFirst({ where: and(...conditions) });
+}
+
 export async function listCustomers(tenantId: string, query: CustomerListQuery) {
   const conditions: SQL[] = [eq(customers.tenantId, tenantId), notDeleted()];
   if (query.search) {
@@ -111,6 +135,7 @@ export async function listCustomers(tenantId: string, query: CustomerListQuery) 
       or(
         ilike(customers.customerName, `%${query.search}%`),
         ilike(customers.customerCode, `%${query.search}%`),
+        ilike(customers.shortCode, `%${query.search}%`),
         ilike(customers.email, `%${query.search}%`),
         ilike(customers.mobile, `%${query.search}%`),
       )!,
@@ -137,6 +162,8 @@ export async function listCustomers(tenantId: string, query: CustomerListQuery) 
         customer: customers,
         customerTypeName: customerTypes.name,
         industryName: industries.name,
+        originName: customerOrigins.name,
+        sectorName: customerSectors.name,
         territoryName: territories.name,
         currencyCode: currencies.code,
         // Counted here so the list does not fire one request per row.
@@ -145,6 +172,8 @@ export async function listCustomers(tenantId: string, query: CustomerListQuery) 
       .from(customers)
       .leftJoin(customerTypes, eq(customerTypes.id, customers.customerTypeId))
       .leftJoin(industries, eq(industries.id, customers.industryId))
+      .leftJoin(customerOrigins, eq(customerOrigins.id, customers.originId))
+      .leftJoin(customerSectors, eq(customerSectors.id, customers.sectorId))
       .leftJoin(territories, eq(territories.id, customers.territoryId))
       .leftJoin(currencies, eq(currencies.id, customers.currencyId))
       .where(where)
@@ -165,15 +194,23 @@ export async function getCustomerById(tenantId: string, id: string) {
       customer: customers,
       customerTypeName: customerTypes.name,
       industryName: industries.name,
+      originName: customerOrigins.name,
+      sectorName: customerSectors.name,
       territoryName: territories.name,
       currencyCode: currencies.code,
       paymentTermName: paymentTermsMaster.name,
       paymentTermDays: paymentTermsMaster.days,
+      /** Named so the detail screen can say which list prices this account, not just hold its id. */
+      priceListName: priceLists.name,
+      priceListCode: priceLists.code,
     })
     .from(customers)
     .leftJoin(customerTypes, eq(customerTypes.id, customers.customerTypeId))
     .leftJoin(industries, eq(industries.id, customers.industryId))
+    .leftJoin(customerOrigins, eq(customerOrigins.id, customers.originId))
+    .leftJoin(customerSectors, eq(customerSectors.id, customers.sectorId))
     .leftJoin(territories, eq(territories.id, customers.territoryId))
+    .leftJoin(priceLists, eq(priceLists.id, customers.priceListId))
     .leftJoin(currencies, eq(currencies.id, customers.currencyId))
     .leftJoin(paymentTermsMaster, eq(paymentTermsMaster.id, customers.paymentTermId))
     .where(and(eq(customers.id, id), eq(customers.tenantId, tenantId), notDeleted()))
@@ -208,7 +245,7 @@ export async function createCustomer(tenantId: string, input: CreateCustomerInpu
     const customerCode = input.customerCode?.trim() || (await allocateDocumentNumber(tx, tenantId, 'CUSTOMER'));
     const shortCode = input.shortCode?.trim() || undefined;
 
-    const { confirmDuplicate: _ignored, creditLimit, email, latitude, longitude, factoryLatitude, factoryLongitude, ...rest } = input;
+    const { confirmDuplicate: _ignored, creditLimit, email, latitude, longitude, factoryLatitude, factoryLongitude, priceListId, ...rest } = input;
     try {
       const [customer] = await tx
         .insert(customers)
@@ -218,6 +255,7 @@ export async function createCustomer(tenantId: string, input: CreateCustomerInpu
           customerCode,
           shortCode,
           email: email || undefined,
+          priceListId: priceListId || undefined,
           creditLimit: creditLimit === undefined ? undefined : creditLimit.toFixed(2),
           latitude: latitude === undefined ? undefined : latitude.toFixed(7),
           longitude: longitude === undefined ? undefined : longitude.toFixed(7),
@@ -273,13 +311,18 @@ export async function updateCustomer(tenantId: string, id: string, input: Update
   const existing = await getCustomerById(tenantId, id);
   await assertCustomerMastersBelongToTenant(tenantId, input);
 
-  const { creditLimit, email, latitude, longitude, factoryLatitude, factoryLongitude, ...rest } = input;
+  const { creditLimit, email, latitude, longitude, factoryLatitude, factoryLongitude, priceListId, customerCode: rawCustomerCode, ...rest } = input;
+  // A blank string means "leave it alone" — same convention as every other
+  // optional text field here — it never clears an existing customer code.
+  const customerCode = rawCustomerCode?.trim() || undefined;
   try {
     const [updated] = await db
       .update(customers)
       .set({
         ...rest,
+        ...(customerCode ? { customerCode } : {}),
         ...(email === undefined ? {} : { email: email || null }),
+        ...(priceListId === undefined ? {} : { priceListId: priceListId || null }),
         ...(creditLimit === undefined ? {} : { creditLimit: creditLimit.toFixed(2) }),
         ...(latitude === undefined ? {} : { latitude: latitude.toFixed(7) }),
         ...(longitude === undefined ? {} : { longitude: longitude.toFixed(7) }),
@@ -293,7 +336,7 @@ export async function updateCustomer(tenantId: string, id: string, input: Update
 
     return { before: existing, after: updated! };
   } catch (error) {
-    throw conflictFromUniqueViolation(error, existing.customerCode, input.shortCode);
+    throw conflictFromUniqueViolation(error, customerCode ?? existing.customerCode, input.shortCode);
   }
 }
 
@@ -314,6 +357,7 @@ export async function listContacts(tenantId: string, query: ContactListQuery) {
   const conditions: SQL[] = [eq(contacts.tenantId, tenantId), isNull(contacts.deletedAt)];
   if (query.customerId) conditions.push(eq(contacts.customerId, query.customerId));
   if (query.leadId) conditions.push(eq(contacts.leadId, query.leadId));
+  if (query.opportunityId) conditions.push(eq(contacts.opportunityId, query.opportunityId));
   if (query.divisionId) conditions.push(eq(contacts.divisionId, query.divisionId));
   if (query.contactRole) conditions.push(eq(contacts.contactRole, query.contactRole));
   if (query.isActive !== undefined) conditions.push(eq(contacts.isActive, query.isActive));
@@ -361,7 +405,7 @@ export async function getContactById(tenantId: string, id: string) {
   return row;
 }
 
-type ContactParent = { customerId?: string | null; leadId?: string | null; divisionId?: string | null };
+type ContactParent = { customerId?: string | null; leadId?: string | null; opportunityId?: string | null; divisionId?: string | null };
 
 /**
  * The `eq()` for whichever parent is set — a contact belongs to exactly one
@@ -372,12 +416,19 @@ type ContactParent = { customerId?: string | null; leadId?: string | null; divis
  */
 function parentCondition(parent: ContactParent): SQL {
   if (parent.divisionId) return eq(contacts.divisionId, parent.divisionId);
-  return parent.customerId ? eq(contacts.customerId, parent.customerId) : eq(contacts.leadId, parent.leadId!);
+  if (parent.customerId) return eq(contacts.customerId, parent.customerId);
+  if (parent.opportunityId) return eq(contacts.opportunityId, parent.opportunityId);
+  return eq(contacts.leadId, parent.leadId!);
 }
 
 async function assertContactParentBelongsToTenant(tenantId: string, parent: ContactParent) {
   if (parent.customerId) {
     await getCustomerById(tenantId, parent.customerId); // throws NotFoundError if missing/foreign
+  } else if (parent.opportunityId) {
+    const row = await db.query.opportunities.findFirst({
+      where: and(eq(opportunities.id, parent.opportunityId), eq(opportunities.tenantId, tenantId), isNull(opportunities.deletedAt)),
+    });
+    if (!row) throw new NotFoundError('Opportunity');
   } else {
     const row = await db.query.leads.findFirst({ where: and(eq(leads.id, parent.leadId!), eq(leads.tenantId, tenantId), isNull(leads.deletedAt)) });
     if (!row) throw new NotFoundError('Lead');
@@ -398,7 +449,7 @@ async function demoteOtherPrimaries(
 }
 
 export async function createContact(tenantId: string, input: CreateContactInput, createdBy: string) {
-  const parent: ContactParent = { customerId: input.customerId, leadId: input.leadId, divisionId: input.divisionId };
+  const parent: ContactParent = { customerId: input.customerId, leadId: input.leadId, opportunityId: input.opportunityId, divisionId: input.divisionId };
   // Confirms the parent is this tenant's before attaching a person to it.
   await assertContactParentBelongsToTenant(tenantId, parent);
 
@@ -438,7 +489,7 @@ export async function createContact(tenantId: string, input: CreateContactInput,
 
 export async function updateContact(tenantId: string, id: string, input: UpdateContactInput, updatedBy: string) {
   const existing = await getContactById(tenantId, id);
-  const parent: ContactParent = { customerId: existing.customerId, leadId: existing.leadId, divisionId: existing.divisionId };
+  const parent: ContactParent = { customerId: existing.customerId, leadId: existing.leadId, opportunityId: existing.opportunityId, divisionId: existing.divisionId };
 
   return db.transaction(async (tx) => {
     if (input.isPrimary === true) await demoteOtherPrimaries(tx, tenantId, parent, id);
@@ -524,13 +575,6 @@ export async function convertLeadToCustomer(
     throw new ConflictError(`This lead has already been converted to customer ${already.customerCode}`);
   }
 
-  // The lead must actually be won; converting an open lead would report
-  // revenue against a deal nobody has closed.
-  const convertedStatus = await resolveStatusByBehaviour(tenantId, 'CONVERTED');
-  if (lead.leadStatusId !== convertedStatus.id) {
-    throw new ConflictError('Only a converted lead can become a customer. Convert the lead first.');
-  }
-
   return db.transaction(async (tx) => {
     const customerCode = input.customerCode?.trim() || (await allocateDocumentNumber(tx, tenantId, 'CUSTOMER'));
 
@@ -578,7 +622,17 @@ export async function convertLeadToCustomer(
         .returning();
     }
 
-    return { customer, contact, lead };
+    // Link the new account back onto the lead it came from - without this,
+    // the lead has no way to know a customer now exists for it (the reverse
+    // FK on `customers.convertedFromLeadId` alone isn't enough for callers
+    // that only look at the lead, e.g. the convert-to-opportunity gate).
+    const [updatedLead] = await tx
+      .update(leads)
+      .set({ customerId: customer.id })
+      .where(eq(leads.id, leadId))
+      .returning();
+
+    return { customer, contact, lead: updatedLead ?? lead };
   });
 }
 

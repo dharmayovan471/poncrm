@@ -1,0 +1,122 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'Sales' }, { label: 'Price Lists' }]" />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Price Lists</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">
+        Named sets of rates. A customer's own list wins; the default list applies to everyone else.
+      </p>
+    </div>
+    <button class="btn-primary" type="button" (click)="createPriceList()">
+      <mat-icon>add</mat-icon>
+      New Price List
+    </button>
+  </div>
+
+  <div class="theme-card flex flex-col gap-3 bg-white p-4 dark:bg-gray-900 lg:flex-row lg:items-center lg:justify-between">
+    <label class="form-field-icon w-full lg:w-80">
+      <mat-icon>search</mat-icon>
+      <input
+        type="search"
+        class="form-input"
+        placeholder="Search by name or code..."
+        [value]="searchTerm()"
+        (input)="onSearchInput($any($event.target).value)"
+      />
+    </label>
+
+    <select
+      class="form-select form-select-sm w-auto"
+      aria-label="Filter by status"
+      [value]="isActive()"
+      (change)="isActive.set($any($event.target).value); onFilterChange()"
+    >
+      <option value="">Status: All</option>
+      <option value="true">Active</option>
+      <option value="false">Inactive</option>
+    </select>
+  </div>
+
+  <app-data-table
+    [columns]="columns"
+    [rows]="rows()"
+    [loading]="loading()"
+    [total]="total()"
+    [page]="page()"
+    [pageSize]="pageSize()"
+    [rowClickable]="true"
+    emptyIcon="sell"
+    emptyMessage="No price lists yet. Create one to price a group of customers together."
+    (pageChange)="onPageChange($event)"
+    (rowClick)="onRowClick($event)"
+  >
+    <ng-template appDataTableCell="code" let-row>
+      <span class="font-mono text-xs text-gray-600 dark:text-gray-400">{{ row.code }}</span>
+    </ng-template>
+
+    <ng-template appDataTableCell="name" let-row>
+      <div class="flex items-center gap-2">
+        <span class="font-medium text-gray-900 dark:text-gray-100">{{ row.name }}</span>
+        @if (row.isDefault) {
+          <span
+            class="rounded bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-950 dark:text-blue-300"
+            matTooltip="Applies to every customer with no list of their own"
+          >
+            Default
+          </span>
+        }
+      </div>
+      @if (row.currencyCode) {
+        <span class="text-xs text-gray-500 dark:text-gray-400">{{ row.currencyCode }}</span>
+      }
+    </ng-template>
+
+    <ng-template appDataTableCell="validity" let-row>
+      <span class="text-sm text-gray-600 dark:text-gray-400">{{ validityLabel(row) }}</span>
+    </ng-template>
+
+    <ng-template appDataTableCell="itemCount" let-row>
+      <span class="tabular-nums">{{ row.itemCount }}</span>
+    </ng-template>
+
+    <ng-template appDataTableCell="customerCount" let-row>
+      <span class="tabular-nums">{{ row.customerCount }}</span>
+    </ng-template>
+
+    <ng-template appDataTableCell="isActive" let-row>
+      @if (row.isActive) {
+        <span class="rounded bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700 dark:bg-green-950 dark:text-green-300">
+          Active
+        </span>
+      } @else {
+        <span class="rounded bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-400">
+          Inactive
+        </span>
+      }
+    </ng-template>
+
+    <ng-template appDataTableCell="actions" let-row>
+      <div class="flex items-center justify-end gap-1">
+        <button
+          type="button"
+          class="flex h-7 w-7 items-center justify-center rounded text-gray-400 hover:bg-gray-100 hover:text-accent dark:hover:bg-gray-800"
+          matTooltip="Edit price list"
+          aria-label="Edit price list"
+          (click)="editPriceList($event, row)"
+        >
+          <mat-icon class="text-[16px]">edit</mat-icon>
+        </button>
+        <button
+          type="button"
+          class="flex h-7 w-7 items-center justify-center rounded text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-gray-800 dark:hover:text-red-400"
+          matTooltip="Delete price list"
+          aria-label="Delete price list"
+          (click)="deletePriceList($event, row)"
+        >
+          <mat-icon class="text-[16px]">delete</mat-icon>
+        </button>
+      </div>
+    </ng-template>
+  </app-data-table>
+</div>

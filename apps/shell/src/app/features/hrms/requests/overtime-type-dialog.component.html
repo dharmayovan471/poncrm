@@ -1,0 +1,92 @@
+<h2 mat-dialog-title>{{ data.type ? 'Edit overtime type' : 'New overtime type' }}</h2>
+
+<mat-dialog-content>
+  @if (errorMessage()) {
+    <div class="mb-4 rounded border-l-4 border-red-500 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-900/20 dark:text-red-200">
+      {{ errorMessage() }}
+    </div>
+  }
+
+  @if (data.type) {
+    <div class="mb-4 rounded border-l-4 border-blue-500 bg-blue-50 p-3 text-sm text-blue-800 dark:bg-blue-900/20 dark:text-blue-200">
+      Claims already approved keep the rate they were approved at. This changes what future claims are worth.
+    </div>
+  }
+
+  <div class="flex flex-col gap-4">
+    <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+      <label class="form-field">
+        <span class="form-label">Code <span class="form-required">*</span></span>
+        <input class="form-input" type="text" name="code" placeholder="OT-NORMAL" [ngModel]="code()" (ngModelChange)="code.set($event)" />
+      </label>
+      <label class="form-field md:col-span-2">
+        <span class="form-label">Name <span class="form-required">*</span></span>
+        <input class="form-input" type="text" name="name" placeholder="Normal Overtime" [ngModel]="name()" (ngModelChange)="name.set($event)" />
+      </label>
+    </div>
+
+    <label class="form-field">
+      <span class="form-label">Description</span>
+      <input class="form-input" type="text" name="description" placeholder="e.g. Weekdays beyond the scheduled shift" [ngModel]="description()" (ngModelChange)="description.set($event)" />
+    </label>
+
+    <label class="form-field">
+      <span class="form-label">How it is paid <span class="form-required">*</span></span>
+      <select class="form-select" name="calculationBasis" [ngModel]="calculationBasis()" (ngModelChange)="calculationBasis.set($event)">
+        @for (b of bases; track b) {
+          <option [value]="b">{{ basisLabel(b) }}</option>
+        }
+      </select>
+    </label>
+
+    <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+      @if (isMultiplier()) {
+        <label class="form-field">
+          <span class="form-label">Multiplier <span class="form-required">*</span></span>
+          <input class="form-input" type="number" min="0" step="0.25" name="multiplier" [ngModel]="multiplier()" (ngModelChange)="multiplier.set($event)" />
+          <span class="form-helper">e.g. 2 pays double the hourly rate</span>
+        </label>
+      } @else {
+        <label class="form-field">
+          <span class="form-label">Amount per hour <span class="form-required">*</span></span>
+          <input class="form-input" type="number" min="0" step="1" name="flatRatePerHour" [ngModel]="flatRatePerHour()" (ngModelChange)="flatRatePerHour.set($event)" />
+          <span class="form-helper">Paid regardless of the employee's salary</span>
+        </label>
+      }
+
+      <label class="form-field">
+        <span class="form-label">Daily cap (minutes)</span>
+        <input class="form-input" type="number" min="0" step="30" name="maxMinutesPerDay" [ngModel]="maxMinutesPerDay()" (ngModelChange)="maxMinutesPerDay.set($event)" />
+        <span class="form-helper">0 means no cap</span>
+      </label>
+    </div>
+
+    @if (flatRateNote(); as note) {
+      <div class="rounded border-l-4 border-amber-500 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-900/20 dark:text-amber-100">
+        {{ note }}
+      </div>
+    }
+
+    <div class="flex flex-wrap gap-6">
+      <label class="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="isDefault" [ngModel]="isDefault()" (ngModelChange)="isDefault.set($event)" />
+        <span>
+          Default type
+          <span class="block text-xs text-gray-500 dark:text-gray-400">Pre-selected when a claim is raised</span>
+        </span>
+      </label>
+      <label class="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="isActive" [ngModel]="isActive()" (ngModelChange)="isActive.set($event)" />
+        <span>Active</span>
+      </label>
+    </div>
+  </div>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button type="button" class="btn-tertiary" (click)="cancel()" [disabled]="saving()">Cancel</button>
+  <button type="button" class="btn-primary" (click)="save()" [disabled]="!valid() || saving()">
+    @if (saving()) { <mat-spinner diameter="18" /> }
+    {{ data.type ? 'Save' : 'Create' }}
+  </button>
+</mat-dialog-actions>

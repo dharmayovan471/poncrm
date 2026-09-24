@@ -14,6 +14,8 @@ export interface MasterTypeConfig {
   shape: MasterShape;
   supportsParent?: boolean;
   supportsRate?: boolean;
+  /** Employment statuses only — the enum the application branches on, alongside the tenant-editable label. */
+  supportsBehaviour?: boolean;
   viewPermission: PermissionCode;
   managePermission: PermissionCode;
 }
@@ -38,6 +40,8 @@ export const MASTER_REGISTRY = [
   { type: 'lead-temperatures', label: 'Lead Temperature', module: 'crm', shape: 'system', viewPermission: PERMISSIONS.CRM_MASTER_VIEW, managePermission: PERMISSIONS.CRM_MASTER_MANAGE },
   { type: 'customer-types', label: 'Customer Type', module: 'crm', shape: 'system', viewPermission: PERMISSIONS.CRM_MASTER_VIEW, managePermission: PERMISSIONS.CRM_MASTER_MANAGE },
   { type: 'industries', label: 'Industry', module: 'crm', shape: 'system', viewPermission: PERMISSIONS.CRM_MASTER_VIEW, managePermission: PERMISSIONS.CRM_MASTER_MANAGE },
+  { type: 'customer-origins', label: 'Customer Origin', module: 'crm', shape: 'system', viewPermission: PERMISSIONS.CRM_MASTER_VIEW, managePermission: PERMISSIONS.CRM_MASTER_MANAGE },
+  { type: 'customer-sectors', label: 'Customer Sector', module: 'crm', shape: 'system', viewPermission: PERMISSIONS.CRM_MASTER_VIEW, managePermission: PERMISSIONS.CRM_MASTER_MANAGE },
   { type: 'activity-types', label: 'Activity Type', module: 'crm', shape: 'system', viewPermission: PERMISSIONS.CRM_MASTER_VIEW, managePermission: PERMISSIONS.CRM_MASTER_MANAGE },
   { type: 'lost-reasons', label: 'Opportunity Lost/Won Reason', module: 'crm', shape: 'system', viewPermission: PERMISSIONS.CRM_MASTER_VIEW, managePermission: PERMISSIONS.CRM_MASTER_MANAGE },
   { type: 'product-types', label: 'Requirement Type', module: 'crm', shape: 'system', viewPermission: PERMISSIONS.CRM_MASTER_VIEW, managePermission: PERMISSIONS.CRM_MASTER_MANAGE },
@@ -83,9 +87,15 @@ export const MASTER_REGISTRY = [
   { type: 'employee-categories', label: 'Employee Category', module: 'hrms', shape: 'system', viewPermission: PERMISSIONS.HRMS_MASTER_VIEW, managePermission: PERMISSIONS.HRMS_MASTER_MANAGE },
   { type: 'designations', label: 'Designation', module: 'hrms', shape: 'system', viewPermission: PERMISSIONS.HRMS_MASTER_VIEW, managePermission: PERMISSIONS.HRMS_MASTER_MANAGE },
   { type: 'grades', label: 'Grade', module: 'hrms', shape: 'system', viewPermission: PERMISSIONS.HRMS_MASTER_VIEW, managePermission: PERMISSIONS.HRMS_MASTER_MANAGE },
-  { type: 'employment-statuses', label: 'Employment Status', module: 'hrms', shape: 'system', viewPermission: PERMISSIONS.HRMS_MASTER_VIEW, managePermission: PERMISSIONS.HRMS_MASTER_MANAGE },
+  { type: 'employment-statuses', label: 'Employment Status', module: 'hrms', shape: 'system', supportsBehaviour: true, viewPermission: PERMISSIONS.HRMS_MASTER_VIEW, managePermission: PERMISSIONS.HRMS_MASTER_MANAGE },
   { type: 'joining-types', label: 'Joining Type', module: 'hrms', shape: 'system', viewPermission: PERMISSIONS.HRMS_MASTER_VIEW, managePermission: PERMISSIONS.HRMS_MASTER_MANAGE },
-  { type: 'shifts', label: 'Shift', module: 'hrms', shape: 'system', viewPermission: PERMISSIONS.HRMS_MASTER_VIEW, managePermission: PERMISSIONS.HRMS_MASTER_MANAGE },
+  /*
+   * Shift is deliberately absent. It stopped being a simple master when it
+   * gained timings, grace periods and a weekly-off pattern (§25) — per this
+   * file's own rule, a master that complex keeps its own screen at
+   * /hrms/shifts rather than being re-implemented in the generic drawer, which
+   * would only ever edit its name and silently leave the timings behind.
+   */
   { type: 'leave-types', label: 'Leave Type', module: 'hrms', shape: 'system', viewPermission: PERMISSIONS.HRMS_MASTER_VIEW, managePermission: PERMISSIONS.HRMS_MASTER_MANAGE },
   { type: 'leave-reasons', label: 'Leave Reason', module: 'hrms', shape: 'system', viewPermission: PERMISSIONS.HRMS_MASTER_VIEW, managePermission: PERMISSIONS.HRMS_MASTER_MANAGE },
   { type: 'attendance-statuses', label: 'Attendance Status', module: 'hrms', shape: 'system', viewPermission: PERMISSIONS.HRMS_MASTER_VIEW, managePermission: PERMISSIONS.HRMS_MASTER_MANAGE },

@@ -50,6 +50,17 @@
             </div>
           }
 
+          @if (hasBehaviour) {
+            <div>
+              <label class="form-label" for="masterBehaviour">Behaviour</label>
+              <select id="masterBehaviour" class="form-select" formControlName="behaviour">
+                @for (option of behaviours; track option) {
+                  <option [value]="option">{{ option }}</option>
+                }
+              </select>
+              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">What the app branches on. Name the status whatever you like; only one marked EXITED closes an employee off the payroll.</p>
+            </div>
+          }
           @if (hasRate) {
             <div>
               <label class="form-label" for="masterRate">Rate %</label>
@@ -60,7 +71,7 @@
             </div>
           }
 
-          <div [class.md:col-span-2]="!hasParent && !hasRate">
+          <div [class.md:col-span-2]="!hasParent && !hasRate && !hasBehaviour">
             <label class="form-label" for="masterDescription">Description</label>
             <input id="masterDescription" class="form-input" formControlName="description" />
           </div>
@@ -101,6 +112,7 @@
     </ng-template>
     <ng-template appDataTableCell="parentId" let-row>{{ parentName(row.parentId) }}</ng-template>
     <ng-template appDataTableCell="ratePercent" let-row>{{ row.ratePercent ?? '—' }}</ng-template>
+    <ng-template appDataTableCell="behaviour" let-row>{{ row.behaviour ?? '—' }}</ng-template>
     <ng-template appDataTableCell="isActive" let-row>
       @if (row.isActive) {
         <span class="rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-700 dark:bg-green-900/40 dark:text-green-300">Active</span>

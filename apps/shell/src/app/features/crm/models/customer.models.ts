@@ -12,6 +12,8 @@ export interface Customer {
   shortCode: string | null;
   customerTypeId: string | null;
   industryId: string | null;
+  originId: string | null;
+  sectorId: string | null;
   companyName: string | null;
 
   email: string | null;
@@ -59,6 +61,8 @@ export interface Customer {
   paymentTermId: string | null;
   currencyId: string | null;
   creditLimit: Numeric | null;
+  /** The price list this account buys on; null means the tenant's default list. */
+  priceListId: string | null;
 
   status: CustomerStatus;
   remarks: string | null;
@@ -69,10 +73,14 @@ export interface Customer {
   // Resolved server-side so lists need no second request.
   customerTypeName?: string | null;
   industryName?: string | null;
+  originName?: string | null;
+  sectorName?: string | null;
   territoryName?: string | null;
   currencyCode?: string | null;
   paymentTermName?: string | null;
   paymentTermDays?: number | null;
+  priceListName?: string | null;
+  priceListCode?: string | null;
   contactCount?: number;
 }
 
@@ -150,4 +158,6 @@ export interface CustomerDivision {
 export interface CustomerDivisionSummary extends CustomerDivision {
   leadCount: number;
   opportunityCount: number;
+  /** How many contacts are held under this division — a division may have any number. */
+  contactCount: number;
 }

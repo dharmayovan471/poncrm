@@ -3,6 +3,40 @@
     <mat-progress-bar mode="indeterminate" class="absolute top-0 left-0 right-0 z-10" />
   }
 
+  @if (showToolbar) {
+    <div class="flex items-center justify-end gap-1">
+      <button type="button" class="table-tool" [disabled]="loading" (click)="refresh.emit()" aria-label="Refresh" matTooltip="Refresh">
+        <mat-icon class="text-[18px]">refresh</mat-icon>
+      </button>
+
+      @if (exportable) {
+        <button type="button" class="table-tool" [disabled]="rows.length === 0" (click)="exportCsv()" aria-label="Export CSV" matTooltip="Export this page as CSV">
+          <mat-icon class="text-[18px]">download</mat-icon>
+        </button>
+      }
+
+      @if (columnChooser) {
+        <button type="button" class="table-tool" [matMenuTriggerFor]="colMenu" aria-label="Choose columns" matTooltip="Columns">
+          <mat-icon class="text-[18px]">view_column</mat-icon>
+        </button>
+        <mat-menu #colMenu="matMenu" class="column-menu">
+          <div class="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-gray-400">Columns</div>
+          @for (column of columns; track column.key) {
+            <button
+              mat-menu-item
+              type="button"
+              [disabled]="column.locked"
+              (click)="toggleColumn(column); $event.stopPropagation()"
+            >
+              <mat-icon class="text-[18px]">{{ isColumnVisible(column) ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>
+              <span>{{ column.label }}</span>
+            </button>
+          }
+        </mat-menu>
+      }
+    </div>
+  }
+
   <div class="theme-card overflow-x-auto bg-white dark:bg-gray-900">
     @if (loading && rows.length === 0) {
       <!-- Gears over the skeleton: the skeleton alone conveys "something is
@@ -39,16 +73,17 @@
           </ng-container>
         }
 
-        @for (column of columns; track column.key) {
+        @for (column of visibleColumns; track column.key) {
           <ng-container [matColumnDef]="column.key">
-            <th mat-header-cell *matHeaderCellDef>
+            <th mat-header-cell *matHeaderCellDef [class]="alignClass(column)">
               @if (column.sortable) {
                 <span mat-sort-header [id]="column.key">{{ column.label }}</span>
               } @else {
                 {{ column.label }}
               }
             </th>
-            <td mat-cell *matCellDef="let row">
+            <!-- Numeric columns get tabular figures so digits line up down the column. -->
+            <td mat-cell *matCellDef="let row" [class]="alignClass(column)" [class.tabular-nums]="column.align === 'right'">
               @if (templateFor(column.key); as tpl) {
                 <ng-container *ngTemplateOutlet="tpl; context: { $implicit: row }" />
               } @else {

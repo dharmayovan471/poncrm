@@ -35,12 +35,13 @@ import { PermissionService } from '../../../core/auth/permission.service';
 import { AiScoreCellComponent } from '../../ai/shared/ai-score-cell.component';
 import { AiService } from '../../ai/services/ai.service';
 import type { AiPrediction } from '../../ai/models/ai.models';
-import { PERMISSIONS, LEAD_PRIORITIES, type LeadPriority } from '@pon/shared';
+import { PERMISSIONS, type CustomerCategory } from '@pon/shared';
 import type { TenantUserListItem } from '../../settings/models/tenant-user.models';
 import { TenantUserService } from '../../settings/services/tenant-user.service';
 import type { Lead, LeadDashboardSummary } from '../models/lead.models';
 import type { LeadListFilters } from '../services/lead.service';
 import { LeadService } from '../services/lead.service';
+import { CustomerSearchComponent } from '../../../shared/components/customer-search/customer-search.component';
 
 type KpiKey = 'total' | 'new' | 'hot' | 'warm' | 'cold' | 'followUpsToday' | 'overdue' | 'converted' | 'lost';
 const KPI_KEYS: KpiKey[] = ['total', 'new', 'hot', 'warm', 'cold', 'followUpsToday', 'overdue', 'converted', 'lost'];
@@ -60,11 +61,52 @@ const QUICK_VIEWS: Array<{ key: QuickView; label: string; icon: string }> = [
 ];
 
 interface FilterChip {
-  key: 'leadStatusId' | 'leadTemperatureId' | 'priority' | 'leadSourceId' | 'industryId' | 'productId' | 'assignedTo' | 'customerId' | 'divisionId';
+  key:
+    | 'leadStatusId'
+    | 'leadStageId'
+    | 'leadTemperatureId'
+    | 'leadSourceId'
+    | 'industryId'
+    | 'productId'
+    | 'assignedTo'
+    | 'customerId'
+    | 'divisionId'
+    // Carried forward from a dashboard drill-down — see the signal
+    // declarations for why these have no dedicated manual controls yet.
+    | 'dateRange'
+    | 'companyName'
+    | 'customerTypeIds'
+    | 'customerStatus'
+    | 'divisionIds'
+    | 'contactPersonIds'
+    | 'assignedToIds'
+    | 'productTypeIds'
+    | 'requirementStatus'
+    | 'followUpStatus'
+    | 'followUpType'
+    | 'followUpAssignedTo'
+    | 'nextFollowUpDate'
+    | 'overdueFollowUpsOnly'
+    | 'followUpFilter'
+    | 'customerCategory';
   label: string;
 }
 
-const PRIORITY_LABELS: Record<LeadPriority, string> = { HIGH: 'High', MEDIUM: 'Medium', LOW: 'Low' };
+/** The shared new/ex/repeat Customer Type classification — same field and values on Leads and Opportunities. */
+const CUSTOMER_CATEGORY_LABELS: Record<CustomerCategory, string> = {
+  NEW_CUSTOMER: 'New Customer',
+  EX_CUSTOMER: 'Ex-Customer',
+  REPEAT_LEAD: 'Repeat Lead',
+};
+
+/** Matches every value the dashboard's follow-up tiles can send — see `buildLeadFilterConditions`'s own comment for what each means. */
+const FOLLOW_UP_FILTER_LABELS: Record<string, string> = {
+  today: 'due today',
+  overdue: 'overdue',
+  dueOrOverdue: 'due or overdue',
+  upcoming: 'upcoming',
+  completed: 'completed',
+};
 
 /** Lead list: KPI summary, chip-based filters, sortable/paginated table (cards on mobile), quick actions, bulk delete, export. */
 @Component({
@@ -81,6 +123,7 @@ const PRIORITY_LABELS: Record<LeadPriority, string> = { HIGH: 'High', MEDIUM: 'M
     DataTableCellDirective,
     BreadcrumbComponent,
     AiScoreCellComponent,
+    CustomerSearchComponent,
   ],
   templateUrl: './lead-list.component.html',
   styleUrl: './lead-list.component.scss',
@@ -107,18 +150,18 @@ export class LeadListComponent {
   protected readonly P = PERMISSIONS;
 
   protected readonly quickViews = QUICK_VIEWS;
-  protected readonly priorities = LEAD_PRIORITIES;
-  protected readonly priorityLabel = (p: LeadPriority) => PRIORITY_LABELS[p];
   protected readonly owners = signal<TenantUserListItem[]>([]);
 
   // Filter options come from the tenant's masters, so a renamed or added
   // status is filterable the moment it exists.
   protected readonly leadStatuses = signal<CrmMasterRow[]>([]);
+  protected readonly leadStages = signal<CrmMasterRow[]>([]);
   protected readonly leadTemperatures = signal<CrmMasterRow[]>([]);
   protected readonly leadSources = signal<CrmMasterRow[]>([]);
   protected readonly industries = signal<CrmMasterRow[]>([]);
   protected readonly products = signal<Product[]>([]);
-  protected readonly customers = signal<Customer[]>([]);
+  /** The currently-selected customer filter, chosen via the Advanced Customer Search — never a full pre-loaded list, since tenants can have 1,000+ customers. */
+  protected readonly selectedCustomer = signal<Customer | null>(null);
   /** Divisions for whichever customer filter is currently selected. */
   protected readonly divisionsForFilter = signal<CustomerDivision[]>([]);
 
@@ -126,8 +169,8 @@ export class LeadListComponent {
 
   protected readonly searchTerm = signal('');
   protected readonly leadStatusId = signal('');
+  protected readonly leadStageId = signal('');
   protected readonly leadTemperatureId = signal('');
-  protected readonly priority = signal<LeadPriority | ''>('');
   protected readonly leadSourceId = signal('');
   protected readonly industryId = signal('');
   protected readonly productId = signal('');
@@ -135,9 +178,33 @@ export class LeadListComponent {
   protected readonly divisionId = signal('');
   protected readonly assignedTo = signal('');
   protected readonly lostOnly = signal(false);
-  protected readonly behaviourFilter = signal<'OPEN' | 'QUALIFIED' | 'CONVERTED' | 'LOST' | 'UNQUALIFIED' | ''>('');
-  protected readonly followUpFilter = signal<'today' | 'overdue' | ''>('');
+  protected readonly behaviourFilter = signal<'OPEN' | 'QUALIFIED' | 'CONVERTED' | 'LOST' | 'UNQUALIFIED' | 'PIPELINE' | ''>('');
+  protected readonly followUpFilter = signal<'today' | 'overdue' | 'dueOrOverdue' | 'upcoming' | 'completed' | ''>('');
   protected readonly activeQuickView = signal<QuickView>('all');
+
+  // The rest of the Dashboard's own filter set, carried through a drill-down
+  // so a click never narrows the list to less than what the dashboard card
+  // itself was scoped by. No dedicated controls for these in Lead List's own
+  // filter bar (yet) — they arrive from a `?queryParam`, are sent to the API
+  // exactly like every other filter here, and show up as removable chips.
+  protected readonly dateFrom = signal('');
+  protected readonly dateTo = signal('');
+  protected readonly dateBasis = signal<'CREATED' | 'FOLLOW_UP' | ''>('');
+  protected readonly companyName = signal('');
+  protected readonly customerTypeIds = signal<string[]>([]);
+  protected readonly customerStatus = signal('');
+  protected readonly divisionIds = signal<string[]>([]);
+  protected readonly contactPersonIds = signal<string[]>([]);
+  protected readonly assignedToIds = signal<string[]>([]);
+  protected readonly productTypeIds = signal<string[]>([]);
+  protected readonly requirementStatus = signal('');
+  protected readonly followUpStatus = signal('');
+  protected readonly followUpType = signal('');
+  protected readonly followUpAssignedTo = signal('');
+  protected readonly nextFollowUpDate = signal('');
+  protected readonly overdueFollowUpsOnly = signal(false);
+  /** The shared new/ex/repeat Customer Type classification — drill-down target from the Lead Dashboard's Customer Type cards. */
+  protected readonly customerCategory = signal<CustomerCategory | ''>('');
 
   protected readonly page = signal(1);
   protected readonly pageSize = signal(20);
@@ -151,6 +218,10 @@ export class LeadListComponent {
     const active = { pageSize: 200, isActive: true, sortBy: 'sortOrder' as const, sortDir: 'asc' as const };
     this.masterService.list('lead-statuses', active).subscribe({
       next: (res) => { if (res.success) this.leadStatuses.set(res.data.items); },
+      error: () => undefined,
+    });
+    this.masterService.list('lead-stages', active).subscribe({
+      next: (res) => { if (res.success) this.leadStages.set(res.data.items); },
       error: () => undefined,
     });
     this.masterService.list('lead-temperatures', active).subscribe({
@@ -169,10 +240,6 @@ export class LeadListComponent {
       next: (res) => { if (res.success) this.products.set(res.data.items); },
       error: () => undefined,
     });
-    this.customerService.list({ pageSize: 200 }).subscribe({
-      next: (res) => { if (res.success) this.customers.set(res.data.items); },
-      error: () => undefined,
-    });
     if (this.permissions.has(PERMISSIONS.USER_VIEW)) {
       this.userService.list({ pageSize: 200, isActive: true }).subscribe({
         next: (res) => { if (res.success) this.owners.set(res.data.items); },
@@ -182,13 +249,14 @@ export class LeadListComponent {
   }
 
   /** Cascading filter: picking a customer loads its divisions and clears whatever division filter was set. */
-  protected onCustomerFilterChanged(): void {
+  protected onCustomerFilterChanged(customer: Customer | null): void {
+    this.selectedCustomer.set(customer);
+    this.customerId.set(customer?.id ?? '');
     this.divisionId.set('');
-    const customerId = this.customerId();
-    if (!customerId) {
+    if (!customer) {
       this.divisionsForFilter.set([]);
     } else {
-      this.divisionService.list({ customerId, isActive: true, pageSize: 200 }).subscribe({
+      this.divisionService.list({ customerId: customer.id, isActive: true, pageSize: 200 }).subscribe({
         next: (res) => { if (res.success) this.divisionsForFilter.set(res.data.items); },
         error: () => undefined,
       });
@@ -218,7 +286,6 @@ export class LeadListComponent {
     { key: 'owner', label: 'Owner' },
     { key: 'sourceName', label: 'Source' },
     { key: 'status', label: 'Status', sortable: true },
-    { key: 'priority', label: 'Priority' },
     { key: 'temperature', label: 'Temperature', sortable: true },
     { key: 'expectedValue', label: 'Value' },
     { key: 'nextFollowUp', label: 'Next Follow-up' },
@@ -278,8 +345,8 @@ export class LeadListComponent {
     search: this.searchTerm() || undefined,
     behaviour: this.lostOnly() ? ('LOST' as const) : this.behaviourFilter() || undefined,
     leadStatusId: this.lostOnly() ? undefined : this.leadStatusId() || undefined,
+    leadStageId: this.leadStageId() || undefined,
     leadTemperatureId: this.leadTemperatureId() || undefined,
-    priority: this.priority() || undefined,
     leadSourceId: this.leadSourceId() || undefined,
     industryId: this.industryId() || undefined,
     productId: this.productId() || undefined,
@@ -287,6 +354,28 @@ export class LeadListComponent {
     divisionId: this.divisionId() || undefined,
     followUpFilter: this.followUpFilter() || undefined,
     assignedTo: this.assignedTo() || undefined,
+    // Carried forward from a dashboard drill-down — see the signal
+    // declarations above for why these have no dedicated controls yet.
+    dateFrom: this.dateFrom() || undefined,
+    dateTo: this.dateTo() || undefined,
+    dateBasis: this.dateBasis() || undefined,
+    companyName: this.companyName() || undefined,
+    customerTypeIds: this.customerTypeIds().length ? this.customerTypeIds() : undefined,
+    // These four arrive as plain strings from a deep link or a saved filter;
+    // the server re-validates the enum on receipt, so an unrecognised value
+    // is rejected there with a 422 rather than silently accepted here.
+    customerStatus: (this.customerStatus() || undefined) as LeadListFilters['customerStatus'],
+    divisionIds: this.divisionIds().length ? this.divisionIds() : undefined,
+    contactPersonIds: this.contactPersonIds().length ? this.contactPersonIds() : undefined,
+    assignedToIds: this.assignedToIds().length ? this.assignedToIds() : undefined,
+    productTypeIds: this.productTypeIds().length ? this.productTypeIds() : undefined,
+    requirementStatus: (this.requirementStatus() || undefined) as LeadListFilters['requirementStatus'],
+    followUpStatus: (this.followUpStatus() || undefined) as LeadListFilters['followUpStatus'],
+    followUpType: (this.followUpType() || undefined) as LeadListFilters['followUpType'],
+    followUpAssignedTo: this.followUpAssignedTo() || undefined,
+    nextFollowUpDate: this.nextFollowUpDate() || undefined,
+    overdueFollowUpsOnly: this.overdueFollowUpsOnly() || undefined,
+    customerCategory: (this.customerCategory() || undefined) as LeadListFilters['customerCategory'],
   }));
 
   protected readonly exportUrl = computed(() => this.leadService.exportUrl(this.currentFilters()));
@@ -304,9 +393,6 @@ export class LeadListComponent {
       const name = this.leadTemperatures().find((t) => t.id === this.leadTemperatureId())?.name ?? '…';
       chips.push({ key: 'leadTemperatureId', label: `Temperature: ${name}` });
     }
-    if (this.priority()) {
-      chips.push({ key: 'priority', label: `Priority: ${PRIORITY_LABELS[this.priority() as LeadPriority]}` });
-    }
     if (this.leadSourceId()) {
       const name = this.leadSources().find((s) => s.id === this.leadSourceId())?.name ?? '…';
       chips.push({ key: 'leadSourceId', label: `Source: ${name}` });
@@ -320,7 +406,7 @@ export class LeadListComponent {
       chips.push({ key: 'productId', label: `Product: ${name}` });
     }
     if (this.customerId()) {
-      const name = this.customers().find((c) => c.id === this.customerId())?.customerName ?? '…';
+      const name = this.selectedCustomer()?.customerName ?? '…';
       chips.push({ key: 'customerId', label: `Customer: ${name}` });
     }
     if (this.divisionId()) {
@@ -328,12 +414,74 @@ export class LeadListComponent {
       chips.push({ key: 'divisionId', label: `Division: ${name}` });
     }
     if (this.assignedTo()) {
-      chips.push({ key: 'assignedTo', label: `Owner: ${this.assignedTo()}` });
+      const name = this.ownerName(this.assignedTo());
+      chips.push({ key: 'assignedTo', label: `Owner: ${name}` });
+    }
+    if (this.leadStageId()) {
+      const name = this.leadStages().find((s) => s.id === this.leadStageId())?.name ?? '…';
+      chips.push({ key: 'leadStageId', label: `Stage: ${name}` });
+    }
+
+    // Carried forward from a dashboard drill-down.
+    if (this.dateFrom() || this.dateTo()) {
+      const basis = this.dateBasis() === 'FOLLOW_UP' ? 'follow-up' : 'created';
+      chips.push({ key: 'dateRange', label: `Date (${basis}): ${this.dateFrom() || '…'} to ${this.dateTo() || '…'}` });
+    }
+    if (this.companyName()) {
+      chips.push({ key: 'companyName', label: `Company: ${this.companyName()}` });
+    }
+    if (this.customerTypeIds().length) {
+      chips.push({ key: 'customerTypeIds', label: `Customer type: ${this.customerTypeIds().length}` });
+    }
+    if (this.customerStatus()) {
+      chips.push({ key: 'customerStatus', label: `Customer status: ${this.customerStatus()}` });
+    }
+    if (this.divisionIds().length) {
+      chips.push({ key: 'divisionIds', label: `Divisions: ${this.divisionIds().length}` });
+    }
+    if (this.contactPersonIds().length) {
+      chips.push({ key: 'contactPersonIds', label: `Contacts: ${this.contactPersonIds().length}` });
+    }
+    if (this.assignedToIds().length) {
+      chips.push({ key: 'assignedToIds', label: `Sales person: ${this.assignedToIds().length}` });
+    }
+    if (this.productTypeIds().length) {
+      chips.push({ key: 'productTypeIds', label: `Product type: ${this.productTypeIds().length}` });
+    }
+    if (this.requirementStatus()) {
+      chips.push({ key: 'requirementStatus', label: `Requirement: ${this.requirementStatus().replace(/_/g, ' ')}` });
+    }
+    if (this.followUpFilter()) {
+      chips.push({ key: 'followUpFilter', label: `Follow-up: ${FOLLOW_UP_FILTER_LABELS[this.followUpFilter()] ?? this.followUpFilter()}` });
+    }
+    if (this.followUpStatus()) {
+      chips.push({ key: 'followUpStatus', label: `Follow-up status: ${this.followUpStatus()}` });
+    }
+    if (this.followUpType()) {
+      chips.push({ key: 'followUpType', label: `Follow-up type: ${this.followUpType().replace(/_/g, ' ')}` });
+    }
+    if (this.followUpAssignedTo()) {
+      chips.push({ key: 'followUpAssignedTo', label: `Follow-up owner: ${this.ownerName(this.followUpAssignedTo())}` });
+    }
+    if (this.nextFollowUpDate()) {
+      chips.push({ key: 'nextFollowUpDate', label: `Next follow-up: ${this.nextFollowUpDate()}` });
+    }
+    if (this.overdueFollowUpsOnly()) {
+      chips.push({ key: 'overdueFollowUpsOnly', label: 'Overdue follow-ups only' });
+    }
+    if (this.customerCategory()) {
+      chips.push({ key: 'customerCategory', label: `Customer type: ${CUSTOMER_CATEGORY_LABELS[this.customerCategory() as CustomerCategory]}` });
     }
     return chips;
   });
 
   protected readonly hasActiveFilters = computed(() => this.activeChips().length > 0 || this.lostOnly() || !!this.behaviourFilter());
+
+  /** Looks a user id up in the owners list already loaded for the Owner filter — falls back to the raw id only while that list is still loading. */
+  protected ownerName(userId: string): string {
+    const owner = this.owners().find((o) => o.id === userId);
+    return owner ? `${owner.firstName} ${owner.lastName}`.trim() : userId;
+  }
 
   constructor() {
     this.loadColumnPrefs();
@@ -356,29 +504,72 @@ export class LeadListComponent {
    */
   private applyQueryParamFilters(): boolean {
     const params = this.route.snapshot.queryParamMap;
-    const kpi = params.get('kpi');
-    if (kpi && (KPI_KEYS as string[]).includes(kpi)) {
-      this.applyKpiFilter(kpi as KpiKey);
-      return true;
-    }
+    if (params.keys.length === 0) return false;
 
+    const csv = (key: string): string[] => {
+      const raw = params.get(key);
+      return raw ? raw.split(',').map((v) => v.trim()).filter(Boolean) : [];
+    };
+
+    const kpi = params.get('kpi');
     const leadSourceId = params.get('leadSourceId');
+    const leadStageId = params.get('leadStageId');
     const leadTemperatureId = params.get('leadTemperatureId');
-    const priority = params.get('priority');
     const assignedTo = params.get('assignedTo');
     const customerId = params.get('customerId');
     const divisionId = params.get('divisionId');
     const behaviour = params.get('behaviour');
-    if (!leadSourceId && !leadTemperatureId && !priority && !assignedTo && !customerId && !divisionId && !behaviour) return false;
+    const followUpFilter = params.get('followUpFilter');
+    const dateFrom = params.get('dateFrom');
+    const dateTo = params.get('dateTo');
+    const dateBasis = params.get('dateBasis');
+    const search = params.get('search');
+    const companyName = params.get('companyName');
+    const customerTypeIds = csv('customerTypeIds');
+    const customerStatus = params.get('customerStatus');
+    const divisionIds = csv('divisionIds');
+    const contactPersonIds = csv('contactPersonIds');
+    const assignedToIds = csv('assignedToIds');
+    const productTypeIds = csv('productTypeIds');
+    const productId = params.get('productId');
+    const requirementStatus = params.get('requirementStatus');
+    const followUpStatus = params.get('followUpStatus');
+    const followUpType = params.get('followUpType');
+    const followUpAssignedTo = params.get('followUpAssignedTo');
+    const nextFollowUpDate = params.get('nextFollowUpDate');
+    const overdueFollowUpsOnly = params.get('overdueFollowUpsOnly');
+    const customerCategory = params.get('customerCategory');
+
+    const nothingToApply =
+      !kpi && !leadSourceId && !leadStageId && !leadTemperatureId && !assignedTo && !customerId && !divisionId &&
+      !behaviour && !followUpFilter && !dateFrom && !dateTo && !dateBasis && !search && !companyName && !customerTypeIds.length &&
+      !customerStatus && !divisionIds.length && !contactPersonIds.length && !assignedToIds.length && !productTypeIds.length &&
+      !productId && !requirementStatus && !followUpStatus && !followUpType && !followUpAssignedTo && !nextFollowUpDate &&
+      !overdueFollowUpsOnly && !customerCategory;
+    if (nothingToApply) return false;
+
+    // A fresh deep link starts from a clean slate, then layers the kpi
+    // bucket (if any) and every other carried-forward filter on top — one
+    // combined state, one reload, rather than the bucket's own load being
+    // immediately overwritten by a second one.
+    this.clearAllFilters(false);
+
+    if (kpi && (KPI_KEYS as string[]).includes(kpi)) this.setKpiBucket(kpi as KpiKey);
 
     if (leadSourceId) this.leadSourceId.set(leadSourceId);
+    if (leadStageId) this.leadStageId.set(leadStageId);
     if (leadTemperatureId) this.leadTemperatureId.set(leadTemperatureId);
-    if (priority && LEAD_PRIORITIES.includes(priority as LeadPriority)) this.priority.set(priority as LeadPriority);
     if (assignedTo) this.assignedTo.set(assignedTo);
     if (behaviour === 'LOST') {
       this.lostOnly.set(true);
-    } else if (behaviour === 'OPEN' || behaviour === 'QUALIFIED' || behaviour === 'CONVERTED' || behaviour === 'UNQUALIFIED') {
+    } else if (behaviour === 'OPEN' || behaviour === 'QUALIFIED' || behaviour === 'CONVERTED' || behaviour === 'UNQUALIFIED' || behaviour === 'PIPELINE') {
       this.behaviourFilter.set(behaviour);
+    }
+    if (
+      followUpFilter === 'today' || followUpFilter === 'overdue' || followUpFilter === 'dueOrOverdue' ||
+      followUpFilter === 'upcoming' || followUpFilter === 'completed'
+    ) {
+      this.followUpFilter.set(followUpFilter);
     }
     if (customerId) {
       this.customerId.set(customerId);
@@ -386,8 +577,37 @@ export class LeadListComponent {
         next: (res) => { if (res.success) this.divisionsForFilter.set(res.data.items); },
         error: () => undefined,
       });
+      this.customerService.get(customerId).subscribe({
+        next: (res) => { if (res.success) this.selectedCustomer.set(res.data); },
+        error: () => undefined,
+      });
     }
     if (divisionId) this.divisionId.set(divisionId);
+
+    // The rest of the dashboard's own active filter set, carried through
+    // verbatim — see the signal declarations for why these have no
+    // dedicated manual controls in Lead List yet.
+    if (dateFrom) this.dateFrom.set(dateFrom);
+    if (dateTo) this.dateTo.set(dateTo);
+    if (dateBasis === 'CREATED' || dateBasis === 'FOLLOW_UP') this.dateBasis.set(dateBasis);
+    if (search) this.searchTerm.set(search);
+    if (companyName) this.companyName.set(companyName);
+    if (customerTypeIds.length) this.customerTypeIds.set(customerTypeIds);
+    if (customerStatus) this.customerStatus.set(customerStatus);
+    if (divisionIds.length) this.divisionIds.set(divisionIds);
+    if (contactPersonIds.length) this.contactPersonIds.set(contactPersonIds);
+    if (assignedToIds.length) this.assignedToIds.set(assignedToIds);
+    if (productTypeIds.length) this.productTypeIds.set(productTypeIds);
+    if (productId) this.productId.set(productId);
+    if (requirementStatus) this.requirementStatus.set(requirementStatus);
+    if (followUpStatus) this.followUpStatus.set(followUpStatus);
+    if (followUpType) this.followUpType.set(followUpType);
+    if (followUpAssignedTo) this.followUpAssignedTo.set(followUpAssignedTo);
+    if (nextFollowUpDate) this.nextFollowUpDate.set(nextFollowUpDate);
+    if (overdueFollowUpsOnly === 'true') this.overdueFollowUpsOnly.set(true);
+    if (customerCategory === 'NEW_CUSTOMER' || customerCategory === 'EX_CUSTOMER' || customerCategory === 'REPEAT_LEAD') {
+      this.customerCategory.set(customerCategory);
+    }
 
     this.page.set(1);
     this.load();
@@ -415,6 +635,18 @@ export class LeadListComponent {
   /** Clicking a KPI card (or a `?kpi=` deep link from the Dashboard) narrows the list to that bucket — the same filter state the manual filters already drive. */
   protected applyKpiFilter(kpi: KpiKey): void {
     this.clearAllFilters(false);
+    this.setKpiBucket(kpi);
+    this.page.set(1);
+    this.load();
+  }
+
+  /**
+   * The bucket-setting half of `applyKpiFilter`, split out so a dashboard
+   * deep link can set a KPI bucket *and* layer the dashboard's own active
+   * filters on top in one pass, ending in a single reload rather than the
+   * bucket's own `load()` immediately being overwritten by a second one.
+   */
+  private setKpiBucket(kpi: KpiKey): void {
     switch (kpi) {
       case 'total':
         break;
@@ -427,7 +659,10 @@ export class LeadListComponent {
         this.leadTemperatureId.set(this.leadTemperatures().find((t) => t.code === kpi.toUpperCase())?.id ?? '');
         break;
       case 'followUpsToday':
-        this.followUpFilter.set('today');
+        // The card this drives shows "due today + overdue" as one number
+        // (Lead List's own KPI strip and the Dashboard's "Follow-ups Due"
+        // card both do), so the filter it applies has to mean the same thing.
+        this.followUpFilter.set('dueOrOverdue');
         break;
       case 'overdue':
         this.followUpFilter.set('overdue');
@@ -439,8 +674,6 @@ export class LeadListComponent {
         this.lostOnly.set(true);
         break;
     }
-    this.page.set(1);
-    this.load();
   }
 
   /** The 9 built-in Quick Views — same filter signals as everything else, just packaged as one-click named tabs (no persisted "Saved Views" subsystem exists anywhere in this app). */
@@ -576,13 +809,29 @@ export class LeadListComponent {
     switch (chip.key) {
       case 'leadStatusId': this.leadStatusId.set(''); break;
       case 'leadTemperatureId': this.leadTemperatureId.set(''); break;
-      case 'priority': this.priority.set(''); break;
       case 'leadSourceId': this.leadSourceId.set(''); break;
       case 'industryId': this.industryId.set(''); break;
       case 'productId': this.productId.set(''); break;
-      case 'customerId': this.customerId.set(''); this.divisionId.set(''); this.divisionsForFilter.set([]); break;
+      case 'customerId': this.customerId.set(''); this.selectedCustomer.set(null); this.divisionId.set(''); this.divisionsForFilter.set([]); break;
       case 'divisionId': this.divisionId.set(''); break;
       case 'assignedTo': this.assignedTo.set(''); break;
+      case 'leadStageId': this.leadStageId.set(''); break;
+      case 'dateRange': this.dateFrom.set(''); this.dateTo.set(''); this.dateBasis.set(''); break;
+      case 'companyName': this.companyName.set(''); break;
+      case 'customerTypeIds': this.customerTypeIds.set([]); break;
+      case 'customerStatus': this.customerStatus.set(''); break;
+      case 'divisionIds': this.divisionIds.set([]); break;
+      case 'contactPersonIds': this.contactPersonIds.set([]); break;
+      case 'assignedToIds': this.assignedToIds.set([]); break;
+      case 'productTypeIds': this.productTypeIds.set([]); break;
+      case 'requirementStatus': this.requirementStatus.set(''); break;
+      case 'followUpFilter': this.followUpFilter.set(''); break;
+      case 'followUpStatus': this.followUpStatus.set(''); break;
+      case 'followUpType': this.followUpType.set(''); break;
+      case 'followUpAssignedTo': this.followUpAssignedTo.set(''); break;
+      case 'nextFollowUpDate': this.nextFollowUpDate.set(''); break;
+      case 'overdueFollowUpsOnly': this.overdueFollowUpsOnly.set(false); break;
+      case 'customerCategory': this.customerCategory.set(''); break;
     }
     this.page.set(1);
     this.load();
@@ -590,18 +839,37 @@ export class LeadListComponent {
 
   protected clearAllFilters(reload = true): void {
     this.leadStatusId.set('');
+    this.leadStageId.set('');
     this.leadTemperatureId.set('');
-    this.priority.set('');
     this.leadSourceId.set('');
     this.industryId.set('');
     this.productId.set('');
     this.customerId.set('');
+    this.selectedCustomer.set(null);
     this.divisionId.set('');
     this.divisionsForFilter.set([]);
     this.assignedTo.set('');
     this.lostOnly.set(false);
     this.behaviourFilter.set('');
     this.followUpFilter.set('');
+    // Everything carried forward from a dashboard drill-down.
+    this.dateFrom.set('');
+    this.dateTo.set('');
+    this.dateBasis.set('');
+    this.companyName.set('');
+    this.customerTypeIds.set([]);
+    this.customerStatus.set('');
+    this.divisionIds.set([]);
+    this.contactPersonIds.set([]);
+    this.assignedToIds.set([]);
+    this.productTypeIds.set([]);
+    this.requirementStatus.set('');
+    this.followUpStatus.set('');
+    this.followUpType.set('');
+    this.followUpAssignedTo.set('');
+    this.nextFollowUpDate.set('');
+    this.overdueFollowUpsOnly.set(false);
+    this.customerCategory.set('');
     if (reload) {
       this.activeQuickView.set('all');
       this.page.set(1);
@@ -693,21 +961,11 @@ export class LeadListComponent {
       error: (err: unknown) => this.toast.error(extractApiError(err).message),
     });
   }
-  protected changePriorityFor(lead: Lead, priority: LeadPriority): void {
-    this.leadService.update(lead.id, { priority }).subscribe({
-      next: (res) => {
-        if (res.success) { this.toast.success('Priority updated.'); this.load(); }
-        else this.toast.error(res.error.message);
-      },
-      error: (err: unknown) => this.toast.error(extractApiError(err).message),
-    });
-  }
-
   /* ---------------------------- Bulk actions ---------------------------- */
 
   protected readonly bulkActionBusy = signal(false);
 
-  private runBulkPatch(patch: { assignedTo?: string; leadStatusId?: string; priority?: LeadPriority }, successMessage: string): void {
+  private runBulkPatch(patch: { assignedTo?: string; leadStatusId?: string }, successMessage: string): void {
     const ids = this.selectedRows().map((r) => r.id);
     if (ids.length === 0) return;
     this.bulkActionBusy.set(true);
@@ -736,9 +994,6 @@ export class LeadListComponent {
   }
   protected bulkChangeStatus(statusId: string): void {
     this.runBulkPatch({ leadStatusId: statusId }, '{n} lead(s) updated.');
-  }
-  protected bulkChangePriority(priority: LeadPriority): void {
-    this.runBulkPatch({ priority }, '{n} lead(s) updated.');
   }
 
   /* ---------------------------- CSV Import ---------------------------- */

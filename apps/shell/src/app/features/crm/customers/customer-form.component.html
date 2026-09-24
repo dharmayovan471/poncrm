@@ -40,12 +40,32 @@
               }
             </div>
 
+            <div class="md:col-span-3">
+              <label class="form-label">Number Type<span class="form-required">*</span></label>
+              <div class="flex items-center gap-5">
+                <label class="flex items-center gap-1.5 text-sm">
+                  <input type="radio" name="numberType" [checked]="numberType() === 'AUTO'" (change)="setNumberType('AUTO')" />
+                  Auto Number
+                </label>
+                <label class="flex items-center gap-1.5 text-sm">
+                  <input type="radio" name="numberType" [checked]="numberType() === 'MANUAL'" (change)="setNumberType('MANUAL')" />
+                  Manual Number
+                </label>
+              </div>
+            </div>
             <div>
-              <label class="form-label" for="customerCode">Customer code</label>
-              <input id="customerCode" class="form-input" formControlName="customerCode" placeholder="Auto" />
-              <p class="form-helper">
-                {{ isEdit ? 'Fixed once assigned — documents reference it.' : 'Leave blank to number it automatically.' }}
-              </p>
+              <label class="form-label" for="customerCode">Customer Code<span class="form-required">*</span></label>
+              <input
+                id="customerCode"
+                class="form-input"
+                [class.has-error]="hasError('customerCode')"
+                formControlName="customerCode"
+                [placeholder]="numberType() === 'AUTO' ? 'Auto generated on save' : 'e.g. CUSTOMER-ENQ-2026-015'"
+                maxlength="30"
+              />
+              @if (fieldError(form.get('customerCode')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
             </div>
 
             <div>
@@ -78,6 +98,26 @@
                 <option value="">Not specified</option>
                 @for (industry of industries(); track industry.id) {
                   <option [value]="industry.id">{{ industry.name }}</option>
+                }
+              </select>
+            </div>
+
+            <div>
+              <label class="form-label" for="originId">Origin</label>
+              <select id="originId" class="form-select" formControlName="originId">
+                <option value="">Not specified</option>
+                @for (origin of origins(); track origin.id) {
+                  <option [value]="origin.id">{{ origin.name }}</option>
+                }
+              </select>
+            </div>
+
+            <div>
+              <label class="form-label" for="sectorId">Sector</label>
+              <select id="sectorId" class="form-select" formControlName="sectorId">
+                <option value="">Not specified</option>
+                @for (sector of sectors(); track sector.id) {
+                  <option [value]="sector.id">{{ sector.name }}</option>
                 }
               </select>
             </div>
@@ -320,6 +360,18 @@
             <div>
               <label class="form-label" for="creditLimit">Credit limit</label>
               <input id="creditLimit" type="number" min="0" step="0.01" class="form-input" formControlName="creditLimit" />
+            </div>
+            <div>
+              <label class="form-label" for="priceListId">Price list</label>
+              <select id="priceListId" class="form-select" formControlName="priceListId">
+                <option value="">Default list</option>
+                @for (list of priceLists(); track list.id) {
+                  <option [value]="list.id">{{ list.name }}@if (list.isDefault) { (default) }</option>
+                }
+              </select>
+              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                Rates this account buys on. Left unset, they get the tenant's default list.
+              </p>
             </div>
             <div class="md:col-span-3">
               <label class="form-label" for="remarks">Remarks</label>

@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, ilike, isNull, ne, or, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, ilike, isNull, lte, ne, or, type SQL } from 'drizzle-orm';
 import type {
   CreateEmployeeBankAccountInput,
   CreateEmployeeEmergencyContactInput,
@@ -97,11 +97,18 @@ function assertExitAfterJoining(joiningDate: string | undefined, exitDate: strin
   }
 }
 
-export async function listEmployees(tenantId: string, query: EmployeeListQuery) {
+/**
+ * The Employee Register's filter set, shared between the paginated list and
+ * the CSV export so the two always agree on what a given filter combination
+ * means. Returns `null` when the caller's HR scope excludes every employee
+ * (a restricted approver with no reports at all) — callers must special-case
+ * that rather than pass `null` into `and()`, which would mean "no filter".
+ */
+export async function buildEmployeeFilterConditions(tenantId: string, query: EmployeeListQuery): Promise<SQL | null> {
   const scope = await getEmployeeScope();
   const conditions: SQL[] = [eq(employees.tenantId, tenantId), notDeleted()];
   if (!scope.unrestricted) {
-    if (scope.employeeIds.length === 0) return { items: [], page: query.page, pageSize: query.pageSize, total: 0, totalPages: 1 };
+    if (scope.employeeIds.length === 0) return null;
     conditions.push(or(...scope.employeeIds.map((id) => eq(employees.id, id)))!);
   }
   if (query.search) {
@@ -120,9 +127,21 @@ export async function listEmployees(tenantId: string, query: EmployeeListQuery) 
   if (query.designationId) conditions.push(eq(employees.designationId, query.designationId));
   if (query.branchId) conditions.push(eq(employees.branchId, query.branchId));
   if (query.locationId) conditions.push(eq(employees.locationId, query.locationId));
+  if (query.gradeId) conditions.push(eq(employees.gradeId, query.gradeId));
+  if (query.employeeTypeId) conditions.push(eq(employees.employeeTypeId, query.employeeTypeId));
+  if (query.employeeCategoryId) conditions.push(eq(employees.employeeCategoryId, query.employeeCategoryId));
+  if (query.employmentStatusId) conditions.push(eq(employees.employmentStatusId, query.employmentStatusId));
+  if (query.gender) conditions.push(eq(employees.gender, query.gender));
   if (query.reportingManagerId) conditions.push(eq(employees.reportingManagerId, query.reportingManagerId));
   if (query.employmentBehaviour) conditions.push(eq(employmentStatuses.behaviour, query.employmentBehaviour));
-  const where = and(...conditions);
+  if (query.joiningDateFrom) conditions.push(gte(employees.joiningDate, query.joiningDateFrom));
+  if (query.joiningDateTo) conditions.push(lte(employees.joiningDate, query.joiningDateTo));
+  return and(...conditions)!;
+}
+
+export async function listEmployees(tenantId: string, query: EmployeeListQuery) {
+  const where = await buildEmployeeFilterConditions(tenantId, query);
+  if (!where) return { items: [], page: query.page, pageSize: query.pageSize, total: 0, totalPages: 1 };
 
   const sortColumn = {
     displayName: employees.displayName,
@@ -138,6 +157,7 @@ export async function listEmployees(tenantId: string, query: EmployeeListQuery) 
         employee: employees,
         departmentName: departments.name,
         designationName: designations.name,
+        gradeName: grades.name,
         branchName: branches.name,
         locationName: locations.name,
         employmentStatusName: employmentStatuses.name,
@@ -146,6 +166,7 @@ export async function listEmployees(tenantId: string, query: EmployeeListQuery) 
       .from(employees)
       .leftJoin(departments, eq(departments.id, employees.departmentId))
       .leftJoin(designations, eq(designations.id, employees.designationId))
+      .leftJoin(grades, eq(grades.id, employees.gradeId))
       .leftJoin(branches, eq(branches.id, employees.branchId))
       .leftJoin(locations, eq(locations.id, employees.locationId))
       .leftJoin(employmentStatuses, eq(employmentStatuses.id, employees.employmentStatusId))
@@ -160,7 +181,11 @@ export async function listEmployees(tenantId: string, query: EmployeeListQuery) 
       .where(where),
   ]);
 
-  const items = rows.map(({ employee, ...joined }) => ({ ...employee, ...joined }));
+  const items = rows.map(({ employee, ...joined }) => ({
+    ...employee,
+    aadhaarNumber: employee.aadhaarNumber ? maskAccountNumber(employee.aadhaarNumber) : null,
+    ...joined,
+  }));
   const total = totalRows[0]?.total ?? 0;
   return { items, page: query.page, pageSize: query.pageSize, total, totalPages: Math.max(1, Math.ceil(total / query.pageSize)) };
 }
@@ -192,7 +217,7 @@ export async function getEmployeeById(tenantId: string, id: string) {
   if (!row) throw new NotFoundError('Employee');
 
   const { employee, ...joined } = row;
-  return { ...employee, ...joined };
+  return { ...employee, aadhaarNumber: employee.aadhaarNumber ? maskAccountNumber(employee.aadhaarNumber) : null, ...joined };
 }
 
 export async function createEmployee(tenantId: string, input: CreateEmployeeInput, createdBy: string) {
@@ -260,6 +285,21 @@ export async function updateEmployee(tenantId: string, id: string, input: Update
     if (isUniqueViolation(error)) throw new ConflictError('That update conflicts with an existing employee record');
     throw error;
   }
+}
+
+/** The Employee Register's bulk-action bar (Assign Department / Assign Manager / Change Status) — same per-id, keep-going-on-failure pattern as bulkUpdateLeads. */
+export async function bulkUpdateEmployees(tenantId: string, ids: string[], patch: UpdateEmployeeInput, updatedBy: string) {
+  const results = await Promise.all(
+    ids.map(async (id) => {
+      try {
+        const { after } = await updateEmployee(tenantId, id, patch, updatedBy);
+        return { id, success: true as const, employee: after };
+      } catch (err) {
+        return { id, success: false as const, message: err instanceof Error ? err.message : 'Update failed' };
+      }
+    }),
+  );
+  return { updated: results.filter((r) => r.success).length, failed: results.filter((r) => !r.success).length, results };
 }
 
 export async function deleteEmployee(tenantId: string, id: string, deletedBy: string) {

@@ -18,6 +18,7 @@ import { applyZodErrors, fieldError, zodValidate } from '../../../core/validatio
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
 import type { Product, Supplier, Warehouse } from '../models/purchase.models';
 import { ProductService, PurchaseOrderService, SupplierService, WarehouseService } from '../services/purchase.service';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
@@ -34,7 +35,7 @@ const round = (value: number) => Math.round(value * 100) / 100;
 
 @Component({
   selector: 'app-purchase-order-form',
-  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent],
+  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, AutoCapitalizeDirective],
   templateUrl: './purchase-order-form.component.html',
 })
 export class PurchaseOrderFormComponent {

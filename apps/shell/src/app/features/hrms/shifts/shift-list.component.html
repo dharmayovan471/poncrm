@@ -1,0 +1,141 @@
+<div class="flex flex-col gap-5">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'HRMS', route: '/hrms/dashboard' }, { label: 'Shifts' }]" />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Shifts</h1>
+      <p class="text-page-subtitle">Working hours, grace periods and the weekly-off pattern attendance is judged against.</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <a class="btn-secondary" routerLink="/hrms/attendance">
+        <mat-icon>event_available</mat-icon>
+        Attendance
+      </a>
+      @if (canManage()) {
+        <button type="button" class="btn-primary" (click)="open(null)">
+          <mat-icon>add</mat-icon>
+          New Shift
+        </button>
+      }
+    </div>
+  </div>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading shifts...</span>
+      </div>
+    }
+
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn-secondary" (click)="load()">Retry</button>
+      </div>
+    }
+
+    @case ('ready') {
+      @if (shifts().length && !hasDefault()) {
+        <div class="theme-card border-l-4 border-amber-500 bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-900/20 dark:text-amber-100">
+          <strong>No default shift.</strong>
+          Employees who have not been assigned a shift will have no timings to be judged against, and their days cannot be graded.
+          Mark one shift as the default.
+        </div>
+      }
+
+      <div class="flex items-center justify-end">
+        <label class="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
+          <input type="checkbox" [checked]="showInactive()" (change)="toggleInactive()" />
+          Show retired shifts
+        </label>
+      </div>
+
+      @if (shifts().length === 0) {
+        <div class="theme-card flex flex-col items-center gap-3 bg-white p-12 text-center dark:bg-gray-900">
+          <mat-icon class="!h-10 !w-10 !text-[40px] text-gray-300 dark:text-gray-600">schedule</mat-icon>
+          <div>
+            <div class="text-section-heading">No shifts yet</div>
+            <p class="text-sm text-gray-500 dark:text-gray-400">
+              Attendance needs at least one shift before days can be graded.
+            </p>
+          </div>
+          @if (canManage()) {
+            <button type="button" class="btn-primary" (click)="open(null)">
+              <mat-icon>add</mat-icon>
+              Create the first shift
+            </button>
+          }
+        </div>
+      } @else {
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
+          @for (shift of shifts(); track shift.id) {
+            <div class="theme-card flex flex-col gap-4 bg-white p-5 dark:bg-gray-900" [class.opacity-60]="!shift.isActive">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="text-section-heading">{{ shift.name }}</h2>
+                    @if (shift.isDefault) {
+                      <span class="rounded bg-blue-100 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-blue-700 dark:bg-blue-900/40 dark:text-blue-200">Default</span>
+                    }
+                    @if (!shift.isActive) {
+                      <span class="rounded bg-gray-200 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-gray-600 dark:bg-gray-700 dark:text-gray-300">Retired</span>
+                    }
+                  </div>
+                  <div class="text-xs text-gray-500 dark:text-gray-400">{{ shift.code }}</div>
+                </div>
+                @if (canManage() && shift.isActive) {
+                  <div class="flex shrink-0 gap-1">
+                    <button type="button" class="btn-tertiary btn-sm" (click)="open(shift)" aria-label="Edit shift">
+                      <mat-icon>edit</mat-icon>
+                    </button>
+                    <button type="button" class="btn-tertiary btn-sm" (click)="retire(shift)" aria-label="Retire shift">
+                      <mat-icon>archive</mat-icon>
+                    </button>
+                  </div>
+                }
+              </div>
+
+              <div class="flex items-baseline gap-2">
+                <span class="text-2xl font-bold tabular-nums">{{ shift.startTime }} &ndash; {{ shift.endTime }}</span>
+                @if (crossesMidnight(shift)) {
+                  <span class="text-[11px] font-medium text-purple-600 dark:text-purple-300">next day</span>
+                }
+              </div>
+              <div class="-mt-3 text-xs text-gray-500 dark:text-gray-400">
+                {{ duration(shift) }} worked &middot; {{ shift.breakMinutes }} min unpaid break
+              </div>
+
+              <dl class="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-gray-100 pt-3 text-sm dark:border-gray-800">
+                <div>
+                  <dt class="text-xs text-gray-500 dark:text-gray-400">Full day</dt>
+                  <dd class="font-medium tabular-nums">{{ shift.fullDayMinutes }} min</dd>
+                </div>
+                <div>
+                  <dt class="text-xs text-gray-500 dark:text-gray-400">Half day</dt>
+                  <dd class="font-medium tabular-nums">{{ shift.halfDayMinutes }} min</dd>
+                </div>
+                <div>
+                  <dt class="text-xs text-gray-500 dark:text-gray-400">Late grace</dt>
+                  <dd class="font-medium tabular-nums">{{ shift.graceLateMinutes }} min</dd>
+                </div>
+                <div>
+                  <dt class="text-xs text-gray-500 dark:text-gray-400">Overtime past</dt>
+                  <dd class="font-medium tabular-nums">{{ shift.overtimeAfterMinutes }} min</dd>
+                </div>
+              </dl>
+
+              <div class="border-t border-gray-100 pt-3 dark:border-gray-800">
+                <div class="text-xs text-gray-500 dark:text-gray-400">Weekly offs</div>
+                <div class="text-sm font-medium">{{ offPattern(shift) }}</div>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    }
+  }
+</div>

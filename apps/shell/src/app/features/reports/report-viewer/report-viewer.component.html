@@ -95,6 +95,17 @@
                 </select>
               </div>
             }
+            @if (supports('salesTeamId')) {
+              <div>
+                <label class="form-label" for="rf-sales-team">Sales team</label>
+                <select id="rf-sales-team" class="form-select form-select-sm w-auto" [value]="filterValue('salesTeamId')" (change)="setFilter('salesTeamId', $any($event.target).value)">
+                  <option value="">All teams</option>
+                  @for (t of salesTeams(); track t.id) {
+                    <option [value]="t.id">{{ t.name }}</option>
+                  }
+                </select>
+              </div>
+            }
             @if (supports('warehouseId')) {
               <div>
                 <label class="form-label" for="rf-warehouse">Warehouse</label>
@@ -154,6 +165,78 @@
               <div>
                 <label class="form-label" for="rf-status">Status</label>
                 <input id="rf-status" class="form-input form-input-sm w-36" placeholder="e.g. PAID" [value]="filterValue('status')" (change)="setFilter('status', $any($event.target).value)" />
+              </div>
+            }
+            @if (supports('employeeId')) {
+              <div>
+                <label class="form-label" for="rf-employee">Employee</label>
+                <select id="rf-employee" class="form-select form-select-sm w-auto" [value]="filterValue('employeeId')" (change)="setFilter('employeeId', $any($event.target).value)">
+                  <option value="">All employees</option>
+                  @for (e of hrEmployees(); track e.id) {
+                    <option [value]="e.id">{{ e.employeeCode }} — {{ e.firstName }} {{ e.lastName }}</option>
+                  }
+                </select>
+              </div>
+            }
+            @if (supports('departmentId')) {
+              <div>
+                <label class="form-label" for="rf-department">Department</label>
+                <select id="rf-department" class="form-select form-select-sm w-auto" [value]="filterValue('departmentId')" (change)="setFilter('departmentId', $any($event.target).value)">
+                  <option value="">All departments</option>
+                  @for (d of departments(); track d.id) {
+                    <option [value]="d.id">{{ d.name }}</option>
+                  }
+                </select>
+              </div>
+            }
+            @if (supports('branchId')) {
+              <div>
+                <label class="form-label" for="rf-branch">Branch</label>
+                <select id="rf-branch" class="form-select form-select-sm w-auto" [value]="filterValue('branchId')" (change)="setFilter('branchId', $any($event.target).value)">
+                  <option value="">All branches</option>
+                  @for (b of branches(); track b.id) {
+                    <option [value]="b.id">{{ b.name }}</option>
+                  }
+                </select>
+              </div>
+            }
+            @if (supports('leaveTypeId')) {
+              <div>
+                <label class="form-label" for="rf-leave-type">Leave type</label>
+                <select id="rf-leave-type" class="form-select form-select-sm w-auto" [value]="filterValue('leaveTypeId')" (change)="setFilter('leaveTypeId', $any($event.target).value)">
+                  <option value="">All leave types</option>
+                  @for (t of leaveTypes(); track t.id) {
+                    <option [value]="t.id">{{ t.name }}</option>
+                  }
+                </select>
+              </div>
+            }
+            @if (supports('payrollRunId')) {
+              <div>
+                <label class="form-label" for="rf-payroll-run">Payroll run</label>
+                <select id="rf-payroll-run" class="form-select form-select-sm w-auto" [value]="filterValue('payrollRunId')" (change)="setFilter('payrollRunId', $any($event.target).value)">
+                  <option value="">All runs</option>
+                  @for (r of payrollRuns(); track r.id) {
+                    <option [value]="r.id">{{ r.documentNumber }} ({{ r.month }}/{{ r.year }})</option>
+                  }
+                </select>
+              </div>
+            }
+            @if (supports('year')) {
+              <div>
+                <label class="form-label" for="rf-year">Year</label>
+                <input id="rf-year" type="number" class="form-input form-input-sm w-24" placeholder="e.g. 2026" [value]="filterValue('year')" (change)="setFilter('year', $any($event.target).value)" />
+              </div>
+            }
+            @if (supports('month')) {
+              <div>
+                <label class="form-label" for="rf-month">Month</label>
+                <select id="rf-month" class="form-select form-select-sm w-auto" [value]="filterValue('month')" (change)="setFilter('month', $any($event.target).value)">
+                  <option value="">All months</option>
+                  @for (m of [1,2,3,4,5,6,7,8,9,10,11,12]; track m) {
+                    <option [value]="m">{{ m }}</option>
+                  }
+                </select>
               </div>
             }
             @if (supports('days')) {

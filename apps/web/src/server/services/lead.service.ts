@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, ilike, isNull, lte, ne, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lte, ne, or, sql, type SQL } from 'drizzle-orm';
 import { customerDivisions, customers, db, leads,
   leadSources,
   leadStages,
@@ -8,6 +8,7 @@ import { customerDivisions, customers, db, leads,
 } from '../db';
 import type { CreateLeadInput, LeadListQuery, UpdateLeadInput } from '@pon/shared';
 import { allocateDocumentNumber } from './document-numbering.service';
+import { requirementMatchesSearch } from './crm-search.service';
 import { refreshPredictionInBackground } from './ai/prediction.service';
 import { assertDivisionSelection, getDivisionCode } from './customer-division.service';
 import { ConflictError, NotFoundError } from '@/lib/http';
@@ -36,41 +37,152 @@ export async function findDuplicateLead(tenantId: string, email?: string, mobile
   return db.query.leads.findFirst({ where: and(...conditions) });
 }
 
-export function buildLeadFilterConditions(tenantId: string, query: Pick<LeadListQuery, 'search' | 'leadStatusId' | 'leadStageId' | 'leadTemperatureId' | 'priority' | 'leadSourceId' | 'territoryId' | 'salesTeamId' | 'industryId' | 'productId' | 'behaviour' | 'followUpFilter' | 'assignedTo' | 'dateFrom' | 'dateTo' | 'customerId' | 'divisionId'>) {
+/** Powers both the live "is this number taken?" check and the create/update duplicate guard. `excludeId` lets an edit check against every *other* lead. */
+export async function findLeadByNumber(tenantId: string, leadNumber: string, excludeId?: string) {
+  const conditions = [eq(leads.tenantId, tenantId), notDeleted(), eq(leads.leadNumber, leadNumber)];
+  if (excludeId) conditions.push(ne(leads.id, excludeId));
+  return db.query.leads.findFirst({ where: and(...conditions) });
+}
+
+/** Distinguishes the lead-number unique-violation from any other so the message names the actual conflicting field, and closes the race a pre-check alone cannot. */
+function conflictFromLeadNumberViolation(error: unknown, leadNumber: string): unknown {
+  for (let cur: unknown = error, d = 0; cur && d < 5; d += 1) {
+    const c = cur as { code?: string; constraint?: string };
+    if (c.code === '23505' && c.constraint === 'leads_tenant_lead_number_idx') {
+      return new ConflictError(`Lead number "${leadNumber}" is already in use`);
+    }
+    cur = (cur as { cause?: unknown }).cause;
+  }
+  return error;
+}
+
+export function buildLeadFilterConditions(
+  tenantId: string,
+  query: Pick<
+    LeadListQuery,
+    | 'search'
+    | 'leadStatusId'
+    | 'leadStageId'
+    | 'leadTemperatureId'
+    | 'leadSourceId'
+    | 'territoryId'
+    | 'salesTeamId'
+    | 'industryId'
+    | 'productId'
+    | 'behaviour'
+    | 'followUpFilter'
+    | 'assignedTo'
+    | 'dateFrom'
+    | 'dateTo'
+    | 'customerId'
+    | 'divisionId'
+    | 'customerCategory'
+    | 'dateBasis'
+    | 'companyName'
+    | 'customerTypeIds'
+    | 'customerStatus'
+    | 'divisionIds'
+    | 'contactPersonIds'
+    | 'assignedToIds'
+    | 'productTypeIds'
+    | 'requirementStatus'
+    | 'followUpStatus'
+    | 'followUpType'
+    | 'followUpAssignedTo'
+    | 'nextFollowUpDate'
+    | 'overdueFollowUpsOnly'
+  >,
+) {
   const conditions = [eq(leads.tenantId, tenantId), notDeleted()];
   if (query.search) {
     conditions.push(
       or(
         ilike(leads.leadName, `%${query.search}%`),
         ilike(leads.companyName, `%${query.search}%`),
+        ilike(leads.contactPerson, `%${query.search}%`),
         ilike(leads.leadNumber, `%${query.search}%`),
         ilike(leads.email, `%${query.search}%`),
         ilike(leads.mobile, `%${query.search}%`),
+        ilike(leads.productInterest, `%${query.search}%`),
+        // A lead that has since converted is still found by the number of
+        // the opportunity it became.
+        sql`exists (select 1 from opportunities o where o.lead_id = ${leads.id} and o.opportunity_number ilike ${`%${query.search}%`})`,
+        // MPN / model / requirement description live on the requirement lines, not here.
+        requirementMatchesSearch(leads.id, 'lead_id', query.search),
       )!,
     );
   }
+  if (query.companyName) conditions.push(ilike(leads.companyName, `%${query.companyName}%`));
   if (query.leadStatusId) conditions.push(eq(leads.leadStatusId, query.leadStatusId));
   if (query.leadStageId) conditions.push(eq(leads.leadStageId, query.leadStageId));
   if (query.leadTemperatureId) conditions.push(eq(leads.leadTemperatureId, query.leadTemperatureId));
-  if (query.priority) conditions.push(eq(leads.priority, query.priority));
   if (query.leadSourceId) conditions.push(eq(leads.leadSourceId, query.leadSourceId));
   if (query.territoryId) conditions.push(eq(leads.territoryId, query.territoryId));
   if (query.salesTeamId) conditions.push(eq(leads.salesTeamId, query.salesTeamId));
   if (query.industryId) conditions.push(eq(leads.industryId, query.industryId));
   if (query.customerId) conditions.push(eq(leads.customerId, query.customerId));
   if (query.divisionId) conditions.push(eq(leads.divisionId, query.divisionId));
+  if (query.customerCategory) conditions.push(eq(leads.customerCategory, query.customerCategory));
+  if (query.divisionIds?.length) conditions.push(inArray(leads.divisionId, query.divisionIds));
+  if (query.assignedTo) conditions.push(eq(leads.assignedTo, query.assignedTo));
+  if (query.assignedToIds?.length) conditions.push(inArray(leads.assignedTo, query.assignedToIds));
+
+  // The linked Customer's own type/status — a lead with no Customer yet
+  // (the ordinary case before conversion) never matches either.
+  if (query.customerTypeIds?.length || query.customerStatus) {
+    const customerConditions: SQL[] = [];
+    if (query.customerTypeIds?.length) {
+      const typeIds = sql.join(query.customerTypeIds.map((id) => sql`${id}`), sql`, `);
+      customerConditions.push(sql`c.customer_type_id in (${typeIds})`);
+    }
+    if (query.customerStatus) customerConditions.push(sql`c.status = ${query.customerStatus}`);
+    conditions.push(
+      sql`exists (select 1 from customers c where c.id = ${leads.customerId} and ${and(...customerConditions)})`,
+    );
+  }
+
+  // A named contact on the lead, not the free-text `contactPerson` column.
+  // The id list is built with `sql.join` rather than interpolated directly:
+  // Drizzle expands an interpolated array into a parameter *list* (`$3, $4`),
+  // which `in (...)` cannot use directly without the parentheses it supplies.
+  if (query.contactPersonIds?.length) {
+    const ids = sql.join(query.contactPersonIds.map((id) => sql`${id}`), sql`, `);
+    conditions.push(sql`exists (select 1 from contacts ct where ct.lead_id = ${leads.id} and ct.id in (${ids}))`);
+  }
+
   if (query.productId) {
     conditions.push(
       sql`exists (select 1 from product_requirements pr where pr.lead_id = ${leads.id} and pr.product_id = ${query.productId} and pr.deleted_at is null)`,
     );
   }
+  if (query.productTypeIds?.length) {
+    const typeIds = sql.join(query.productTypeIds.map((id) => sql`${id}`), sql`, `);
+    conditions.push(
+      sql`exists (select 1 from product_requirements pr where pr.lead_id = ${leads.id} and pr.deleted_at is null and pr.product_type_id in (${typeIds}))`,
+    );
+  }
+  if (query.requirementStatus) {
+    conditions.push(
+      sql`exists (select 1 from product_requirements pr where pr.lead_id = ${leads.id} and pr.deleted_at is null and pr.feasibility_status = ${query.requirementStatus})`,
+    );
+  }
+
   // Filtering by meaning rather than by row: "show me everything converted",
-  // whatever this tenant calls it.
-  if (query.behaviour) {
+  // whatever this tenant calls it. `PIPELINE` is not a real behaviour any
+  // status row carries — see the schema comment — so it gets its own branch
+  // rather than an equality check.
+  if (query.behaviour === 'PIPELINE') {
+    conditions.push(
+      sql`not exists (select 1 from lead_statuses s where s.id = ${leads.leadStatusId} and s.behaviour in ('LOST', 'CONVERTED'))`,
+    );
+  } else if (query.behaviour) {
     conditions.push(
       sql`exists (select 1 from lead_statuses s where s.id = ${leads.leadStatusId} and s.behaviour = ${query.behaviour})`,
     );
   }
+  // Each value names exactly one dashboard tile — see the schema comment for
+  // what each means. Kept as a chain of exact matches, not overlapping
+  // ranges, so a click always shows precisely what was counted.
   if (query.followUpFilter === 'today') {
     conditions.push(
       sql`exists (select 1 from lead_follow_ups lfu where lfu.lead_id = ${leads.id} and lfu.status = 'PENDING' and lfu.follow_up_date = current_date)`,
@@ -79,10 +191,56 @@ export function buildLeadFilterConditions(tenantId: string, query: Pick<LeadList
     conditions.push(
       sql`exists (select 1 from lead_follow_ups lfu where lfu.lead_id = ${leads.id} and lfu.status = 'PENDING' and lfu.follow_up_date < current_date)`,
     );
+  } else if (query.followUpFilter === 'dueOrOverdue') {
+    conditions.push(
+      sql`exists (select 1 from lead_follow_ups lfu where lfu.lead_id = ${leads.id} and lfu.status = 'PENDING' and lfu.follow_up_date <= current_date)`,
+    );
+  } else if (query.followUpFilter === 'upcoming') {
+    conditions.push(
+      sql`exists (select 1 from lead_follow_ups lfu where lfu.lead_id = ${leads.id} and lfu.status = 'PENDING' and lfu.follow_up_date > current_date)`,
+    );
+  } else if (query.followUpFilter === 'completed') {
+    conditions.push(
+      sql`exists (select 1 from lead_follow_ups lfu where lfu.lead_id = ${leads.id} and lfu.status = 'COMPLETED')`,
+    );
   }
-  if (query.assignedTo) conditions.push(eq(leads.assignedTo, query.assignedTo));
-  if (query.dateFrom) conditions.push(gte(leads.createdAt, new Date(query.dateFrom)));
-  if (query.dateTo) conditions.push(lte(leads.createdAt, new Date(query.dateTo)));
+  // The follow-up filters below name a follow-up row directly, independent of
+  // the today/overdue quick view above — a tenant can combine "type = Demo"
+  // with "overdue" to ask "which demos have slipped". Written as literal `lfu.`
+  // column references throughout, not Drizzle column objects: once a table is
+  // aliased in raw SQL, Postgres only accepts that alias, not the real table
+  // name Drizzle would otherwise render.
+  if (query.followUpStatus || query.followUpType || query.followUpAssignedTo || query.nextFollowUpDate) {
+    const fu: SQL[] = [];
+    if (query.followUpStatus) fu.push(sql`lfu.status = ${query.followUpStatus}`);
+    if (query.followUpType) fu.push(sql`lfu.follow_up_type = ${query.followUpType}`);
+    if (query.followUpAssignedTo) fu.push(sql`lfu.assigned_to = ${query.followUpAssignedTo}`);
+    if (query.nextFollowUpDate) fu.push(sql`lfu.follow_up_date = ${query.nextFollowUpDate}`);
+    conditions.push(
+      sql`exists (select 1 from lead_follow_ups lfu where lfu.lead_id = ${leads.id} and ${and(...fu)})`,
+    );
+  }
+  if (query.overdueFollowUpsOnly) {
+    conditions.push(
+      sql`exists (select 1 from lead_follow_ups lfu where lfu.lead_id = ${leads.id} and lfu.status = 'PENDING' and lfu.follow_up_date < current_date)`,
+    );
+  }
+
+  // `dateBasis` picks what the range is measured against: when a lead was
+  // created, or when it next has a follow-up scheduled.
+  if (query.dateBasis === 'FOLLOW_UP') {
+    if (query.dateFrom || query.dateTo) {
+      const fu: SQL[] = [];
+      if (query.dateFrom) fu.push(sql`lfu.follow_up_date >= ${query.dateFrom}`);
+      if (query.dateTo) fu.push(sql`lfu.follow_up_date <= ${query.dateTo}`);
+      conditions.push(
+        sql`exists (select 1 from lead_follow_ups lfu where lfu.lead_id = ${leads.id} and ${and(...fu)})`,
+      );
+    }
+  } else {
+    if (query.dateFrom) conditions.push(gte(leads.createdAt, new Date(query.dateFrom)));
+    if (query.dateTo) conditions.push(lte(leads.createdAt, new Date(query.dateTo)));
+  }
   return and(...conditions);
 }
 
@@ -231,54 +389,62 @@ export async function createLead(tenantId: string, input: CreateLeadInput, creat
   const defaultStage = await resolveDefaultStage(tenantId);
 
   const created = await db.transaction(async (tx) => {
-    const leadNumber = await allocateDocumentNumber(tx, tenantId, 'LEAD', { divisionCode });
-    const [lead] = await tx
-      .insert(leads)
-      .values({
-        tenantId,
-        leadNumber,
-        leadName: input.leadName,
-        companyName: input.companyName,
-        customerId: input.customerId,
-        divisionId: input.divisionId,
-        contactPerson: input.contactPerson,
-        email: input.email || undefined,
-        mobile: input.mobile,
-        alternateMobile: input.alternateMobile,
-        leadSourceId: input.leadSourceId,
-        leadStatusId: input.leadStatusId ?? defaultStatus.id,
-        leadStageId: input.leadStageId ?? defaultStage?.id,
-        leadTemperatureId: input.leadTemperatureId,
-        priority: input.priority,
-        industryId: input.industryId,
-        territoryId: input.territoryId,
-        salesTeamId: input.salesTeamId,
-        assignedTo: input.assignedTo,
-        productInterest: input.productInterest,
-        expectedValue: input.expectedValue?.toString(),
-        expectedClosingDate: input.expectedClosingDate,
-        addressLine1: input.addressLine1,
-        city: input.city,
-        state: input.state,
-        country: input.country,
-        gstNumber: input.gstNumber || undefined,
-        panNumber: input.panNumber || undefined,
-        district: input.district,
-        postalCode: input.postalCode || undefined,
-        countryId: input.countryId,
-        stateId: input.stateId,
-        districtId: input.districtId,
-        latitude: input.latitude?.toFixed(7),
-        longitude: input.longitude?.toFixed(7),
-        formattedAddress: input.formattedAddress,
-        placeId: input.placeId,
-        remarks: input.remarks,
-        createdBy,
-      })
-      .returning();
+    // A manually-typed number wins; otherwise the tenant's configured series
+    // supplies the next one. The unique index (not a pre-check) is what
+    // actually closes the race between two concurrent manual entries — see
+    // `conflictFromLeadNumberViolation` below.
+    const leadNumber = input.leadNumber?.trim() || (await allocateDocumentNumber(tx, tenantId, 'LEAD', { divisionCode }));
+    try {
+      const [lead] = await tx
+        .insert(leads)
+        .values({
+          tenantId,
+          leadNumber,
+          leadName: input.leadName,
+          companyName: input.companyName,
+          customerId: input.customerId,
+          customerCategory: input.customerCategory,
+          divisionId: input.divisionId,
+          contactPerson: input.contactPerson,
+          email: input.email || undefined,
+          mobile: input.mobile,
+          alternateMobile: input.alternateMobile,
+          leadSourceId: input.leadSourceId,
+          leadStatusId: input.leadStatusId ?? defaultStatus.id,
+          leadStageId: input.leadStageId ?? defaultStage?.id,
+          leadTemperatureId: input.leadTemperatureId,
+          industryId: input.industryId,
+          territoryId: input.territoryId,
+          salesTeamId: input.salesTeamId,
+          assignedTo: input.assignedTo,
+          productInterest: input.productInterest,
+          expectedValue: input.expectedValue?.toString(),
+          expectedClosingDate: input.expectedClosingDate,
+          addressLine1: input.addressLine1,
+          city: input.city,
+          state: input.state,
+          country: input.country,
+          gstNumber: input.gstNumber || undefined,
+          panNumber: input.panNumber || undefined,
+          district: input.district,
+          postalCode: input.postalCode || undefined,
+          countryId: input.countryId,
+          stateId: input.stateId,
+          districtId: input.districtId,
+          latitude: input.latitude?.toFixed(7),
+          longitude: input.longitude?.toFixed(7),
+          formattedAddress: input.formattedAddress,
+          placeId: input.placeId,
+          remarks: input.remarks,
+          createdBy,
+        })
+        .returning();
 
-    if (!lead) throw new Error('Failed to create lead');
-    return lead;
+      if (!lead) throw new Error('Failed to create lead');
+      return lead;
+    } catch (error) {
+      throw conflictFromLeadNumberViolation(error, leadNumber);
+    }
   });
 
   // After the transaction commits, never inside it: the scorer reads through its
@@ -318,19 +484,32 @@ export async function updateLead(tenantId: string, id: string, input: UpdateLead
   await assertDivisionSelection(tenantId, effectiveCustomerId, effectiveDivisionId);
   const clearStaleDivision = customerChanged && input.divisionId === undefined ? { divisionId: null } : {};
 
-  const [updated] = await db
-    .update(leads)
-    .set({
-      ...input,
-      ...clearStaleDivision,
-      expectedValue: input.expectedValue !== undefined ? input.expectedValue.toString() : undefined,
-      latitude: input.latitude !== undefined ? input.latitude.toFixed(7) : undefined,
-      longitude: input.longitude !== undefined ? input.longitude.toFixed(7) : undefined,
-      updatedBy,
-      updatedAt: new Date(),
-    })
-    .where(and(eq(leads.id, id), eq(leads.tenantId, tenantId)))
-    .returning();
+  // A blank string means "leave it alone", same convention as every other
+  // optional text field here — it never clears an existing lead number.
+  // Destructured out of `...input` below so an empty string can't slip
+  // through and blank the column.
+  const { leadNumber: rawLeadNumber, ...inputWithoutLeadNumber } = input;
+  const leadNumber = rawLeadNumber?.trim() || undefined;
+
+  let updated;
+  try {
+    [updated] = await db
+      .update(leads)
+      .set({
+        ...inputWithoutLeadNumber,
+        ...(leadNumber ? { leadNumber } : {}),
+        ...clearStaleDivision,
+        expectedValue: input.expectedValue !== undefined ? input.expectedValue.toString() : undefined,
+        latitude: input.latitude !== undefined ? input.latitude.toFixed(7) : undefined,
+        longitude: input.longitude !== undefined ? input.longitude.toFixed(7) : undefined,
+        updatedBy,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(leads.id, id), eq(leads.tenantId, tenantId)))
+      .returning();
+  } catch (error) {
+    throw conflictFromLeadNumberViolation(error, leadNumber ?? existing.leadNumber);
+  }
 
   // Fire-and-forget: an edit changes the inputs a score is built from, so the
   // stored prediction is refreshed without the caller waiting for it. A failure

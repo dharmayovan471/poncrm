@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -6,6 +6,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTabsModule } from '@angular/material/tabs';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { BANK_ACCOUNT_TYPES, CONTACT_ROLES, PERMISSIONS, type BankAccountType, type ContactRole, type PermissionCode } from '@pon/shared';
 
@@ -21,6 +22,7 @@ import type { Opportunity } from '../models/opportunity.models';
 import { OpportunityService } from '../services/opportunity.service';
 import type { BankDetail, Contact, CustomerDetail, CustomerDivisionSummary } from '../models/customer.models';
 import { BankDetailService, ContactService, CustomerDivisionService, CustomerService } from '../services/customer.service';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
@@ -32,7 +34,7 @@ const STATUS_CLASS: Record<string, string> = {
 
 @Component({
   selector: 'app-customer-detail',
-  imports: [DatePipe, FormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatTabsModule, RouterLink, BreadcrumbComponent],
+  imports: [DatePipe, FormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatTabsModule, MatTooltipModule, NgTemplateOutlet, RouterLink, BreadcrumbComponent, AutoCapitalizeDirective],
   templateUrl: './customer-detail.component.html',
 })
 export class CustomerDetailComponent {
@@ -112,6 +114,8 @@ export class CustomerDetailComponent {
   protected readonly expandedDivisionId = signal<string | null>(null);
   protected readonly divisionContacts = signal<Contact[]>([]);
   protected readonly addingDivisionContact = signal(false);
+  /** Set while an existing division contact is being edited in place; null means the form is adding a new one. */
+  protected readonly editingDivisionContactId = signal<string | null>(null);
   protected divisionContactName = '';
   protected divisionContactDesignation = '';
   protected divisionContactRole: ContactRole = 'COMMERCIAL';
@@ -120,6 +124,10 @@ export class CustomerDetailComponent {
 
   protected readonly divisionCommercialContacts = computed(() => this.divisionContacts().filter((c) => c.contactRole === 'COMMERCIAL'));
   protected readonly divisionTechnicalContacts = computed(() => this.divisionContacts().filter((c) => c.contactRole === 'TECHNICAL'));
+  /** Everything that is neither Commercial nor Technical — without this group those contacts would be saved but rendered nowhere. */
+  protected readonly divisionOtherContacts = computed(() =>
+    this.divisionContacts().filter((c) => c.contactRole !== 'COMMERCIAL' && c.contactRole !== 'TECHNICAL'),
+  );
 
   // ---------------- Leads / Opportunities tabs (lazy-loaded on first visit) ----------------
   protected readonly leads = signal<Lead[]>([]);
@@ -432,8 +440,16 @@ export class CustomerDetailComponent {
     this.refreshExpandedDivisionContacts();
   }
 
+  /** Keeps the Divisions table's Contacts column truthful without re-fetching the whole summary. */
+  private adjustDivisionContactCount(divisionId: string, delta: number): void {
+    this.divisions.update((list) =>
+      list.map((d) => (d.id === divisionId ? { ...d, contactCount: Math.max(0, d.contactCount + delta) } : d)),
+    );
+  }
+
   protected startAddDivisionContact(role: ContactRole): void {
     this.addingDivisionContact.set(true);
+    this.editingDivisionContactId.set(null);
     this.divisionContactName = '';
     this.divisionContactDesignation = '';
     this.divisionContactRole = role;
@@ -441,6 +457,23 @@ export class CustomerDetailComponent {
     this.divisionContactMobile = '';
   }
 
+  /** Opens the same inline form against an existing contact — the role is editable, so a contact can be moved between groups. */
+  protected startEditDivisionContact(contact: Contact): void {
+    this.addingDivisionContact.set(true);
+    this.editingDivisionContactId.set(contact.id);
+    this.divisionContactName = contact.contactName;
+    this.divisionContactDesignation = contact.designation ?? '';
+    this.divisionContactRole = contact.contactRole;
+    this.divisionContactEmail = contact.email ?? '';
+    this.divisionContactMobile = contact.mobile ?? '';
+  }
+
+  protected cancelDivisionContactForm(): void {
+    this.addingDivisionContact.set(false);
+    this.editingDivisionContactId.set(null);
+  }
+
+  /** One form serves both adding and editing — `editingDivisionContactId` decides which. */
   protected saveDivisionContact(): void {
     const divisionId = this.expandedDivisionId();
     if (!divisionId) return;
@@ -449,35 +482,42 @@ export class CustomerDetailComponent {
       this.toast.error('A contact needs a name.');
       return;
     }
+
+    const fields = {
+      contactName: name,
+      designation: this.divisionContactDesignation.trim() || undefined,
+      email: this.divisionContactEmail.trim() || undefined,
+      mobile: this.divisionContactMobile.trim() || undefined,
+      contactRole: this.divisionContactRole,
+    };
+    const editingId = this.editingDivisionContactId();
+
     this.busy.set(true);
-    this.contactService
-      .create({
-        customerId: this.id,
-        divisionId,
-        contactName: name,
-        designation: this.divisionContactDesignation.trim() || undefined,
-        email: this.divisionContactEmail.trim() || undefined,
-        mobile: this.divisionContactMobile.trim() || undefined,
-        contactRole: this.divisionContactRole,
-        isPrimary: false,
-        isActive: true,
-      })
-      .subscribe({
-        next: (res) => {
-          this.busy.set(false);
-          if (res.success) {
-            this.toast.success(`${res.data.contactName} added.`);
-            this.addingDivisionContact.set(false);
-            this.divisionContacts.update((list) => [...list, res.data]);
-          } else {
-            this.toast.error(res.error.message);
-          }
-        },
-        error: (err: unknown) => {
-          this.busy.set(false);
-          this.toast.error(extractApiError(err).message);
-        },
-      });
+    const request$ = editingId
+      ? this.contactService.update(editingId, fields)
+      : this.contactService.create({ ...fields, customerId: this.id, divisionId, isPrimary: false, isActive: true });
+
+    request$.subscribe({
+      next: (res) => {
+        this.busy.set(false);
+        if (!res.success) {
+          this.toast.error(res.error.message);
+          return;
+        }
+        this.toast.success(editingId ? `${res.data.contactName} updated.` : `${res.data.contactName} added.`);
+        this.cancelDivisionContactForm();
+        if (editingId) {
+          this.divisionContacts.update((list) => list.map((c) => (c.id === editingId ? res.data : c)));
+        } else {
+          this.divisionContacts.update((list) => [...list, res.data]);
+          this.adjustDivisionContactCount(divisionId, 1);
+        }
+      },
+      error: (err: unknown) => {
+        this.busy.set(false);
+        this.toast.error(extractApiError(err).message);
+      },
+    });
   }
 
   private refreshExpandedDivisionContacts(): void {
@@ -510,6 +550,7 @@ export class CustomerDetailComponent {
         next: (res) => {
           if (res.success) {
             this.divisionContacts.update((list) => list.filter((c) => c.id !== contact.id));
+            if (contact.divisionId) this.adjustDivisionContactCount(contact.divisionId, -1);
           } else {
             this.toast.error(res.error.message);
           }

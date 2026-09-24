@@ -14,6 +14,7 @@ import type { Warehouse } from '../../purchase/models/purchase.models';
 import { WarehouseService } from '../../purchase/services/purchase.service';
 import type { BinListRow, LocationTree, LocationTreeRack, LocationTreeShelf, LocationTreeZone } from '../models/location.models';
 import { LocationService } from '../services/location.service';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
@@ -26,7 +27,7 @@ const BIN_STATUS_CLASS: Record<string, string> = {
 
 @Component({
   selector: 'app-locations',
-  imports: [FormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent],
+  imports: [FormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, AutoCapitalizeDirective],
   templateUrl: './locations.component.html',
 })
 export class LocationsComponent {

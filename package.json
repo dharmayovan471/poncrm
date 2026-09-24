@@ -11,6 +11,8 @@
     "dev:shell": "npm run start -w apps/shell",
     "build:web": "npm run build -w apps/web",
     "build:shell": "npm run build -w apps/shell",
+    "build:iis": "npm run build:web && npm run build:shell && node deploy/iis/build-iis.mjs",
+    "package:iis": "node deploy/iis/build-iis.mjs",
     "typecheck": "npm run typecheck -w packages/db && npm run typecheck -w packages/shared && npm run typecheck -w apps/web && npm run typecheck -w apps/shell",
     "db:generate": "npm run db:generate -w packages/db",
     "db:push": "npm run db:push -w packages/db",

@@ -115,3 +115,8 @@ function sqlState(error: unknown): string | undefined {
 export function isUniqueViolation(error: unknown): boolean {
   return sqlState(error) === '23505';
 }
+
+/** True when the error is a Postgres foreign-key violation (23503) — e.g. a reference to an id that does not exist or belongs to another tenant. */
+export function isForeignKeyViolation(error: unknown): boolean {
+  return sqlState(error) === '23503';
+}

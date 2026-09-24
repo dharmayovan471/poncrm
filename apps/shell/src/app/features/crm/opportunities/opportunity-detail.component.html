@@ -43,8 +43,32 @@
                   LOST
                 </span>
               }
+              @if (d.reopenedAt) {
+                <span class="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
+                  RE-OPENED
+                </span>
+              }
+              @if (d.copiedFromOpportunityId) {
+                <a
+                  class="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700 hover:underline dark:bg-blue-900/40 dark:text-blue-300"
+                  [routerLink]="['/crm/opportunities', d.copiedFromOpportunityId]"
+                >
+                  COPIED FROM ANOTHER ENQUIRY
+                </a>
+              }
             </div>
-            <p class="font-mono text-sm text-gray-500 dark:text-gray-400">{{ d.opportunityNumber }}</p>
+            <p class="flex flex-wrap items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+              <span class="font-mono">{{ d.opportunityNumber }}</span>
+              @if (d.leadId) {
+                <span class="text-gray-300 dark:text-gray-700">&middot;</span>
+                <span>
+                  from lead
+                  <a class="font-mono text-[var(--app-accent)] hover:underline" [routerLink]="['/leads', d.leadId]">
+                    {{ d.leadNumber ?? 'view' }}
+                  </a>
+                </span>
+              }
+            </p>
           </div>
 
           <div class="flex items-center gap-2">
@@ -68,7 +92,19 @@
               <span class="rounded-md bg-gray-100 px-3 py-1.5 text-sm text-gray-500 dark:bg-gray-800 dark:text-gray-400">
                 Closed — stage changes are locked
               </span>
+              <button type="button" class="btn-primary" [disabled]="busy()" (click)="reopen()">
+                <mat-icon>restart_alt</mat-icon>
+                Re-open
+              </button>
             }
+            <button type="button" class="btn-secondary" [disabled]="busy()" (click)="duplicate()">
+              <mat-icon>difference</mat-icon>
+              Copy
+            </button>
+            <button type="button" class="btn-secondary" [disabled]="busy()" (click)="copyToCustomer()">
+              <mat-icon>content_copy</mat-icon>
+              Copy to Customer
+            </button>
             <button type="button" class="btn-secondary" (click)="edit()">
               <mat-icon>edit</mat-icon>
               Edit
@@ -115,10 +151,84 @@
                   <div class="theme-card bg-white p-5 dark:bg-gray-900">
                     <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Details</h2>
                     <dl class="flex flex-col gap-3 text-sm">
+                      <!-- Where this deal came from. A converted enquiry keeps its lead
+                           reference so the deal can always be traced back to it. -->
+                      <div>
+                        <dt class="text-xs uppercase tracking-wide text-gray-400">Lead No.</dt>
+                        <dd>
+                          @if (d.leadId) {
+                            <a class="font-mono text-[var(--app-accent)] hover:underline" [routerLink]="['/leads', d.leadId]">
+                              {{ d.leadNumber ?? d.leadId }}
+                            </a>
+                          } @else {
+                            <span class="text-gray-400">— raised directly, not from a lead</span>
+                          }
+                        </dd>
+                      </div>
+                      @if (d.leadId) {
+                        <div>
+                          <dt class="text-xs uppercase tracking-wide text-gray-400">Lead Link</dt>
+                          <dd>
+                            <a class="inline-flex items-center gap-1 text-[var(--app-accent)] hover:underline" [routerLink]="['/leads', d.leadId]">
+                              <mat-icon class="text-[15px] leading-none">open_in_new</mat-icon>
+                              {{ d.leadName ?? 'Open lead' }}
+                            </a>
+                          </dd>
+                        </div>
+                      }
                       <div>
                         <dt class="text-xs uppercase tracking-wide text-gray-400">Customer</dt>
                         <dd>{{ d.customerName ?? '—' }}</dd>
                       </div>
+                      @if (d.companyName) {
+                        <div>
+                          <dt class="text-xs uppercase tracking-wide text-gray-400">Company</dt>
+                          <dd>{{ d.companyName }}</dd>
+                        </div>
+                      }
+                      @if (d.contactPerson) {
+                        <div>
+                          <dt class="text-xs uppercase tracking-wide text-gray-400">Contact person</dt>
+                          <dd>{{ d.contactPerson }}</dd>
+                        </div>
+                      }
+                      @if (d.email || d.mobile) {
+                        <div>
+                          <dt class="text-xs uppercase tracking-wide text-gray-400">Reachable at</dt>
+                          <dd class="flex flex-col gap-0.5">
+                            @if (d.mobile) {
+                              <span>{{ d.mobile }}@if (d.alternateMobile) { <span class="text-gray-400"> / {{ d.alternateMobile }}</span> }</span>
+                            }
+                            @if (d.email) {
+                              <span class="truncate">{{ d.email }}</span>
+                            }
+                          </dd>
+                        </div>
+                      }
+                      @if (d.productInterest) {
+                        <div>
+                          <dt class="text-xs uppercase tracking-wide text-gray-400">Product interest</dt>
+                          <dd>{{ d.productInterest }}</dd>
+                        </div>
+                      }
+                      @if (enquiryAddress()) {
+                        <div>
+                          <dt class="text-xs uppercase tracking-wide text-gray-400">Address</dt>
+                          <dd>{{ enquiryAddress() }}</dd>
+                        </div>
+                      }
+                      @if (d.gstNumber || d.panNumber) {
+                        <div>
+                          <dt class="text-xs uppercase tracking-wide text-gray-400">GSTIN / PAN</dt>
+                          <dd class="font-mono">{{ d.gstNumber ?? '—' }} / {{ d.panNumber ?? '—' }}</dd>
+                        </div>
+                      }
+                      @if (d.qualificationNotes) {
+                        <div>
+                          <dt class="text-xs uppercase tracking-wide text-gray-400">Qualification notes</dt>
+                          <dd>{{ d.qualificationNotes }}</dd>
+                        </div>
+                      }
                       <div>
                         <dt class="text-xs uppercase tracking-wide text-gray-400">Contact</dt>
                         <dd>{{ d.contactName ?? '—' }}</dd>
@@ -185,7 +295,7 @@
                 </div>
               </ng-template>
             </mat-tab>
-            <mat-tab label="CRM Products">
+            <mat-tab label="Business Requirement">
               <ng-template matTabContent>
                 <div class="p-4">
                   <app-products-tab [opportunityId]="id" />
@@ -196,6 +306,48 @@
               <ng-template matTabContent>
                 <div class="p-4">
                   <app-follow-ups-tab [opportunityId]="id" />
+                </div>
+              </ng-template>
+            </mat-tab>
+            <mat-tab label="Contacts">
+              <ng-template matTabContent>
+                <div class="p-4">
+                  <app-contacts-tab [opportunityId]="id" />
+                </div>
+              </ng-template>
+            </mat-tab>
+            <mat-tab label="Proposal">
+              <ng-template matTabContent>
+                <div class="p-4">
+                  <app-proposals-tab [opportunityId]="id" />
+                </div>
+              </ng-template>
+            </mat-tab>
+            <mat-tab label="Notes">
+              <ng-template matTabContent>
+                <div class="p-4">
+                  <app-notes-tab [opportunityId]="id" />
+                </div>
+              </ng-template>
+            </mat-tab>
+            <mat-tab label="Documents">
+              <ng-template matTabContent>
+                <div class="p-4">
+                  <app-documents-tab [opportunityId]="id" />
+                </div>
+              </ng-template>
+            </mat-tab>
+            <mat-tab label="Timeline">
+              <ng-template matTabContent>
+                <div class="p-4">
+                  <app-timeline-tab [opportunityId]="id" />
+                </div>
+              </ng-template>
+            </mat-tab>
+            <mat-tab label="Linked Sales">
+              <ng-template matTabContent>
+                <div class="p-4">
+                  <app-linked-sales-tab [opportunityId]="id" />
                 </div>
               </ng-template>
             </mat-tab>

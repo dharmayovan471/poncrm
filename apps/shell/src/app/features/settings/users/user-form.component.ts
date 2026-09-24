@@ -16,12 +16,13 @@ import type { Role } from '../models/role.models';
 import type { TenantUserDetail } from '../models/tenant-user.models';
 import { RoleService } from '../services/role.service';
 import { TenantUserService } from '../services/tenant-user.service';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
 @Component({
   selector: 'app-user-form',
-  imports: [FormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent],
+  imports: [FormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, AutoCapitalizeDirective],
   templateUrl: './user-form.component.html',
 })
 export class UserFormComponent {

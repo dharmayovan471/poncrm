@@ -11,12 +11,13 @@ import { ToastService } from '../../../core/notifications/toast.service';
 import { applyZodErrors, fieldError, zodValidate } from '../../../core/validation/zod-form';
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
 import { WarehouseService } from '../services/purchase.service';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
 @Component({
   selector: 'app-warehouse-form',
-  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent],
+  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, AutoCapitalizeDirective],
   templateUrl: './warehouse-form.component.html',
 })
 export class WarehouseFormComponent {

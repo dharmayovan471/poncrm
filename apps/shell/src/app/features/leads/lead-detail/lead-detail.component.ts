@@ -15,6 +15,7 @@ import { PermissionService } from '../../../core/auth/permission.service';
 import { ToastService } from '../../../core/notifications/toast.service';
 import { zodValidate } from '../../../core/validation/zod-form';
 import { confirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { customerRequiredDialog } from '../../../shared/components/customer-required-dialog/customer-required-dialog.component';
 import { promptDialog } from '../../../shared/components/prompt-dialog/prompt-dialog.component';
 import { LeadActivityService } from '../services/lead-activity.service';
 import { LeadFollowUpService } from '../services/lead-follow-up.service';
@@ -167,10 +168,6 @@ export class LeadDetailComponent {
     return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? '') : '')).toUpperCase();
   }
 
-  protected goToOverviewTab(): void {
-    this.selectedTabIndex.set(0);
-  }
-
   protected onOverviewSaved(lead: Lead): void {
     this.lead.set(lead);
   }
@@ -209,22 +206,25 @@ export class LeadDetailComponent {
   }
 
   /**
-   * Promotes a won lead to a customer account.
-   *
-   * The backend refuses a second conversion, so the confirmation here is about
-   * intent rather than protecting the data — a double-click cannot create two
-   * accounts either way.
-   */
-  /**
    * Puts the lead into the sales pipeline as a deal.
    *
-   * Deliberately available before the lead is won — a deal in Negotiation is
-   * exactly the thing the pipeline exists to track. The backend refuses a
-   * second conversion, so this cannot fork one lead into two deals.
+   * A deal needs an account to bill and ship against, so a Customer must
+   * already be linked to the lead before this proceeds — checked here,
+   * up front, rather than letting the user discover it only when the save
+   * fails. The backend refuses a second conversion, so this cannot fork
+   * one lead into two deals.
    */
   protected convertToOpportunity(): void {
     const lead = this.lead();
     if (!lead) return;
+
+    if (!lead.customerId) {
+      customerRequiredDialog(this.dialog, { leadName: lead.leadName }).subscribe((createCustomer) => {
+        if (!createCustomer) return;
+        this.createCustomerAndReturnToLead(lead);
+      });
+      return;
+    }
 
     confirmDialog(this.dialog, {
       title: 'Create opportunity',
@@ -248,6 +248,32 @@ export class LeadDetailComponent {
           this.toast.error(extractApiError(err).message);
         },
       });
+    });
+  }
+
+  /**
+   * Reached only from the Convert-to-Opportunity customer-required prompt:
+   * creates the customer and reloads this lead in place (rather than
+   * navigating to the new customer, as the standalone "Create Customer"
+   * menu action does) so the user lands back on the lead with the customer
+   * now linked, ready to click Convert to Opportunity again.
+   */
+  private createCustomerAndReturnToLead(lead: Lead): void {
+    this.actionBusy.set(true);
+    this.customerService.convertLead(lead.id, { createContact: true }).subscribe({
+      next: (res) => {
+        this.actionBusy.set(false);
+        if (res.success) {
+          this.toast.success(`Customer ${res.data.customer.customerCode} created and linked. You can now convert this lead to an opportunity.`);
+          this.load();
+        } else {
+          this.toast.error(res.error.message);
+        }
+      },
+      error: (err: unknown) => {
+        this.actionBusy.set(false);
+        this.toast.error(extractApiError(err).message);
+      },
     });
   }
 

@@ -8,6 +8,10 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
+      <select class="form-select form-select-sm w-auto" aria-label="Date based on" [ngModel]="dateBasis()" (ngModelChange)="dateBasis.set($event); onFilterChange()">
+        <option value="CREATED">Create Date</option>
+        <option value="FOLLOW_UP">Follow-up Date</option>
+      </select>
       <select class="form-select form-select-sm w-auto" aria-label="Date range" [ngModel]="range()" (ngModelChange)="range.set($event); onFilterChange()">
         @for (option of ranges; track option.code) {
           <option [value]="option.code">{{ option.label }}</option>
@@ -19,12 +23,58 @@
           <option [value]="territory.id">{{ territory.name }}</option>
         }
       </select>
+      <div class="w-44">
+        <app-multi-select
+          [options]="customerTypeOptions()"
+          [selected]="customerTypeIds()"
+          placeholder="Customer Type"
+          (selectedChange)="customerTypeIds.set($event); onFilterChange()"
+        />
+      </div>
+      <div class="w-44">
+        <app-multi-select
+          [options]="userOptions()"
+          [selected]="assignedToIds()"
+          placeholder="Sales Person"
+          (selectedChange)="assignedToIds.set($event); onFilterChange()"
+        />
+      </div>
+      <label class="form-field-icon w-56">
+        <mat-icon>search</mat-icon>
+        <input
+          type="search"
+          class="form-input form-input-sm"
+          placeholder="Search..."
+          [ngModel]="search()"
+          (ngModelChange)="search.set($event)"
+          (keydown.enter)="onFilterChange()"
+          (blur)="onFilterChange()"
+        />
+      </label>
       <button type="button" class="btn-secondary" (click)="load()">
         <mat-icon>refresh</mat-icon>
         Refresh
       </button>
+      <button type="button" class="btn-tertiary" (click)="saveCurrentFilter()">
+        <mat-icon>bookmark_add</mat-icon>
+        Save Filter
+      </button>
     </div>
   </div>
+
+  @if (savedFilters().length > 0) {
+    <div class="flex flex-wrap items-center gap-1.5 px-1">
+      <span class="text-xs text-gray-400 dark:text-gray-500">Saved views:</span>
+      @for (f of savedFilters(); track f.id) {
+        <span class="filter-chip">
+          <button type="button" class="hover:underline" (click)="loadSavedFilter(f)">{{ f.name }}</button>
+          <button type="button" [attr.aria-label]="'Delete ' + f.name" (click)="deleteSavedFilter(f, $event)">
+            <mat-icon class="text-[14px]">close</mat-icon>
+          </button>
+        </span>
+      }
+    </div>
+  }
 
   @switch (state()) {
     @case ('loading') {
@@ -46,16 +96,16 @@
       @if (data(); as d) {
         <!-- KPI cards -->
         <div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-          <div class="theme-card bg-white p-4 dark:bg-gray-900">
+          <button type="button" class="theme-card bg-white p-4 text-left hover:bg-gray-50 dark:bg-gray-900 dark:hover:bg-gray-800/60" (click)="goToLeadsTotal()">
             <p class="text-xs uppercase tracking-wide text-gray-400">Total leads</p>
             <p class="text-2xl font-semibold tabular-nums">{{ d.kpis['totalLeads'] }}</p>
             <p class="text-[11px] text-gray-400">{{ d.kpis['newLeads'] }} still open</p>
-          </div>
-          <div class="theme-card bg-white p-4 dark:bg-gray-900">
+          </button>
+          <button type="button" class="theme-card bg-white p-4 text-left hover:bg-gray-50 dark:bg-gray-900 dark:hover:bg-gray-800/60" (click)="goToLeadsQualified()">
             <p class="text-xs uppercase tracking-wide text-gray-400">Qualified</p>
             <p class="text-2xl font-semibold tabular-nums text-purple-600">{{ d.kpis['qualifiedLeads'] }}</p>
             <p class="text-[11px] text-gray-400">{{ d.kpis['hotLeads'] }} hot</p>
-          </div>
+          </button>
           <div class="theme-card bg-white p-4 dark:bg-gray-900">
             <p class="text-xs uppercase tracking-wide text-gray-400">Lead conversion</p>
             <p class="text-2xl font-semibold tabular-nums">{{ d.kpis['leadConversionRate'] }}%</p>
@@ -79,13 +129,33 @@
         </div>
 
         @if (+d.kpis['overdueFollowUps'] > 0) {
-          <div class="theme-card flex items-center gap-2 border-l-4 border-amber-400 bg-amber-50 p-3 text-sm dark:bg-amber-900/20">
+          <button
+            type="button"
+            class="theme-card flex w-full items-center gap-2 border-l-4 border-amber-400 bg-amber-50 p-3 text-left text-sm hover:bg-amber-100 dark:bg-amber-900/20 dark:hover:bg-amber-900/30"
+            (click)="goToLeadsOverdue()"
+          >
             <mat-icon class="text-amber-600 dark:text-amber-400">schedule</mat-icon>
             <span class="text-amber-900 dark:text-amber-200">
               <strong>{{ d.kpis['overdueFollowUps'] }}</strong> follow-up(s) are past their date.
             </span>
-          </div>
+          </button>
         }
+
+        <!-- Customer Type -->
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <button type="button" class="theme-card bg-white p-4 text-left hover:bg-gray-50 dark:bg-gray-900 dark:hover:bg-gray-800/60" (click)="goToOpportunitiesByCustomerCategory('NEW_CUSTOMER')">
+            <p class="text-xs uppercase tracking-wide text-gray-400">New Customer</p>
+            <p class="text-2xl font-semibold tabular-nums">{{ d.kpis['newCustomerDeals'] }}</p>
+          </button>
+          <button type="button" class="theme-card bg-white p-4 text-left hover:bg-gray-50 dark:bg-gray-900 dark:hover:bg-gray-800/60" (click)="goToOpportunitiesByCustomerCategory('EX_CUSTOMER')">
+            <p class="text-xs uppercase tracking-wide text-gray-400">Ex-Customer</p>
+            <p class="text-2xl font-semibold tabular-nums">{{ d.kpis['exCustomerDeals'] }}</p>
+          </button>
+          <button type="button" class="theme-card bg-white p-4 text-left hover:bg-gray-50 dark:bg-gray-900 dark:hover:bg-gray-800/60" (click)="goToOpportunitiesByCustomerCategory('REPEAT_LEAD')">
+            <p class="text-xs uppercase tracking-wide text-gray-400">Repeat Lead</p>
+            <p class="text-2xl font-semibold tabular-nums">{{ d.kpis['repeatLeadDeals'] }}</p>
+          </button>
+        </div>
 
         <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <!-- Pipeline funnel -->

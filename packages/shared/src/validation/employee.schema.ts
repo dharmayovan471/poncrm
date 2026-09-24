@@ -20,6 +20,8 @@ export const createEmployeeSchema = z.object({
   firstName: z.string().min(1, 'First name is required').max(100),
   middleName: z.string().max(100).optional(),
   lastName: z.string().max(100).optional(),
+  /** Required on several state Shops & Establishments payslip formats (e.g. Tamil Nadu Form-T) — otherwise unused. */
+  fatherName: z.string().max(200).optional(),
   displayName: z.string().max(200).optional(),
   dateOfBirth: z.string().optional(),
   gender: z.enum(EMPLOYEE_GENDERS).optional(),
@@ -35,6 +37,24 @@ export const createEmployeeSchema = z.object({
   stateId: z.string().uuid().optional(),
   districtId: z.string().uuid().optional(),
   postalCode,
+
+  // Permanent address — collapsed in the UI when permanentSameAsCurrent is true.
+  permanentSameAsCurrent: z.boolean().optional(),
+  permanentAddressLine1: z.string().max(255).optional(),
+  permanentCountryId: z.string().uuid().optional(),
+  permanentStateId: z.string().uuid().optional(),
+  permanentDistrictId: z.string().uuid().optional(),
+  permanentPostalCode: z.string().max(20).optional(),
+
+  /** Comma-separated day codes, e.g. "SUN" or "SAT,SUN". */
+  weeklyOff: z.string().max(50).optional(),
+
+  // Statutory — nullable everywhere they are read (payroll, payslip); an
+  // employee can be hired and paid before these numbers come through.
+  panNumber: z.string().max(20).optional(),
+  uanNumber: z.string().max(30).optional(),
+  esicNumber: z.string().max(30).optional(),
+  aadhaarNumber: z.string().max(20).optional(),
 
   // Employment / organization
   employeeTypeId: z.string().uuid().optional(),
@@ -75,14 +95,28 @@ export const employeeListQuerySchema = z.object({
   designationId: z.string().uuid().optional(),
   branchId: z.string().uuid().optional(),
   locationId: z.string().uuid().optional(),
+  gradeId: z.string().uuid().optional(),
+  employeeTypeId: z.string().uuid().optional(),
+  employeeCategoryId: z.string().uuid().optional(),
+  employmentStatusId: z.string().uuid().optional(),
+  gender: z.enum(EMPLOYEE_GENDERS).optional(),
   employmentBehaviour: z.enum(EMPLOYMENT_BEHAVIOURS).optional(),
   reportingManagerId: z.string().uuid().optional(),
+  /** Inclusive joining-date range filter. */
+  joiningDateFrom: z.string().optional(),
+  joiningDateTo: z.string().optional(),
   page: z.coerce.number().int().positive().default(1),
   pageSize: z.coerce.number().int().positive().max(200).default(20),
   sortBy: z.enum(['displayName', 'employeeCode', 'joiningDate', 'createdAt']).default('createdAt'),
   sortDir: z.enum(['asc', 'desc']).default('desc'),
 });
 export type EmployeeListQuery = z.infer<typeof employeeListQuerySchema>;
+
+export const bulkUpdateEmployeeSchema = z.object({
+  ids: z.array(z.string().uuid()).min(1, 'Select at least one employee').max(200, 'At most 200 employees at a time'),
+  patch: updateEmployeeSchema,
+});
+export type BulkUpdateEmployeeInput = z.infer<typeof bulkUpdateEmployeeSchema>;
 
 export const BANK_ACCOUNT_HOLDER_TYPES = ['SAVINGS', 'CURRENT', 'OTHER'] as const;
 
@@ -119,6 +153,14 @@ export const registerEmployeeDocumentSchema = z.object({
   expiryDate: z.string().optional(),
 });
 export type RegisterEmployeeDocumentInput = z.infer<typeof registerEmployeeDocumentSchema>;
+
+export const DOCUMENT_VERIFICATION_STATUSES = ['PENDING', 'VERIFIED', 'REJECTED'] as const;
+export type DocumentVerificationStatus = (typeof DOCUMENT_VERIFICATION_STATUSES)[number];
+
+export const verifyEmployeeDocumentSchema = z.object({
+  verificationStatus: z.enum(['VERIFIED', 'REJECTED']),
+});
+export type VerifyEmployeeDocumentInput = z.infer<typeof verifyEmployeeDocumentSchema>;
 
 export const createBranchSchema = z.object({
   code: z.string().min(1, 'Branch code is required').max(30),

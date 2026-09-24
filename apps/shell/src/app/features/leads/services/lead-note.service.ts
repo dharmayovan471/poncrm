@@ -16,4 +16,12 @@ export class LeadNoteService {
   create(leadId: string, body: CreateLeadNoteInput): Observable<ApiResponse<LeadNote>> {
     return this.api.post<LeadNote>(`/tenant/leads/${leadId}/notes`, body);
   }
+
+  /* The same note trail on an Opportunity. */
+  listForOpportunity(opportunityId: string): Observable<ApiResponse<LeadNote[]>> {
+    return this.api.get<LeadNote[]>(`/crm/opportunities/${opportunityId}/notes`);
+  }
+  createForOpportunity(opportunityId: string, body: CreateLeadNoteInput): Observable<ApiResponse<LeadNote>> {
+    return this.api.post<LeadNote>(`/crm/opportunities/${opportunityId}/notes`, body);
+  }
 }

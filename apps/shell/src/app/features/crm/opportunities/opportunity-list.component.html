@@ -26,7 +26,7 @@
       <input
         type="search"
         class="form-input"
-        placeholder="Search by name or number..."
+        placeholder="Search by name, number, MPN / product code, model, product or requirement description..."
         [value]="searchTerm()"
         (input)="onSearchInput($any($event.target).value)"
       />
@@ -47,12 +47,13 @@
         }
       </select>
 
-      <select class="form-select form-select-sm w-auto" aria-label="Filter by customer" [ngModel]="customerId()" (ngModelChange)="customerId.set($event); onCustomerFilterChanged()">
-        <option value="">Customer: All</option>
-        @for (customer of customers(); track customer.id) {
-          <option [value]="customer.id">{{ customer.customerName }}</option>
-        }
-      </select>
+      <div class="w-64">
+        <app-customer-search
+          placeholder="Customer: All"
+          [selectedCustomer]="selectedCustomer()"
+          (customerSelected)="onCustomerFilterChanged($event)"
+        />
+      </div>
 
       @if (customerId() && divisionsForFilter().length) {
         <select class="form-select form-select-sm w-auto" aria-label="Filter by division" [ngModel]="divisionId()" (ngModelChange)="divisionId.set($event); onFilterChange()">
@@ -62,6 +63,13 @@
           }
         </select>
       }
+
+      <select class="form-select form-select-sm w-auto" aria-label="Filter by customer type" [ngModel]="customerCategory()" (ngModelChange)="customerCategory.set($event); onFilterChange()">
+        <option value="">Customer type: All</option>
+        @for (option of customerCategories; track option) {
+          <option [value]="option">{{ customerCategoryLabel(option) }}</option>
+        }
+      </select>
 
       <label class="flex items-center gap-2 text-sm">
         <input type="checkbox" class="form-checkbox" [ngModel]="openOnly()" (ngModelChange)="openOnly.set($event); onFilterChange()" />

@@ -6,7 +6,7 @@ import { bulkUpdateLeads } from '@/server/services/lead.service';
 import { audit } from '@/server/services/audit.service';
 import { ok } from '@/lib/http';
 
-/** PATCH /api/tenant/leads/bulk — the list's bulk-action bar (Assign Owner / Change Status / Change Priority). */
+/** PATCH /api/tenant/leads/bulk — the list's bulk-action bar (Assign Owner / Change Status). */
 export const PATCH = withAuth(async (req) => {
   requirePermission(PERMISSIONS.LEAD_EDIT);
   const tenantId = RequestContext.requireTenantId();

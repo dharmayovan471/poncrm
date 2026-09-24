@@ -9,6 +9,8 @@ import {
   brands,
   campaignTypes,
   costCenters,
+  customerOrigins,
+  customerSectors,
   customerTypes,
   db,
   deliveryPriorities,
@@ -94,6 +96,8 @@ export const LOOKUP_TABLES_FOR_PROGRESS = {
   'lead-sources': leadSources,
   'lead-temperatures': leadTemperatures,
   'customer-types': customerTypes,
+  'customer-origins': customerOrigins,
+  'customer-sectors': customerSectors,
   industries,
   'activity-types': activityTypes,
   'lost-reasons': lostReasons,
@@ -181,6 +185,7 @@ export function lookupLabel(type: LookupType): string {
 
 const supportsParent = (type: LookupType) => masterConfig(type)?.supportsParent === true;
 const supportsRate = (type: LookupType) => masterConfig(type)?.supportsRate === true;
+const supportsBehaviour = (type: LookupType) => masterConfig(type)?.supportsBehaviour === true;
 const supportsSortOrder = (type: LookupType) => masterConfig(type)?.shape === 'system';
 
 export interface LookupListQuery {
@@ -238,6 +243,7 @@ function shapeValues(type: LookupType, input: CreateLookupInput | UpdateLookupIn
   if (supportsParent(type) && input.parentId !== undefined) values['parentId'] = input.parentId || null;
   if (supportsRate(type) && input.ratePercent !== undefined) values['ratePercent'] = input.ratePercent.toString();
   if (supportsSortOrder(type) && input.sortOrder !== undefined) values['sortOrder'] = input.sortOrder;
+  if (supportsBehaviour(type) && input.behaviour !== undefined) values['behaviour'] = input.behaviour;
   for (const key of Object.keys(values)) {
     if (values[key] === undefined) delete values[key];
   }

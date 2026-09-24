@@ -1,13 +1,19 @@
-import { PERMISSIONS } from '@pon/shared';
 import { withAuth } from '@/server/middleware/with-auth';
-import { requirePermission } from '@/server/middleware/require-permission';
+import { hasPermission } from '@/server/middleware/require-permission';
 import { RequestContext } from '@/server/context/request-context';
-import { listDocumentNumberConfigs } from '@/server/services/document-numbering.service';
-import { ok } from '@/lib/http';
+import { listDocumentNumberConfigs, numberConfigPermissionsFor } from '@/server/services/document-numbering.service';
+import { ForbiddenError, ok } from '@/lib/http';
 
-/** Always lists every known document type — one row per DOCUMENT_TYPES value, real or a virtual "unconfigured" default. */
+/**
+ * Lists every document type the caller can VIEW — a CRM-only role sees only
+ * LEAD/OPPORTUNITY/CUSTOMER (etc.), never another module's prefixes or
+ * numbering pattern. Filtered server-side (not just hidden in the UI): the
+ * response itself never contains a module the caller lacks permission for.
+ */
 export const GET = withAuth(async () => {
-  requirePermission(PERMISSIONS.NUMBER_CONFIG_VIEW);
   const tenantId = RequestContext.requireTenantId();
-  return ok(await listDocumentNumberConfigs(tenantId));
+  const all = await listDocumentNumberConfigs(tenantId);
+  const visible = all.filter((row) => numberConfigPermissionsFor(row.docType, 'VIEW').some((code) => hasPermission(code)));
+  if (visible.length === 0) throw new ForbiddenError('NUMBER_CONFIG_VIEW');
+  return ok(visible);
 }, { actorTypes: ['TENANT_USER'] });

@@ -15,6 +15,8 @@ function selectRequirements() {
       productTypeName: productTypes.name,
       productName: products.productName,
       productCode: products.productCode,
+      /** The product's own SKU / Case Model No. — shown alongside Product / MPN No. in the Business Requirement display, auto-loaded rather than manually selected. */
+      productSku: products.sku,
       uomName: uoms.name,
     })
     .from(productRequirements)
@@ -24,7 +26,14 @@ function selectRequirements() {
 }
 
 function flatten(rows: Awaited<ReturnType<ReturnType<typeof selectRequirements>['where']>>) {
-  return rows.map(({ requirement, productTypeName, productName, productCode, uomName }) => ({ ...requirement, productTypeName, productName, productCode, uomName }));
+  return rows.map(({ requirement, productTypeName, productName, productCode, productSku, uomName }) => ({
+    ...requirement,
+    productTypeName,
+    productName,
+    productCode,
+    productSku,
+    uomName,
+  }));
 }
 
 /** Rejects a lead/opportunity id that belongs to another tenant, does not exist, or was deleted. */

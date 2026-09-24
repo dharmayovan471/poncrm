@@ -10,15 +10,18 @@ import { ToastService } from '../../../../core/notifications/toast.service';
 import { confirmDialog } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import type { Contact } from '../../../crm/models/customer.models';
 import { ContactService } from '../../../crm/services/customer.service';
+import { AutoCapitalizeDirective } from '../../../../shared/directives/auto-capitalize.directive';
 
 /** Commercial / Technical Contact sections on a Lead — the same shape as Customer Detail's, before any customer account exists. */
 @Component({
   selector: 'app-contacts-tab',
-  imports: [FormsModule, MatButtonModule, MatIconModule],
+  imports: [FormsModule, MatButtonModule, MatIconModule, AutoCapitalizeDirective],
   templateUrl: './contacts-tab.component.html',
 })
 export class ContactsTabComponent implements OnChanges {
-  @Input({ required: true }) leadId = '';
+  @Input() leadId = '';
+  /** Pass exactly one of `leadId` / `opportunityId` — this tab serves both. */
+  @Input() opportunityId = '';
 
   private readonly contactService = inject(ContactService);
   private readonly toast = inject(ToastService);
@@ -43,12 +46,13 @@ export class ContactsTabComponent implements OnChanges {
   protected readonly contactRole = signal<ContactRole>('GENERAL');
 
   ngOnChanges(): void {
-    if (this.leadId) this.load();
+    if (this.leadId || this.opportunityId) this.load();
   }
 
   private load(): void {
     this.loading.set(true);
-    this.contactService.list({ leadId: this.leadId, pageSize: 100 }).subscribe({
+    const parent = this.leadId ? { leadId: this.leadId } : { opportunityId: this.opportunityId };
+    this.contactService.list({ ...parent, pageSize: 100 }).subscribe({
       next: (res) => {
         this.loading.set(false);
         if (res.success) this.contacts.set(res.data.items);
@@ -98,7 +102,12 @@ export class ContactsTabComponent implements OnChanges {
     this.busy.set(true);
     const request = editingId
       ? this.contactService.update(editingId, payload)
-      : this.contactService.create({ ...payload, leadId: this.leadId, isPrimary: false, isActive: true });
+      : this.contactService.create({
+          ...payload,
+          ...(this.leadId ? { leadId: this.leadId } : { opportunityId: this.opportunityId }),
+          isPrimary: false,
+          isActive: true,
+        });
 
     request.subscribe({
       next: (res) => {

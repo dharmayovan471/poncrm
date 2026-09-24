@@ -10,6 +10,7 @@ import { PermissionService } from '../../../core/auth/permission.service';
 import { ToastService } from '../../../core/notifications/toast.service';
 import type { ProductQuestion } from '../models/product-requirement.models';
 import { ProductQuestionService } from '../services/product-question.service';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 /**
  * The question list/editor, shared by Purchase's inline "Essential Questions"
@@ -20,7 +21,7 @@ import { ProductQuestionService } from '../services/product-question.service';
  */
 @Component({
   selector: 'app-question-editor',
-  imports: [FormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule],
+  imports: [FormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, AutoCapitalizeDirective],
   templateUrl: './question-editor.component.html',
 })
 export class QuestionEditorComponent implements OnChanges {

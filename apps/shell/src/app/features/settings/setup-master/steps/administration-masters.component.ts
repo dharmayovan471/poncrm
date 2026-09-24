@@ -16,13 +16,14 @@ import type { Role } from '../../models/role.models';
 import { RoleService } from '../../services/role.service';
 import type { ApprovalWorkflowRuleListRow, Template } from '../models/setup-master.models';
 import { AdministrationMasterService } from '../services/bespoke-master.service';
+import { AutoCapitalizeDirective } from '../../../../shared/directives/auto-capitalize.directive';
 
 type Entity = 'approval-workflow-rules' | 'templates';
 
 /** Approval Workflow Rule / Template — the Administration module's real (non-lookup) masters. */
 @Component({
   selector: 'app-administration-masters',
-  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatMenuModule, DataTableComponent, DataTableCellDirective],
+  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatMenuModule, DataTableComponent, DataTableCellDirective, AutoCapitalizeDirective],
   templateUrl: './administration-masters.component.html',
 })
 export class AdministrationMastersComponent {

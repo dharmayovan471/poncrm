@@ -13,12 +13,13 @@ import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/bread
 import type { CrmMasterRow } from '../../crm/models/crm-master.models';
 import { CrmMasterService } from '../../crm/services/crm-master.service';
 import { CampaignService } from '../services/campaign.service';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
 @Component({
   selector: 'app-campaign-form',
-  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent],
+  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, AutoCapitalizeDirective],
   templateUrl: './campaign-form.component.html',
 })
 export class CampaignFormComponent {

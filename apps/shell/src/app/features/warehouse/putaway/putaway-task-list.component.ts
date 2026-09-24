@@ -11,12 +11,13 @@ import { LocationService } from '../../inventory/services/location.service';
 import type { BinListRow } from '../../inventory/models/location.models';
 import type { PutawayTaskRow } from '../models/warehouse-ops.models';
 import { PutawayTaskService } from '../services/warehouse-ops.service';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
 @Component({
   selector: 'app-putaway-task-list',
-  imports: [FormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent],
+  imports: [FormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, AutoCapitalizeDirective],
   templateUrl: './putaway-task-list.component.html',
 })
 export class PutawayTaskListComponent {

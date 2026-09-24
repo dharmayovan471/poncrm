@@ -1,6 +1,6 @@
 import { and, asc, count, eq, ilike, isNull, or, type SQL } from 'drizzle-orm';
 import type { CreateCustomerDivisionInput, CustomerDivisionListQuery, UpdateCustomerDivisionInput } from '@pon/shared';
-import { customerDivisions, customers, db, leads, opportunities } from '../db';
+import { contacts, customerDivisions, customers, db, leads, opportunities } from '../db';
 import { ConflictError, NotFoundError, isUniqueViolation } from '@/lib/http';
 import type { DbLike } from './number-series.service';
 
@@ -150,7 +150,7 @@ export async function deleteDivision(tenantId: string, id: string, deletedBy: st
 
 /** Item 7's Divisions-tab summary — one grouped query per metric, cheap enough not to warrant a materialised view yet. */
 export async function divisionSummaryForCustomer(tenantId: string, customerId: string) {
-  const [leadCounts, oppCounts] = await Promise.all([
+  const [leadCounts, oppCounts, contactCounts] = await Promise.all([
     db
       .select({ divisionId: leads.divisionId, value: count() })
       .from(leads)
@@ -161,9 +161,17 @@ export async function divisionSummaryForCustomer(tenantId: string, customerId: s
       .from(opportunities)
       .where(and(eq(opportunities.tenantId, tenantId), eq(opportunities.customerId, customerId)))
       .groupBy(opportunities.divisionId),
+    // A division may hold as many contacts as it needs; the tab shows how many
+    // so the row's expandable contact list is visibly worth opening.
+    db
+      .select({ divisionId: contacts.divisionId, value: count() })
+      .from(contacts)
+      .where(and(eq(contacts.tenantId, tenantId), eq(contacts.customerId, customerId), isNull(contacts.deletedAt)))
+      .groupBy(contacts.divisionId),
   ]);
 
   const leadsByDivision = new Map(leadCounts.map((r) => [r.divisionId, r.value]));
   const oppsByDivision = new Map(oppCounts.map((r) => [r.divisionId, r.value]));
-  return { leadsByDivision, oppsByDivision };
+  const contactsByDivision = new Map(contactCounts.map((r) => [r.divisionId, r.value]));
+  return { leadsByDivision, oppsByDivision, contactsByDivision };
 }

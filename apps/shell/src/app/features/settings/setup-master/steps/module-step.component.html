@@ -62,7 +62,7 @@
       </div>
 
       @if (selected(); as s) {
-        <app-master-table [type]="s.type" [title]="s.label" [hasParent]="!!s.supportsParent" [hasRate]="!!s.supportsRate" />
+        <app-master-table [type]="s.type" [title]="s.label" [hasParent]="!!s.supportsParent" [hasRate]="!!s.supportsRate" [hasBehaviour]="!!s.supportsBehaviour" />
       }
     </div>
   }

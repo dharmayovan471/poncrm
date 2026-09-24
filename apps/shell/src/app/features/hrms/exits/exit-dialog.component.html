@@ -1,0 +1,144 @@
+<h2 mat-dialog-title>Record an exit</h2>
+
+<mat-dialog-content class="!max-h-[72vh]">
+  @if (errorMessage()) {
+    <div class="mb-4 rounded border-l-4 border-red-500 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-900/20 dark:text-red-200">
+      {{ errorMessage() }}
+    </div>
+  }
+
+  <div class="flex flex-col gap-4">
+    <label class="form-field">
+      <span class="form-label">Employee <span class="form-required">*</span></span>
+      <select class="form-select" name="employeeId" [ngModel]="employeeId()" (ngModelChange)="employeeId.set($event)">
+        @for (e of data.employees; track e.id) {
+          <option [value]="e.id">{{ employeeName(e) }}</option>
+        }
+      </select>
+    </label>
+
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <label class="form-field">
+        <span class="form-label">Notice given on <span class="form-required">*</span></span>
+        <input class="form-input" type="date" name="noticeDate" [ngModel]="noticeDate()" (ngModelChange)="noticeDate.set($event)" />
+      </label>
+      <label class="form-field">
+        <span class="form-label">Last working day <span class="form-required">*</span></span>
+        <input
+          class="form-input"
+          type="date"
+          name="lastWorkingDate"
+          [class.has-error]="!datesValid()"
+          [ngModel]="lastWorkingDate()"
+          (ngModelChange)="lastWorkingDate.set($event)"
+        />
+        @if (!datesValid()) {
+          <p class="form-error-text">The last working day cannot be before notice was given.</p>
+        }
+      </label>
+    </div>
+
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <label class="form-field">
+        <span class="form-label">Notice required (days)</span>
+        <input
+          class="form-input"
+          type="number"
+          min="0"
+          max="365"
+          name="noticeDaysRequired"
+          [ngModel]="noticeDaysRequired()"
+          (ngModelChange)="noticeDaysRequired.set($event)"
+        />
+        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Copied from policy onto this exit, so a later policy change cannot restate the settlement.</p>
+      </label>
+
+      <div class="rounded bg-gray-50 p-3 text-sm dark:bg-gray-800/50">
+        <div class="flex items-baseline justify-between">
+          <span class="text-gray-500 dark:text-gray-400">Notice served</span>
+          <span class="font-semibold tabular-nums">{{ noticeDaysServed() }} days</span>
+        </div>
+        @if (shortfall() > 0) {
+          <div class="mt-2 flex items-baseline justify-between text-amber-700 dark:text-amber-300">
+            <span>Short by</span>
+            <span class="font-semibold tabular-nums">{{ shortfall() }} days</span>
+          </div>
+          <label class="mt-3 flex items-start gap-2 text-xs">
+            <input
+              type="checkbox"
+              class="mt-0.5 h-4 w-4 accent-[var(--app-accent)]"
+              name="noticeShortfallWaived"
+              [ngModel]="noticeShortfallWaived()"
+              (ngModelChange)="noticeShortfallWaived.set($event)"
+            />
+            <span>Waive the shortfall — the days stand on record, but nothing is recovered for them.</span>
+          </label>
+        } @else {
+          <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">Full notice served. Nothing to recover.</p>
+        }
+      </div>
+    </div>
+
+    <div class="form-field">
+      <span class="form-label">Clearance</span>
+      <div class="flex flex-wrap gap-2">
+        @for (d of suggestedDepartments; track d) {
+          <button
+            type="button"
+            class="rounded-full border px-3 py-1 text-xs"
+            [class]="departments().includes(d)
+              ? 'border-[var(--app-accent)] bg-[var(--app-accent)]/10 font-medium text-[var(--app-accent)]'
+              : 'border-gray-200 text-gray-600 dark:border-gray-700 dark:text-gray-300'"
+            (click)="toggleDepartment(d)"
+          >
+            {{ d }}
+          </button>
+        }
+      </div>
+
+      @for (d of departments(); track d) {
+        @if (!suggestedDepartments.includes(d)) {
+          <button type="button" class="mt-2 mr-2 rounded-full border border-[var(--app-accent)] bg-[var(--app-accent)]/10 px-3 py-1 text-xs font-medium text-[var(--app-accent)]" (click)="toggleDepartment(d)">
+            {{ d }}
+            <mat-icon class="!h-3 !w-3 !text-[14px] !leading-3">close</mat-icon>
+          </button>
+        }
+      }
+
+      <div class="mt-3 flex gap-2">
+        <input
+          class="form-input flex-1"
+          name="newDepartment"
+          placeholder="Another department"
+          [ngModel]="newDepartment()"
+          (ngModelChange)="newDepartment.set($event)"
+          (keydown.enter)="addDepartment()"
+        />
+        <button type="button" class="btn-secondary" (click)="addDepartment()">Add</button>
+      </div>
+      <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+        A settlement can be worked out while these are outstanding, but it cannot be approved until every one of them has signed off.
+      </p>
+    </div>
+
+    <label class="form-field">
+      <span class="form-label">Remarks</span>
+      <textarea
+        class="form-textarea"
+        rows="2"
+        name="remarks"
+        placeholder="e.g. Resigned, moving out of the city"
+        [ngModel]="remarks()"
+        (ngModelChange)="remarks.set($event)"
+      ></textarea>
+    </label>
+  </div>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button type="button" class="btn-tertiary" (click)="cancel()" [disabled]="saving()">Cancel</button>
+  <button type="button" class="btn-primary" (click)="save()" [disabled]="!valid() || saving()">
+    @if (saving()) { <mat-spinner diameter="18" /> }
+    Record Exit
+  </button>
+</mat-dialog-actions>

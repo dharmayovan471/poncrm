@@ -9,6 +9,8 @@ export interface ProductRequirement {
   productId: string | null;
   productName: string | null;
   productCode: string | null;
+  /** The product's own SKU / Case Model No. — auto-loaded from the selected product, never entered directly. */
+  productSku: string | null;
   quantity: string | null;
   estimatedUnitPrice: string | null;
   uomId: string | null;

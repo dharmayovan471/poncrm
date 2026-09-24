@@ -15,13 +15,14 @@ import { DataTableComponent, type DataTableColumn, type DataTablePageEvent } fro
 import { MasterRegistryService } from '../services/master-registry.service';
 import type { Bank, BankAccountListRow, ChartOfAccountListRow, MasterRow, TdsRate } from '../models/setup-master.models';
 import { FinanceMasterService } from '../services/bespoke-master.service';
+import { AutoCapitalizeDirective } from '../../../../shared/directives/auto-capitalize.directive';
 
 type Entity = 'chart-of-accounts' | 'tds-rates' | 'banks' | 'bank-accounts';
 
 /** Chart of Accounts / TDS Rate / Bank / Bank Account — the Finance module's real (non-lookup) masters. */
 @Component({
   selector: 'app-finance-masters',
-  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatMenuModule, DataTableComponent, DataTableCellDirective],
+  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatMenuModule, DataTableComponent, DataTableCellDirective, AutoCapitalizeDirective],
   templateUrl: './finance-masters.component.html',
 })
 export class FinanceMastersComponent {

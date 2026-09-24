@@ -55,10 +55,39 @@
                 @for (t of salaryComponentTypes; track t) { <option [value]="t">{{ t }}</option> }
               </select>
             </div>
-            <div class="flex items-end">
-              <label class="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" formControlName="isActive" class="h-4 w-4 accent-[var(--app-accent)]" /> Active</label>
+            <div>
+              <label class="form-label" for="scDisplayOrder">Display Order</label>
+              <input id="scDisplayOrder" type="number" class="form-input" formControlName="displayOrder" />
             </div>
           </div>
+
+          <div class="border-t border-gray-100 pt-3 dark:border-gray-800">
+            <p class="form-label mb-2">Payroll behaviour</p>
+            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              <label class="flex items-center gap-2 text-sm" title="Company cost paid on top of gross, e.g. the employer PF share.">
+                <input type="checkbox" formControlName="isEmployerContribution" class="h-4 w-4 accent-[var(--app-accent)]" /> Employer Contribution
+              </label>
+              <label class="flex items-center gap-2 text-sm" title="Computed by the statutory engine rather than typed into a structure.">
+                <input type="checkbox" formControlName="isStatutory" class="h-4 w-4 accent-[var(--app-accent)]" /> Statutory
+              </label>
+              <label class="flex items-center gap-2 text-sm" title="Counts toward the wage base PF is calculated on.">
+                <input type="checkbox" formControlName="partOfPfWages" class="h-4 w-4 accent-[var(--app-accent)]" /> PF Applicable
+              </label>
+              <label class="flex items-center gap-2 text-sm" title="Counts toward the wage base ESI is calculated on.">
+                <input type="checkbox" formControlName="partOfEsiWages" class="h-4 w-4 accent-[var(--app-accent)]" /> ESI Applicable
+              </label>
+              <label class="flex items-center gap-2 text-sm" title="Reduced proportionally by loss of pay. Fixed reimbursements usually are not.">
+                <input type="checkbox" formControlName="proRataOnLop" class="h-4 w-4 accent-[var(--app-accent)]" /> Pro-rate on LOP
+              </label>
+              <label class="flex items-center gap-2 text-sm" title="Forms part of taxable income for TDS.">
+                <input type="checkbox" formControlName="isTaxable" class="h-4 w-4 accent-[var(--app-accent)]" /> Taxable
+              </label>
+              <label class="flex items-center gap-2 text-sm">
+                <input type="checkbox" formControlName="isActive" class="h-4 w-4 accent-[var(--app-accent)]" /> Active
+              </label>
+            </div>
+          </div>
+
           <div class="flex items-center gap-3">
             <button type="submit" class="btn-primary" [disabled]="saving()">{{ editing() ? 'Save Changes' : 'Create' }}</button>
             <button type="button" class="btn-tertiary" (click)="cancelEdit()" [disabled]="saving()">Cancel</button>
@@ -86,6 +115,15 @@
   }
   @if (entity() === 'salary-components') {
     <app-data-table [columns]="salaryComponentColumns" [rows]="salaryComponentRows()" [loading]="loading()" [total]="salaryComponentTotal()" [page]="page()" [pageSize]="10" [rowClickable]="true" emptyIcon="payments" emptyMessage="No salary components yet." (pageChange)="onPageChange($event)" (rowClick)="startEdit($event)">
+      <ng-template appDataTableCell="flags" let-row>
+        <div class="flex flex-wrap gap-1">
+          @if (row.isEmployerContribution) { <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">Employer</span> }
+          @if (row.partOfPfWages) { <span class="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">PF</span> }
+          @if (row.partOfEsiWages) { <span class="rounded-full bg-cyan-50 px-2 py-0.5 text-[11px] font-medium text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-300">ESI</span> }
+          @if (row.isTaxable) { <span class="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">Taxable</span> }
+          @if (row.isStatutory) { <span class="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">Statutory</span> }
+        </div>
+      </ng-template>
       <ng-template appDataTableCell="isActive" let-row>
         @if (row.isActive) { <span class="rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-700 dark:bg-green-900/40 dark:text-green-300">Active</span> }
         @else { <span class="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">Inactive</span> }

@@ -1,0 +1,147 @@
+<div class="flex flex-col gap-5">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'Settings' }, { label: 'Template Configuration' }]" />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Template Configuration</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">
+        The printed layouts for your proposals, quotations, orders and invoices.
+      </p>
+    </div>
+    <button type="button" class="btn-primary" (click)="createTemplate()" *appHasPermission="PERMISSIONS.DOC_TEMPLATE_CREATE">
+      <mat-icon>add</mat-icon>
+      New Template
+    </button>
+  </div>
+
+  <div class="flex flex-wrap items-center gap-2">
+    <input
+      class="form-input max-w-xs"
+      placeholder="Search templates..."
+      [ngModel]="search()"
+      (ngModelChange)="search.set($event)"
+      aria-label="Search templates"
+    />
+    <select class="form-select form-select-sm w-auto" [ngModel]="typeFilter()" (ngModelChange)="typeFilter.set($event)" aria-label="Document type">
+      <option value="">All document types</option>
+      @for (t of documentTypes; track t) {
+        <option [value]="t">{{ typeLabels[t] }}</option>
+      }
+    </select>
+  </div>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading templates...</span>
+      </div>
+    }
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn-secondary" (click)="load()">Retry</button>
+      </div>
+    }
+    @case ('ready') {
+      @for (group of grouped(); track group.documentType) {
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <div class="mb-4 flex items-center justify-between gap-3 border-b border-gray-100 pb-2 dark:border-gray-800">
+            <h2 class="text-section-heading">{{ group.label }}</h2>
+            <span class="text-xs text-gray-400">{{ group.items.length }} template(s)</span>
+          </div>
+
+          @if (group.items.length === 0) {
+            <p class="py-4 text-sm text-gray-500 dark:text-gray-400">
+              No {{ group.label }} template yet. Documents print with the built-in layout until you add one.
+            </p>
+          } @else {
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm">
+                <thead>
+                  <tr class="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-700 dark:text-gray-400">
+                    <th class="py-2 pr-3 font-medium">Name</th>
+                    <th class="py-2 pr-3 font-medium">Status</th>
+                    <th class="py-2 pr-3 font-medium">Version</th>
+                    <th class="py-2 pr-3 font-medium">Updated</th>
+                    <th class="py-2 text-right font-medium">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (t of group.items; track t.id) {
+                    <tr class="border-b border-gray-100 last:border-0 hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800/50">
+                      <td class="py-2.5 pr-3">
+                        <a class="font-medium text-accent hover:underline" [routerLink]="['/settings/document-templates', t.id]">{{ t.name }}</a>
+                        @if (t.isDefault) {
+                          <span class="ml-2 rounded bg-green-100 px-1.5 py-0.5 text-[11px] font-medium text-green-700 dark:bg-green-900/40 dark:text-green-300">
+                            Default
+                          </span>
+                        }
+                        @if (t.description) {
+                          <div class="text-xs text-gray-500 dark:text-gray-400">{{ t.description }}</div>
+                        }
+                      </td>
+                      <td class="py-2.5 pr-3">
+                        <span class="rounded px-2 py-0.5 text-xs font-medium" [class]="statusClass(t.status)">{{ t.status }}</span>
+                      </td>
+                      <td class="py-2.5 pr-3 tabular-nums text-gray-600 dark:text-gray-400">
+                        @if (t.publishedVersionNumber) {
+                          v{{ t.publishedVersionNumber }}
+                          <span class="text-xs text-gray-400">of {{ t.versionCount }}</span>
+                        } @else {
+                          <span class="text-xs text-gray-400">not published</span>
+                        }
+                      </td>
+                      <td class="py-2.5 pr-3 text-gray-600 dark:text-gray-400">{{ t.updatedAt | date: 'mediumDate' }}</td>
+                      <td class="py-2.5 text-right">
+                        <a class="btn-secondary btn-sm" [routerLink]="['/settings/document-templates', t.id]">
+                          <mat-icon>design_services</mat-icon>
+                          Design
+                        </a>
+                        <button
+                          mat-icon-button
+                          type="button"
+                          [matMenuTriggerFor]="menu"
+                          [disabled]="busyId() === t.id"
+                          aria-label="More actions"
+                        >
+                          <mat-icon>more_vert</mat-icon>
+                        </button>
+                        <mat-menu #menu="matMenu">
+                          <button
+                            mat-menu-item
+                            type="button"
+                            [disabled]="t.isDefault || !t.publishedVersionId"
+                            (click)="setDefault(t)"
+                            *appHasPermission="PERMISSIONS.DOC_TEMPLATE_SET_DEFAULT"
+                          >
+                            <mat-icon>star</mat-icon>
+                            <span>Set as default</span>
+                          </button>
+                          <button
+                            mat-menu-item
+                            type="button"
+                            class="text-red-600!"
+                            [disabled]="t.isDefault"
+                            (click)="remove(t)"
+                            *appHasPermission="PERMISSIONS.DOC_TEMPLATE_DELETE"
+                          >
+                            <mat-icon class="text-red-600!">delete</mat-icon>
+                            <span>Delete</span>
+                          </button>
+                        </mat-menu>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </div>
+      }
+    }
+  }
+</div>

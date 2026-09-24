@@ -9,15 +9,17 @@ import { ToastService } from '../../../../core/notifications/toast.service';
 import { applyZodErrors, fieldError, zodValidate } from '../../../../core/validation/zod-form';
 import type { LeadNote } from '../../models/lead.models';
 import { LeadNoteService } from '../../services/lead-note.service';
+import { AutoCapitalizeDirective } from '../../../../shared/directives/auto-capitalize.directive';
 
-/** Notes tab: chronological note list + a simple add-note form. */
+/** Notes tab, shared by Lead Detail and Opportunity Detail — pass exactly one of `leadId` / `opportunityId`. */
 @Component({
   selector: 'app-notes-tab',
-  imports: [DatePipe, ReactiveFormsModule, MatProgressSpinnerModule],
+  imports: [DatePipe, ReactiveFormsModule, MatProgressSpinnerModule, AutoCapitalizeDirective],
   templateUrl: './notes-tab.component.html',
 })
 export class NotesTabComponent implements OnChanges {
-  @Input({ required: true }) leadId = '';
+  @Input() leadId = '';
+  @Input() opportunityId = '';
 
   private readonly noteService = inject(LeadNoteService);
   private readonly toast = inject(ToastService);
@@ -32,7 +34,7 @@ export class NotesTabComponent implements OnChanges {
   });
 
   ngOnChanges(): void {
-    if (this.leadId) {
+    if (this.leadId || this.opportunityId) {
       this.load();
     }
   }
@@ -51,7 +53,10 @@ export class NotesTabComponent implements OnChanges {
     applyZodErrors(this.form, undefined);
     this.saving.set(true);
 
-    this.noteService.create(this.leadId, validation.data).subscribe({
+    const create$ = this.leadId
+      ? this.noteService.create(this.leadId, validation.data)
+      : this.noteService.createForOpportunity(this.opportunityId, validation.data);
+    create$.subscribe({
       next: (res) => {
         this.saving.set(false);
         if (res.success) {
@@ -78,7 +83,8 @@ export class NotesTabComponent implements OnChanges {
 
   private load(): void {
     this.loading.set(true);
-    this.noteService.list(this.leadId).subscribe({
+    const list$ = this.leadId ? this.noteService.list(this.leadId) : this.noteService.listForOpportunity(this.opportunityId);
+    list$.subscribe({
       next: (res) => {
         this.loading.set(false);
         if (res.success) {

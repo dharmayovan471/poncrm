@@ -14,13 +14,14 @@ import { DataTableCellDirective } from '../../../../shared/components/data-table
 import { DataTableComponent, type DataTableColumn, type DataTablePageEvent } from '../../../../shared/components/data-table/data-table.component';
 import type { Holiday, SalaryComponent as SalaryComponentRow } from '../models/setup-master.models';
 import { HrmsMasterService } from '../services/bespoke-master.service';
+import { AutoCapitalizeDirective } from '../../../../shared/directives/auto-capitalize.directive';
 
 type Entity = 'holidays' | 'salary-components';
 
 /** Holiday / Salary Component — the HRMS module's real (non-lookup) masters. */
 @Component({
   selector: 'app-hrms-masters',
-  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatMenuModule, DataTableComponent, DataTableCellDirective],
+  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatMenuModule, DataTableComponent, DataTableCellDirective, AutoCapitalizeDirective],
   templateUrl: './hrms-masters.component.html',
 })
 export class HrmsMastersComponent {
@@ -52,6 +53,7 @@ export class HrmsMastersComponent {
     { key: 'code', label: 'Code' },
     { key: 'name', label: 'Name' },
     { key: 'componentType', label: 'Type' },
+    { key: 'flags', label: 'Flags' },
     { key: 'isActive', label: 'Status' },
     { key: 'actions', label: '' },
   ];
@@ -66,6 +68,13 @@ export class HrmsMastersComponent {
     code: ['', [Validators.required, Validators.maxLength(30)]],
     name: ['', [Validators.required, Validators.maxLength(150)]],
     componentType: ['EARNING', Validators.required],
+    isEmployerContribution: [false],
+    isStatutory: [false],
+    partOfPfWages: [false],
+    partOfEsiWages: [false],
+    proRataOnLop: [true],
+    isTaxable: [true],
+    displayOrder: [0],
     isActive: [true],
   });
 
@@ -89,7 +98,13 @@ export class HrmsMastersComponent {
 
   protected startCreate(): void {
     if (this.entity() === 'holidays') this.holidayForm.reset({ name: '', holidayDate: '', isRecurringYearly: false, isActive: true });
-    else this.salaryComponentForm.reset({ code: '', name: '', componentType: 'EARNING', isActive: true });
+    else {
+      this.salaryComponentForm.reset({
+        code: '', name: '', componentType: 'EARNING',
+        isEmployerContribution: false, isStatutory: false, partOfPfWages: false, partOfEsiWages: false,
+        proRataOnLop: true, isTaxable: true, displayOrder: 0, isActive: true,
+      });
+    }
     this.editing.set(null);
   }
 
@@ -100,7 +115,13 @@ export class HrmsMastersComponent {
       this.holidayForm.reset({ name: r.name, holidayDate: r.holidayDate, isRecurringYearly: r.isRecurringYearly, isActive: r.isActive });
     } else {
       const r = row as unknown as SalaryComponentRow;
-      this.salaryComponentForm.reset({ code: r.code, name: r.name, componentType: r.componentType, isActive: r.isActive });
+      this.salaryComponentForm.reset({
+        code: r.code, name: r.name, componentType: r.componentType,
+        isEmployerContribution: r.isEmployerContribution, isStatutory: r.isStatutory,
+        partOfPfWages: r.partOfPfWages, partOfEsiWages: r.partOfEsiWages,
+        proRataOnLop: r.proRataOnLop, isTaxable: r.isTaxable,
+        displayOrder: r.displayOrder, isActive: r.isActive,
+      });
     }
     this.editing.set(row.id);
   }

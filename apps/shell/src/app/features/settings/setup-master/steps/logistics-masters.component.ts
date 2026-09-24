@@ -14,13 +14,14 @@ import { DataTableCellDirective } from '../../../../shared/components/data-table
 import { DataTableComponent, type DataTableColumn, type DataTablePageEvent } from '../../../../shared/components/data-table/data-table.component';
 import type { Driver, Transporter, VehicleListRow } from '../models/setup-master.models';
 import { LogisticsMasterService } from '../services/bespoke-master.service';
+import { AutoCapitalizeDirective } from '../../../../shared/directives/auto-capitalize.directive';
 
 type Entity = 'drivers' | 'vehicles' | 'transporters';
 
 /** Driver / Vehicle / Transporter — the Logistics module's real (non-lookup) masters. */
 @Component({
   selector: 'app-logistics-masters',
-  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatMenuModule, DataTableComponent, DataTableCellDirective],
+  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatMenuModule, DataTableComponent, DataTableCellDirective, AutoCapitalizeDirective],
   templateUrl: './logistics-masters.component.html',
 })
 export class LogisticsMastersComponent {

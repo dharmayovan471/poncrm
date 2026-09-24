@@ -15,6 +15,7 @@ import type { RfqListRow } from '../models/procurement.models';
 import type { Product, Supplier } from '../models/purchase.models';
 import { QuotationService, RfqService } from '../services/procurement.service';
 import { ProductService, SupplierService } from '../services/purchase.service';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
@@ -31,7 +32,7 @@ const round = (value: number) => Math.round(value * 100) / 100;
 
 @Component({
   selector: 'app-quotation-form',
-  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent],
+  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, AutoCapitalizeDirective],
   templateUrl: './quotation-form.component.html',
 })
 export class QuotationFormComponent {

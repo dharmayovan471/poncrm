@@ -14,12 +14,13 @@ import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/bread
 import type { Product, Warehouse } from '../../purchase/models/purchase.models';
 import { ProductService, WarehouseService } from '../../purchase/services/purchase.service';
 import { StockTransferService } from '../services/stock-operations.service';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
 @Component({
   selector: 'app-transfer-form',
-  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent],
+  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, AutoCapitalizeDirective],
   templateUrl: './transfer-form.component.html',
 })
 export class TransferFormComponent {

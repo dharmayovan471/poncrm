@@ -1,0 +1,169 @@
+<h2 mat-dialog-title>{{ data.type ? 'Edit leave type' : 'New leave type' }}</h2>
+
+<mat-dialog-content class="!max-h-[72vh]">
+  @if (errorMessage()) {
+    <div class="mb-4 rounded border-l-4 border-red-500 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-900/20 dark:text-red-200">
+      {{ errorMessage() }}
+    </div>
+  }
+
+  @if (data.type) {
+    <div class="mb-4 rounded border-l-4 border-blue-500 bg-blue-50 p-3 text-sm text-blue-800 dark:bg-blue-900/20 dark:text-blue-200">
+      Applies from now on. Balances already credited stay as they are, and requests already raised keep the cost they were approved at.
+    </div>
+  }
+
+  <div class="flex flex-col gap-5">
+    <section class="flex flex-col gap-3">
+      <h3 class="text-section-heading">Leave type</h3>
+      <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <label class="form-field">
+          <span class="form-label">Code <span class="form-required">*</span></span>
+          <input class="form-input" type="text" name="code" placeholder="EL" [ngModel]="code()" (ngModelChange)="code.set($event)" />
+        </label>
+        <label class="form-field md:col-span-2">
+          <span class="form-label">Name <span class="form-required">*</span></span>
+          <input class="form-input" type="text" name="name" placeholder="Earned Leave" [ngModel]="name()" (ngModelChange)="name.set($event)" />
+        </label>
+      </div>
+      <label class="form-field">
+        <span class="form-label">Description</span>
+        <input class="form-input" type="text" name="description" [ngModel]="description()" (ngModelChange)="description.set($event)" />
+      </label>
+      <label class="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="isPaid" [ngModel]="isPaid()" (ngModelChange)="isPaid.set($event)" />
+        <span>
+          Paid leave
+          <span class="block text-xs text-gray-500 dark:text-gray-400">Unpaid types are how loss of pay is recorded</span>
+        </span>
+      </label>
+    </section>
+
+    <section class="flex flex-col gap-3">
+      <h3 class="text-section-heading">Entitlement</h3>
+      <label class="form-field">
+        <span class="form-label">How it is earned</span>
+        <select class="form-select" name="accrualMethod" [ngModel]="accrualMethod()" (ngModelChange)="accrualMethod.set($event)">
+          @for (m of accrualMethods; track m) {
+            <option [value]="m">{{ accrualLabel(m) }}</option>
+          }
+        </select>
+      </label>
+
+      <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+        @if (isAnnual() || isMonthly()) {
+          <label class="form-field">
+            <span class="form-label">
+              Annual quota (days)
+              @if (isAnnual()) { <span class="form-required">*</span> }
+            </span>
+            <input class="form-input" type="number" min="0" step="0.5" name="annualQuota" [ngModel]="annualQuota()" (ngModelChange)="annualQuota.set($event)" />
+            @if (isMonthly()) {
+              <span class="form-helper">Caps the year. 0 means no cap.</span>
+            }
+          </label>
+        }
+        @if (isMonthly()) {
+          <label class="form-field">
+            <span class="form-label">Days per month <span class="form-required">*</span></span>
+            <input class="form-input" type="number" min="0" step="0.5" name="accrualPerMonth" [ngModel]="accrualPerMonth()" (ngModelChange)="accrualPerMonth.set($event)" />
+          </label>
+        }
+      </div>
+
+      @if (accrualNote(); as note) {
+        <div class="rounded border-l-4 border-blue-500 bg-blue-50 p-3 text-sm text-blue-800 dark:bg-blue-900/20 dark:text-blue-200">
+          {{ note }}
+        </div>
+      }
+
+      <div class="flex flex-wrap gap-6">
+        <label class="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="carryForwardAllowed" [ngModel]="carryForwardAllowed()" (ngModelChange)="onCarryForwardChange($event)" />
+          <span>Carry forward unused days</span>
+        </label>
+        <label class="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="encashmentAllowed" [ngModel]="encashmentAllowed()" (ngModelChange)="encashmentAllowed.set($event)" />
+          <span>Can be encashed</span>
+        </label>
+      </div>
+
+      @if (carryForwardAllowed()) {
+        <label class="form-field md:w-1/2">
+          <span class="form-label">Carry-forward cap (days)</span>
+          <input class="form-input" type="number" min="0" step="0.5" name="maxCarryForwardDays" [ngModel]="maxCarryForwardDays()" (ngModelChange)="maxCarryForwardDays.set($event)" />
+          <span class="form-helper">0 means uncapped</span>
+        </label>
+      }
+    </section>
+
+    <section class="flex flex-col gap-3">
+      <h3 class="text-section-heading">Rules</h3>
+      <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <label class="form-field">
+          <span class="form-label">Max consecutive days</span>
+          <input class="form-input" type="number" min="0" name="maxConsecutiveDays" [ngModel]="maxConsecutiveDays()" (ngModelChange)="maxConsecutiveDays.set($event)" />
+          <span class="form-helper">0 means no limit</span>
+        </label>
+        <label class="form-field">
+          <span class="form-label">Notice required (days)</span>
+          <input class="form-input" type="number" min="0" name="minNoticeDays" [ngModel]="minNoticeDays()" (ngModelChange)="minNoticeDays.set($event)" />
+        </label>
+        <label class="form-field">
+          <span class="form-label">Available after (months)</span>
+          <input class="form-input" type="number" min="0" name="applicableAfterMonths" [ngModel]="applicableAfterMonths()" (ngModelChange)="applicableAfterMonths.set($event)" />
+          <span class="form-helper">For gating on probation</span>
+        </label>
+      </div>
+
+      <label class="form-field md:w-1/2">
+        <span class="form-label">Who it applies to</span>
+        <select class="form-select" name="applicableGender" [ngModel]="applicableGender()" (ngModelChange)="applicableGender.set($event)">
+          @for (g of genders; track g) {
+            <option [value]="g">{{ genderLabel(g) }}</option>
+          }
+        </select>
+      </label>
+
+      <div class="flex flex-col gap-2">
+        <label class="flex items-start gap-2 text-sm">
+          <input class="mt-1" type="checkbox" name="sandwichWeeklyOff" [ngModel]="sandwichWeeklyOff()" (ngModelChange)="sandwichWeeklyOff.set($event)" />
+          <span>
+            Charge weekly offs and holidays between leave days
+            <span class="block text-xs text-gray-500 dark:text-gray-400">
+              The sandwich rule. Leave from Friday to Monday costs four days rather than two. Only days that fall
+              <em>between</em> leave days are charged &mdash; a weekend after the last day is never counted.
+            </span>
+          </span>
+        </label>
+        <label class="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="allowHalfDay" [ngModel]="allowHalfDay()" (ngModelChange)="allowHalfDay.set($event)" />
+          <span>Can be taken as a half day</span>
+        </label>
+        <label class="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="requiresDocument" [ngModel]="requiresDocument()" (ngModelChange)="requiresDocument.set($event)" />
+          <span>Requires a supporting document</span>
+        </label>
+        <label class="flex items-start gap-2 text-sm">
+          <input class="mt-1" type="checkbox" name="allowNegativeBalance" [ngModel]="allowNegativeBalance()" (ngModelChange)="allowNegativeBalance.set($event)" />
+          <span>
+            May be taken beyond the balance
+            <span class="block text-xs text-gray-500 dark:text-gray-400">Lets the balance go below zero. Usual for loss of pay, unusual for anything else.</span>
+          </span>
+        </label>
+        <label class="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="isActive" [ngModel]="isActive()" (ngModelChange)="isActive.set($event)" />
+          <span>Active</span>
+        </label>
+      </div>
+    </section>
+  </div>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button type="button" class="btn-tertiary" (click)="cancel()" [disabled]="saving()">Cancel</button>
+  <button type="button" class="btn-primary" (click)="save()" [disabled]="!valid() || saving()">
+    @if (saving()) { <mat-spinner diameter="18" /> }
+    {{ data.type ? 'Save' : 'Create' }}
+  </button>
+</mat-dialog-actions>

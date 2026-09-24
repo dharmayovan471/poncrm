@@ -1,0 +1,158 @@
+<div class="flex flex-col gap-5">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'HRMS', route: '/hrms/dashboard' }, { label: 'Payroll' }]" />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Payroll</h1>
+      <p class="text-page-subtitle">One run per month. Nothing is paid until it has been calculated, checked and approved.</p>
+    </div>
+    @if (canConfigure()) {
+      <a class="btn-secondary" routerLink="/hrms/payroll/setup">
+        <mat-icon>tune</mat-icon>
+        Payroll Setup
+      </a>
+    }
+  </div>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading payroll runs...</span>
+      </div>
+    }
+
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn-secondary" (click)="load()">Retry</button>
+      </div>
+    }
+
+    @case ('ready') {
+      <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <div class="theme-card bg-white p-4 dark:bg-gray-900">
+          <div class="text-xs text-gray-500 dark:text-gray-400">Runs paid</div>
+          <div class="text-2xl font-bold tabular-nums">{{ totals().paidRuns }}</div>
+        </div>
+        <div class="theme-card bg-white p-4 dark:bg-gray-900">
+          <div class="text-xs text-gray-500 dark:text-gray-400">Net paid across those runs</div>
+          <div class="text-2xl font-bold tabular-nums">{{ totals().netPaid | money: 'compact' }}</div>
+        </div>
+        <div class="theme-card bg-white p-4 dark:bg-gray-900">
+          <div class="text-xs text-gray-500 dark:text-gray-400">Runs still open</div>
+          <div class="text-2xl font-bold tabular-nums">{{ totals().open }}</div>
+        </div>
+      </div>
+
+      @if (canProcess()) {
+        <div class="theme-card flex flex-wrap items-end gap-3 bg-white p-4 dark:bg-gray-900">
+          <div>
+            <div class="text-section-heading">Open a run</div>
+            <p class="text-xs text-gray-500 dark:text-gray-400">Reserves the month. Nothing is calculated until you ask for it.</p>
+          </div>
+          <label class="form-field ml-auto">
+            <span class="form-label">Month</span>
+            <select class="form-select w-40" name="newMonth" [ngModel]="newMonth()" (ngModelChange)="newMonth.set($event)">
+              @for (m of months; track m; let i = $index) {
+                <option [value]="i + 1">{{ m }}</option>
+              }
+            </select>
+          </label>
+          <label class="form-field">
+            <span class="form-label">Year</span>
+            <input class="form-input w-28" type="number" min="2000" max="2100" name="newYear" [ngModel]="newYear()" (ngModelChange)="newYear.set($event)" />
+          </label>
+          <button type="button" class="btn-primary" [disabled]="busy()" (click)="createRun()">
+            @if (busy()) { <mat-spinner diameter="18" /> }
+            <mat-icon>add</mat-icon>
+            Open Run
+          </button>
+        </div>
+      }
+
+      @if (runs().length === 0) {
+        <div class="theme-card flex flex-col items-center gap-3 bg-white p-12 text-center dark:bg-gray-900">
+          <mat-icon class="!h-10 !w-10 !text-[40px] text-gray-300 dark:text-gray-600">payments</mat-icon>
+          <div>
+            <div class="text-section-heading">No payroll has been run yet</div>
+            <p class="text-sm text-gray-500 dark:text-gray-400">
+              Before the first run, check that salary structures are in place, the attendance period is locked, and the statutory
+              rates that apply to you have been entered.
+            </p>
+          </div>
+          @if (canConfigure()) {
+            <a class="btn-secondary" routerLink="/hrms/payroll/setup">
+              <mat-icon>tune</mat-icon>
+              Payroll Setup
+            </a>
+          }
+        </div>
+      } @else {
+        <div class="theme-card bg-white p-0 dark:bg-gray-900">
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead class="bg-gray-50 text-[11px] font-semibold uppercase tracking-wide text-gray-600 dark:bg-gray-800/60 dark:text-gray-300">
+                <tr>
+                  <th class="px-4 py-2 text-left">Run</th>
+                  <th class="px-4 py-2 text-left">Period</th>
+                  <th class="px-4 py-2 text-left">Status</th>
+                  <th class="px-4 py-2 text-right">Employees</th>
+                  <th class="px-4 py-2 text-right">Gross</th>
+                  <th class="px-4 py-2 text-right">Deductions</th>
+                  <th class="px-4 py-2 text-right">Net payable</th>
+                  <th class="px-4 py-2 text-left">Checks</th>
+                  <th class="px-4 py-2 text-left">Approved</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (run of runs(); track run.id) {
+                  <tr
+                    class="cursor-pointer border-t border-gray-100 hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800/50"
+                    (click)="open(run)"
+                  >
+                    <td class="whitespace-nowrap px-4 py-2 font-medium">{{ run.documentNumber }}</td>
+                    <td class="whitespace-nowrap px-4 py-2">{{ monthName(run.month) }} {{ run.year }}</td>
+                    <td class="px-4 py-2">
+                      <span class="rounded px-2 py-0.5 text-[11px] font-semibold" [class]="statusClass(run.status)">
+                        {{ run.status.replace('_', ' ') }}
+                      </span>
+                    </td>
+                    <td class="px-4 py-2 text-right tabular-nums">{{ run.employeeCount }}</td>
+                    <td class="px-4 py-2 text-right tabular-nums">{{ run.grossEarnings | money }}</td>
+                    <td class="px-4 py-2 text-right tabular-nums text-red-600 dark:text-red-400">{{ run.totalDeductions | money }}</td>
+                    <td class="px-4 py-2 text-right font-semibold tabular-nums">{{ run.netPayable | money }}</td>
+                    <td class="whitespace-nowrap px-4 py-2">
+                      @if (errorCount(run) > 0) {
+                        <span class="mr-1 rounded bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-800 dark:bg-red-900/40 dark:text-red-200">
+                          {{ errorCount(run) }} error{{ errorCount(run) === 1 ? '' : 's' }}
+                        </span>
+                      }
+                      @if (warningCount(run) > 0) {
+                        <span class="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+                          {{ warningCount(run) }} warning{{ warningCount(run) === 1 ? '' : 's' }}
+                        </span>
+                      }
+                      @if (errorCount(run) === 0 && warningCount(run) === 0 && run.calculatedAt) {
+                        <span class="text-[11px] text-green-700 dark:text-green-400">Clear</span>
+                      }
+                      @if (!run.calculatedAt) {
+                        <span class="text-[11px] text-gray-400">Not calculated</span>
+                      }
+                    </td>
+                    <td class="whitespace-nowrap px-4 py-2 text-gray-500 dark:text-gray-400">
+                      {{ run.approvedAt ? (run.approvedAt | date: 'dd MMM yyyy') : '—' }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      }
+    }
+  }
+</div>

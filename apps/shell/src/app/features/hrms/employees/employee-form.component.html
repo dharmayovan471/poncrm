@@ -15,6 +15,10 @@
         <input class="form-input" type="text" [(ngModel)]="lastName" name="lastName" />
       </label>
       <label class="form-field">
+        <span class="form-label">Father's name</span>
+        <input class="form-input" type="text" [(ngModel)]="fatherName" name="fatherName" />
+      </label>
+      <label class="form-field">
         <span class="form-label">Mobile</span>
         <input class="form-input" type="tel" [(ngModel)]="mobile" name="mobile" />
       </label>
@@ -100,6 +104,37 @@
         <select class="form-select" [(ngModel)]="branchId" name="branchId">
           <option value="">Not specified</option>
           @for (branch of branches(); track branch.id) { <option [value]="branch.id">{{ branch.name }}</option> }
+        </select>
+      </label>
+    </div>
+  </section>
+
+  <section class="flex flex-col gap-3">
+    <h2 class="text-section-heading">Statutory</h2>
+    <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+      <label class="form-field">
+        <span class="form-label">PAN</span>
+        <input class="form-input" type="text" [(ngModel)]="panNumber" name="panNumber" />
+      </label>
+      <label class="form-field">
+        <span class="form-label">UAN</span>
+        <input class="form-input" type="text" [(ngModel)]="uanNumber" name="uanNumber" />
+      </label>
+      <label class="form-field">
+        <span class="form-label">ESI Number</span>
+        <input class="form-input" type="text" [(ngModel)]="esicNumber" name="esicNumber" />
+      </label>
+      <label class="form-field">
+        <span class="form-label">Aadhaar Number</span>
+        <input class="form-input" type="text" [(ngModel)]="aadhaarNumber" name="aadhaarNumber" [placeholder]="mode === 'edit' ? 'On file — enter to replace' : ''" />
+      </label>
+      <label class="form-field">
+        <span class="form-label">Weekly Off</span>
+        <select class="form-select" [(ngModel)]="weeklyOff" name="weeklyOff">
+          <option value="">Not specified</option>
+          <option value="SUN">Sunday</option>
+          <option value="SAT">Saturday</option>
+          <option value="SAT,SUN">Saturday &amp; Sunday</option>
         </select>
       </label>
     </div>

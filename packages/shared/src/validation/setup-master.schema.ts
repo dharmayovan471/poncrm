@@ -56,6 +56,24 @@ export const createSalaryComponentSchema = z.object({
   code: z.string().min(1, 'Code is required').max(30),
   name: z.string().min(1, 'Name is required').max(150),
   componentType: z.enum(SALARY_COMPONENT_TYPES),
+  /*
+   * Payroll behaviour of the component (spec §20). These are defaults a salary
+   * structure copies when the component is added to it — editing them here never
+   * rewrites a structure that is already active.
+   */
+  /** Company cost paid on top of gross, e.g. the employer PF share. */
+  isEmployerContribution: z.boolean().default(false),
+  /** Computed by the statutory engine rather than typed into a structure. */
+  isStatutory: z.boolean().default(false),
+  /** Counts toward the wage base PF / ESI are calculated on. */
+  partOfPfWages: z.boolean().default(false),
+  partOfEsiWages: z.boolean().default(false),
+  /** Reduced proportionally by loss of pay. Fixed reimbursements usually are not. */
+  proRataOnLop: z.boolean().default(true),
+  /** Forms part of taxable income for TDS. */
+  isTaxable: z.boolean().default(true),
+  /** Order on the payslip, so Basic precedes HRA regardless of insertion order. */
+  displayOrder: z.number().int().min(0).max(999).default(0),
   isActive: z.boolean().default(true),
 });
 export type CreateSalaryComponentInput = z.infer<typeof createSalaryComponentSchema>;

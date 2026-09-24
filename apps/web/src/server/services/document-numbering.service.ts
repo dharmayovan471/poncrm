@@ -1,8 +1,12 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
 import {
   DOCUMENT_NUMBER_PREFIXES,
+  DOCUMENT_TYPE_MODULES,
   DOCUMENT_TYPES,
+  NUMBER_CONFIG_MODULES,
+  PERMISSIONS,
   type DocumentType,
+  type PermissionCode,
   type PreviewDocumentNumberInput,
   type UpsertDocumentNumberConfigInput,
 } from '@pon/shared';
@@ -10,6 +14,37 @@ import { db, documentNumberConfigs, numberSeries } from '../db';
 import { NotFoundError } from '@/lib/http';
 import { getCurrentFinancialYear } from './financial-year.service';
 import { type DbLike, nextDocumentNumber } from './number-series.service';
+
+/**
+ * Every code that grants access to one document type's numbering config: the
+ * module-scoped permission for whichever module owns it (see
+ * `DOCUMENT_TYPE_MODULES`), plus the all-modules superset Tenant Admin holds.
+ * `requireAnyPermission`/`hasPermission` treat this as an OR — either one is
+ * enough — so a CRM-only role's `NUMBER_CONFIG_CRM_MANAGE` unlocks `LEAD`
+ * without ever touching `PURCHASE_ORDER`, while Tenant Admin's
+ * `NUMBER_CONFIG_MANAGE` keeps unlocking everything.
+ */
+export function numberConfigPermissionsFor(docType: DocumentType, action: 'VIEW' | 'MANAGE'): PermissionCode[] {
+  const module = DOCUMENT_TYPE_MODULES[docType];
+  const supersetCode = action === 'VIEW' ? PERMISSIONS.NUMBER_CONFIG_VIEW : PERMISSIONS.NUMBER_CONFIG_MANAGE;
+  const moduleCode = PERMISSIONS[`NUMBER_CONFIG_${module}_${action}`];
+  return [supersetCode, moduleCode];
+}
+
+/**
+ * Every code that grants numbering access to *some* module — used only for
+ * the pattern-preview endpoint, which is pure in-memory string assembly with
+ * no docType and nothing tenant-specific to leak. It still shouldn't be
+ * reachable by a user with zero numbering permissions at all, but it can't
+ * be scoped tighter than "any module" since it never learns which one the
+ * caller is drafting for.
+ */
+export function anyNumberConfigPermission(): PermissionCode[] {
+  return [
+    PERMISSIONS.NUMBER_CONFIG_VIEW,
+    ...NUMBER_CONFIG_MODULES.flatMap((module) => [PERMISSIONS[`NUMBER_CONFIG_${module}_VIEW`], PERMISSIONS[`NUMBER_CONFIG_${module}_MANAGE`]]),
+  ];
+}
 
 export async function listDocumentNumberConfigs(tenantId: string) {
   const rows = await db
@@ -24,7 +59,10 @@ export async function listDocumentNumberConfigs(tenantId: string) {
   // something to view/edit, without a DB row existing until they save one.
   return DOCUMENT_TYPES.map((docType) => {
     const existing = byType.get(docType);
-    if (existing) return { ...existing, isConfigured: true as const };
+    // `existing.docType` is a plain `varchar` column (widened to `string` by
+    // Drizzle) — re-asserted here to the loop's own narrow `DocumentType` so
+    // callers (e.g. the per-module permission check) don't need to cast.
+    if (existing) return { ...existing, docType, isConfigured: true as const };
     return {
       id: null,
       tenantId,

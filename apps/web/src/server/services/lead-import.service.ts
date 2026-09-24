@@ -1,5 +1,5 @@
 import { eq, isNull, and } from 'drizzle-orm';
-import { LEAD_PRIORITIES } from '@pon/shared';
+import { CUSTOMER_CATEGORIES, type CustomerCategory } from '@pon/shared';
 import { db, leadSources, leadStatuses, leadTemperatures } from '../db';
 import { createLead } from './lead.service';
 import { HttpError } from '@/lib/http';
@@ -54,7 +54,7 @@ export interface LeadImportRowResult {
 /**
  * Imports leads from a CSV whose header row uses the same human-readable
  * column names Export produces (`leadName`, `companyName`, `sourceName`,
- * `statusName`, `temperatureName`, `priority`, ...) — round-trip friendly,
+ * `statusName`, `temperatureName`, ...) — round-trip friendly,
  * and nobody pastes raw UUIDs into a spreadsheet. Each row goes through the
  * exact same `createLead` every manual Create Lead submission already uses,
  * so duplicate detection, division validation and document numbering all
@@ -93,12 +93,14 @@ export async function importLeadsFromCsv(tenantId: string, csvText: string, crea
       results.push({ row: rowNumber, success: false, message: 'leadName is required' });
       continue;
     }
-    const rawPriority = col(r, 'priority')?.toUpperCase();
-    const priority = LEAD_PRIORITIES.includes(rawPriority as (typeof LEAD_PRIORITIES)[number])
-      ? (rawPriority as (typeof LEAD_PRIORITIES)[number])
-      : undefined;
     const expectedValueRaw = col(r, 'expectedValue');
     const expectedValue = expectedValueRaw ? Number(expectedValueRaw) : undefined;
+    const rawCustomerCategory = col(r, 'customerCategory')?.toUpperCase().replace(/[\s-]+/g, '_');
+    // Not every import sheet names a Customer Type — defaults to New Customer
+    // rather than failing the whole row over one optional column.
+    const customerCategory = (CUSTOMER_CATEGORIES as readonly string[]).includes(rawCustomerCategory ?? '')
+      ? (rawCustomerCategory as CustomerCategory)
+      : 'NEW_CUSTOMER';
 
     try {
       const lead = await createLead(
@@ -112,9 +114,9 @@ export async function importLeadsFromCsv(tenantId: string, csvText: string, crea
           leadSourceId: byName(sources, col(r, 'sourceName')),
           leadStatusId: byName(statuses, col(r, 'statusName')),
           leadTemperatureId: byName(temperatures, col(r, 'temperatureName')),
-          priority,
           expectedValue: expectedValue !== undefined && !Number.isNaN(expectedValue) ? expectedValue : undefined,
           expectedClosingDate: col(r, 'expectedClosingDate'),
+          customerCategory,
           confirmDuplicate: true,
         },
         createdBy,

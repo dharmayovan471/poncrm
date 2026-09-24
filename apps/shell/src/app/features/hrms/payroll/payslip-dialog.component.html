@@ -1,0 +1,216 @@
+@if (loading()) {
+  <mat-dialog-content>
+    <div class="flex items-center gap-3 py-10">
+      <mat-spinner diameter="24" />
+      <span class="text-sm">Loading the payslip...</span>
+    </div>
+  </mat-dialog-content>
+} @else if (errorMessage()) {
+  <h2 mat-dialog-title>Payslip</h2>
+  <mat-dialog-content>
+    <div class="rounded border-l-4 border-red-500 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-900/20 dark:text-red-200">
+      {{ errorMessage() }}
+    </div>
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button type="button" class="btn-tertiary" mat-dialog-close>Close</button>
+  </mat-dialog-actions>
+} @else if (slip(); as s) {
+  <h2 mat-dialog-title>{{ s.documentNumber ?? 'Payslip' }} &mdash; {{ data.period }}</h2>
+
+  <mat-dialog-content class="!max-h-[74vh]">
+    <!-- Who -->
+    <div class="mb-4 rounded bg-gray-50 p-4 dark:bg-gray-800/50">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div class="text-lg font-semibold">{{ s.employeeName }}</div>
+          <div class="text-xs text-gray-500 dark:text-gray-400">
+            {{ s.employeeCode }}@if (s.designation) { &middot; {{ s.designation }} }@if (s.department) { &middot; {{ s.department }} }
+          </div>
+        </div>
+        <dl class="grid grid-cols-2 gap-x-6 gap-y-1 text-xs">
+          @if (s.fatherName) {
+            <dt class="text-gray-500 dark:text-gray-400">Father's Name</dt>
+            <dd>{{ s.fatherName }}</dd>
+          }
+          @if (s.pan) {
+            <dt class="text-gray-500 dark:text-gray-400">PAN</dt>
+            <dd class="tabular-nums">{{ s.pan }}</dd>
+          }
+          @if (s.uan) {
+            <dt class="text-gray-500 dark:text-gray-400">UAN</dt>
+            <dd class="tabular-nums">{{ s.uan }}</dd>
+          }
+          @if (s.esiNumber) {
+            <dt class="text-gray-500 dark:text-gray-400">ESI No</dt>
+            <dd class="tabular-nums">{{ s.esiNumber }}</dd>
+          }
+          <dt class="text-gray-500 dark:text-gray-400">Bank</dt>
+          <dd class="tabular-nums">{{ s.bankName ? s.bankName + ' — ' : '' }}{{ maskedAccount() }}</dd>
+        </dl>
+      </div>
+    </div>
+
+    <!-- Attendance behind the figures -->
+    <div class="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div>
+        <div class="text-xs text-gray-500 dark:text-gray-400">Paid days</div>
+        <div class="text-lg font-semibold tabular-nums">{{ s.payableDays }} <span class="text-xs font-normal text-gray-500">/ {{ s.payrollDays }}</span></div>
+      </div>
+      @if (+s.weekOffDays > 0) {
+        <div>
+          <div class="text-xs text-gray-500 dark:text-gray-400">Week off</div>
+          <div class="text-lg font-semibold tabular-nums">{{ s.weekOffDays }}</div>
+        </div>
+      }
+      @if (+s.fhNhDays > 0) {
+        <div>
+          <div class="text-xs text-gray-500 dark:text-gray-400">FH / NH</div>
+          <div class="text-lg font-semibold tabular-nums">{{ s.fhNhDays }}</div>
+        </div>
+      }
+      <div>
+        <div class="text-xs text-gray-500 dark:text-gray-400">Loss of pay</div>
+        <div class="text-lg font-semibold tabular-nums" [class.text-red-600]="+s.lopDays > 0">{{ s.lopDays }}</div>
+      </div>
+      <div>
+        <div class="text-xs text-gray-500 dark:text-gray-400">Paid leave</div>
+        <div class="text-lg font-semibold tabular-nums">{{ s.paidLeaveDays }}</div>
+      </div>
+      <div>
+        <div class="text-xs text-gray-500 dark:text-gray-400">Overtime</div>
+        <div class="text-lg font-semibold tabular-nums">{{ minutesLabel(s.overtimeMinutes) }}</div>
+      </div>
+      <div>
+        <div class="text-xs text-gray-500 dark:text-gray-400">PF / ESI wages</div>
+        <div class="text-sm font-semibold tabular-nums">{{ s.pfWages | money: 'compact' }} / {{ s.esiWages | money: 'compact' }}</div>
+      </div>
+    </div>
+
+    @if (cappedNote(); as note) {
+      <div class="mb-4 rounded border-l-4 border-blue-500 bg-blue-50 p-3 text-xs text-blue-800 dark:bg-blue-900/20 dark:text-blue-200">
+        {{ note }}
+      </div>
+    }
+
+    <!-- The lines -->
+    <div class="overflow-x-auto rounded border border-gray-100 dark:border-gray-800">
+      <table class="w-full text-sm">
+        <thead class="bg-gray-50 text-[11px] font-semibold uppercase tracking-wide text-gray-600 dark:bg-gray-800/60 dark:text-gray-300">
+          <tr>
+            <th class="px-3 py-2 text-left">Component</th>
+            @if (hasProRating()) {
+              <th class="px-3 py-2 text-right">Full</th>
+            }
+            <th class="px-3 py-2 text-right">Amount</th>
+            <th class="px-3 py-2 text-left">How it was worked out</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="bg-green-50/60 dark:bg-green-900/10">
+            <td class="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-green-800 dark:text-green-300" [attr.colspan]="hasProRating() ? 4 : 3">
+              Earnings
+            </td>
+          </tr>
+          @for (item of earnings(); track item.id) {
+            <tr class="border-t border-gray-50 dark:border-gray-800">
+              <td class="px-3 py-1.5">
+                {{ item.componentName }}
+                <span class="text-[11px] text-gray-400">({{ item.componentCode }})</span>
+              </td>
+              @if (hasProRating()) {
+                <td class="px-3 py-1.5 text-right tabular-nums text-gray-500 dark:text-gray-400">{{ item.fullAmount | money }}</td>
+              }
+              <td class="px-3 py-1.5 text-right font-medium tabular-nums">{{ item.amount | money }}</td>
+              <td class="px-3 py-1.5 text-[11px] text-gray-500 dark:text-gray-400">{{ item.calculationNote }}</td>
+            </tr>
+          }
+          <tr class="border-t border-gray-200 font-semibold dark:border-gray-700">
+            <td class="px-3 py-2">Gross earnings</td>
+            @if (hasProRating()) { <td></td> }
+            <td class="px-3 py-2 text-right tabular-nums">{{ s.grossEarnings | money }}</td>
+            <td></td>
+          </tr>
+
+          <tr class="bg-red-50/60 dark:bg-red-900/10">
+            <td class="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-red-800 dark:text-red-300" [attr.colspan]="hasProRating() ? 4 : 3">
+              Deductions
+            </td>
+          </tr>
+          @for (item of deductions(); track item.id) {
+            <tr class="border-t border-gray-50 dark:border-gray-800">
+              <td class="px-3 py-1.5">
+                {{ item.componentName }}
+                <span class="text-[11px] text-gray-400">({{ item.componentCode }})</span>
+                @if (item.isStatutory) {
+                  <span class="ml-1 rounded bg-gray-200 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-gray-600 dark:bg-gray-700 dark:text-gray-300">statutory</span>
+                }
+              </td>
+              @if (hasProRating()) {
+                <td class="px-3 py-1.5 text-right tabular-nums text-gray-500 dark:text-gray-400">{{ item.fullAmount | money }}</td>
+              }
+              <td class="px-3 py-1.5 text-right font-medium tabular-nums text-red-600 dark:text-red-400">{{ item.amount | money }}</td>
+              <td class="px-3 py-1.5 text-[11px] text-gray-500 dark:text-gray-400">{{ item.calculationNote }}</td>
+            </tr>
+          }
+          @if (deductions().length === 0) {
+            <tr class="border-t border-gray-50 dark:border-gray-800">
+              <td class="px-3 py-1.5 text-gray-500 dark:text-gray-400" [attr.colspan]="hasProRating() ? 4 : 3">Nothing deducted.</td>
+            </tr>
+          }
+          <tr class="border-t border-gray-200 font-semibold dark:border-gray-700">
+            <td class="px-3 py-2">Total deductions</td>
+            @if (hasProRating()) { <td></td> }
+            <td class="px-3 py-2 text-right tabular-nums text-red-600 dark:text-red-400">{{ s.totalDeductions | money }}</td>
+            <td></td>
+          </tr>
+
+          <tr class="border-t-2 border-gray-300 bg-gray-50 text-base font-bold dark:border-gray-600 dark:bg-gray-800/60">
+            <td class="px-3 py-3">Net pay</td>
+            @if (hasProRating()) { <td></td> }
+            <td class="px-3 py-3 text-right tabular-nums text-green-700 dark:text-green-400">{{ s.netPay | money }}</td>
+            <td></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    @if (employerCosts().length > 0) {
+      <div class="mt-4 rounded border border-gray-100 p-3 dark:border-gray-800">
+        <div class="mb-2 text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+          Employer contributions &mdash; company cost, not deducted from pay
+        </div>
+        <table class="w-full text-sm">
+          <tbody>
+            @for (item of employerCosts(); track item.id) {
+              <tr>
+                <td class="py-1">{{ item.componentName }}</td>
+                <td class="py-1 text-right tabular-nums">{{ item.amount | money }}</td>
+                <td class="py-1 pl-4 text-[11px] text-gray-500 dark:text-gray-400">{{ item.calculationNote }}</td>
+              </tr>
+            }
+            <tr class="border-t border-gray-100 font-semibold dark:border-gray-800">
+              <td class="py-1.5">Total</td>
+              <td class="py-1.5 text-right tabular-nums">{{ s.employerContributions | money }}</td>
+              <td></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    }
+
+    @if (!s.isPublished) {
+      <p class="mt-4 text-xs text-gray-500 dark:text-gray-400">
+        This payslip is not published yet, so the employee cannot see it. It becomes visible when the run is marked paid.
+      </p>
+    }
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button type="button" class="btn-tertiary" (click)="printWithTemplate()">
+      <mat-icon>print</mat-icon>
+      Print with Template
+    </button>
+    <button type="button" class="btn-primary" mat-dialog-close>Close</button>
+  </mat-dialog-actions>
+}

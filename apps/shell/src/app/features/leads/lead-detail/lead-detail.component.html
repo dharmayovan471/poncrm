@@ -64,10 +64,6 @@
           </div>
 
           <div class="flex items-center gap-2">
-            <button type="button" class="btn-primary" (click)="goToOverviewTab()">
-              <mat-icon>edit</mat-icon>
-              Edit Lead
-            </button>
             <button mat-icon-button type="button" [matMenuTriggerFor]="actionsMenu" aria-label="More actions" [disabled]="actionBusy()">
               <mat-icon>more_vert</mat-icon>
             </button>
@@ -114,12 +110,13 @@
                 <mat-icon>view_kanban</mat-icon>
                 <span>Create Opportunity</span>
               </button>
-              <!-- Only a won lead can become an account, so this stays disabled
-                   until the lead has actually been converted. -->
+              <!-- A customer can be created from a lead at any point in the
+                   pipeline — Convert to Opportunity is what requires one to
+                   already exist, not the other way around. -->
               <button
                 mat-menu-item
                 type="button"
-                [disabled]="current.statusBehaviour !== 'CONVERTED'"
+                [disabled]="!!current.customerId || current.statusBehaviour === 'LOST'"
                 (click)="convertToCustomer()"
               >
                 <mat-icon>apartment</mat-icon>
@@ -143,7 +140,7 @@
                   </div>
                 </ng-template>
               </mat-tab>
-              <mat-tab label="CRM Products">
+              <mat-tab label="Business Requirement">
                 <ng-template matTabContent>
                   <div class="p-4">
                     <app-products-tab [leadId]="leadId" />

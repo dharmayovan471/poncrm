@@ -28,6 +28,9 @@ import {
 } from '../../db';
 import { CRM_REPORT_SPECS } from './crm-reports';
 import { MARKETING_REPORT_SPECS } from './marketing-reports';
+import { COMMERCIAL_REPORT_SPECS } from './commercial-reports';
+import { SALES_REPORT_SPECS } from './sales-reports';
+import { HR_REPORT_SPECS } from './hr-reports';
 
 export interface ReportResult {
   rows: Record<string, unknown>[];
@@ -1406,6 +1409,9 @@ const physicalCountVariance: ReportSpec = {
 const SPECS: ReportSpec[] = [
   ...CRM_REPORT_SPECS,
   ...MARKETING_REPORT_SPECS,
+  ...SALES_REPORT_SPECS,
+  ...COMMERCIAL_REPORT_SPECS,
+  ...HR_REPORT_SPECS,
   purchaseRegister,
   invoiceRegister,
   purchaseOrderReport,

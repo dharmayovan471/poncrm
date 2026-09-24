@@ -35,7 +35,6 @@ export const LEAD_FEATURE_NAMES = [
   'hasContactChannel',
   'hasOwner',
   'hasSource',
-  'priorityRank',
 ] as const;
 
 /**
@@ -118,16 +117,10 @@ function temperatureRank(code: string | null): number | null {
   return null;
 }
 
-function priorityRank(priority: string | null): number | null {
-  if (!priority) return null;
-  return { LOW: 0.25, MEDIUM: 0.6, HIGH: 1 }[priority] ?? null;
-}
-
 export interface LeadFeatureRow {
   id: string;
   createdAt: Date;
   expectedValue: string | null;
-  priority: string | null;
   temperatureCode: string | null;
   stageProbability: string | null;
   leadSourceId: string | null;
@@ -156,7 +149,6 @@ export async function loadLeadFeatureRows(tenantId: string, leadIds?: string[]):
     id: string;
     created_at: Date;
     expected_value: string | null;
-    priority: string | null;
     temperature_code: string | null;
     stage_probability: string | null;
     lead_source_id: string | null;
@@ -173,7 +165,6 @@ export async function loadLeadFeatureRows(tenantId: string, leadIds?: string[]):
       l.id,
       l.created_at,
       l.expected_value,
-      l.priority::text as priority,
       t.code as temperature_code,
       st.probability_percent as stage_probability,
       l.lead_source_id,
@@ -197,7 +188,6 @@ export async function loadLeadFeatureRows(tenantId: string, leadIds?: string[]):
     id: r.id,
     createdAt: r.created_at,
     expectedValue: r.expected_value,
-    priority: r.priority,
     temperatureCode: r.temperature_code,
     stageProbability: r.stage_probability,
     leadSourceId: r.lead_source_id,
@@ -221,7 +211,6 @@ export async function loadLeadFeatureRows(tenantId: string, leadIds?: string[]):
 export function buildLeadFeatures(row: LeadFeatureRow, asOf: Date | string = new Date()): FeatureVector {
   const expectedValue = row.expectedValue === null ? null : Number(row.expectedValue);
   const temperature = temperatureRank(row.temperatureCode);
-  const priority = priorityRank(row.priority);
   const stageProb = row.stageProbability === null ? null : Number(row.stageProbability) / 100;
   const daysSinceCreated = daysBetween(row.createdAt, asOf);
   const daysSinceActivity = daysBetween(row.lastActivityAt, asOf);
@@ -239,7 +228,6 @@ export function buildLeadFeatures(row: LeadFeatureRow, asOf: Date | string = new
     hasContactChannel: hasContact,
     hasOwner: Boolean(row.assignedTo),
     hasSource: Boolean(row.leadSourceId),
-    priorityRank: priority !== null,
   };
 
   const values = [
@@ -255,7 +243,6 @@ export function buildLeadFeatures(row: LeadFeatureRow, asOf: Date | string = new
     hasContact ? 1 : 0,
     row.assignedTo ? 1 : 0,
     row.leadSourceId ? 1 : 0,
-    priority ?? 0,
   ];
 
   return {
@@ -271,7 +258,6 @@ export function buildLeadFeatures(row: LeadFeatureRow, asOf: Date | string = new
       daysSinceCreated,
       daysSinceActivity,
       requirementCount: row.requirementCount,
-      priority: row.priority,
     },
   };
 }

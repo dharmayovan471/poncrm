@@ -80,6 +80,8 @@ export interface Product {
   productCategoryId: string | null;
   subCategoryId: string | null;
   brandId: string | null;
+  /** Setup-Master classification only — the model this product is a variant of. */
+  modelId: string | null;
   /** CRM classification (Software/Hardware/AMC/...) — drives Question Template resolution. Distinct from `productType` below. */
   crmProductTypeId: string | null;
   productType: ProductType;
@@ -91,6 +93,8 @@ export interface Product {
   taxGroupId: string | null;
   hsnSacCode: string | null;
   barcode: string | null;
+  /** Manufacturer Part Number — searchable from Lead and Opportunity. */
+  mpnNumber: string | null;
   imageUrl: string | null;
   minimumStock: Numeric;
   maximumStock: Numeric | null;

@@ -11,12 +11,13 @@ import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/bread
 import { confirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import type { PaymentTerm } from '../models/currency.models';
 import { PaymentTermService } from '../services/currency.service';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
 @Component({
   selector: 'app-payment-terms',
-  imports: [FormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent],
+  imports: [FormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, AutoCapitalizeDirective],
   templateUrl: './payment-terms.component.html',
 })
 export class PaymentTermsComponent {

@@ -1,12 +1,10 @@
-import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lte, or } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import {
   PERMISSIONS,
-  SALE_ORDER_DISPATCHABLE_STATUSES,
   SALE_ORDER_EDITABLE_STATUSES,
   type ApproveSaleOrderInput,
   type ConvertSalesQuotationInput,
   type CreateSaleOrderInput,
-  type DispatchSaleOrderInput,
   type SaleOrderListQuery,
   type UpdateSaleOrderInput,
 } from '@pon/shared';
@@ -14,10 +12,21 @@ import {
   customerDivisions,
   customers,
   db,
+  deliveries,
+  deliveryTypes,
+  opportunities,
+  paymentTermsMaster,
   products,
+  quotationNegotiations,
+  quotationRevisions,
+  proposals,
   quotations,
   saleOrderApprovals,
+  salesInvoices,
+  transporters,
+  vehicles,
   saleOrderItems,
+  saleOrderOpportunities,
   saleOrders,
   saleOrderStatusHistory,
   warehouses,
@@ -25,13 +34,15 @@ import {
 import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/http';
 import { hasPermission } from '../middleware/require-permission';
 import { allocateDocumentNumber } from './document-numbering.service';
-import { applyStockMovement, lockBalancesInOrder, NegativeStockError, releaseReservedStock, reserveStock } from './inventory.service';
+import { getCompanyHeader, getPrintCustomer } from './company-header.service';
+import { lockBalancesInOrder, NegativeStockError, releaseReservedStock, reserveStock } from './inventory.service';
 import { getSalesQuotationById } from './sales-quotation.service';
 import { recalculateSalesTotals } from './sales-calc.service';
+import { resolvePrices } from './pricing.service';
 import { assertSalesLinesValid, assertSalesReferencesValid } from './sales-validation.service';
-import { createPickTask } from './warehouse-ops.service';
 import { assertWarehouseTypeAllowsTransaction } from './warehouse.service';
 import { assertWarehouseInScope, getWarehouseScope } from './warehouse-scope.service';
+import { getActiveRevision } from './quotation-revision.service';
 import type { DbLike } from './number-series.service';
 
 function notDeleted() {
@@ -53,7 +64,67 @@ export function requiredApprovalLevels(grandTotal: number): number {
   return 0;
 }
 
-async function logStatusChange(
+/**
+ * The contractual/print-only fields shared by create and update — customer PO
+ * references, compliance flags, schedule wording, party blocks. None of these
+ * feed the totals engine; they exist because a real sale order is a document
+ * as well as a transaction, and reprinting one years later has to show what
+ * was agreed.
+ *
+ * Returns only the keys actually present on `input`, so an update payload that
+ * omits a field leaves it untouched rather than nulling it.
+ */
+function documentFieldValues(input: Partial<CreateSaleOrderInput & UpdateSaleOrderInput>) {
+  const pick = <K extends string>(key: K, value: unknown) => (value === undefined ? {} : { [key]: value });
+  return {
+    ...pick('billToParty', input.billToParty),
+    ...pick('shipToParty', input.shipToParty),
+    ...pick('customerPoNumber', input.customerPoNumber),
+    ...pick('customerPoDate', input.customerPoDate || undefined),
+    ...pick('enquiryNumber', input.enquiryNumber),
+    ...pick('enquiryDate', input.enquiryDate || undefined),
+    ...pick('amendmentReference', input.amendmentReference),
+    ...pick('deliveryTypeId', input.deliveryTypeId),
+    ...pick('poScheduleDate', input.poScheduleDate),
+    ...pick('commitmentDate', input.commitmentDate || undefined),
+    ...pick('deliveryTerm', input.deliveryTerm),
+    ...pick('pbgPsdRequired', input.pbgPsdRequired),
+    ...pick('ldApplicable', input.ldApplicable),
+    ...pick('rmClearanceRequired', input.rmClearanceRequired),
+    ...pick('pdiRequired', input.pdiRequired),
+    ...pick('faiRequired', input.faiRequired),
+    ...pick('warrantyTerms', input.warrantyTerms),
+    ...pick('drawingApprovalDate', input.drawingApprovalDate || undefined),
+    ...pick('swoNumber', input.swoNumber),
+    ...pick('swoScheduleDate', input.swoScheduleDate || undefined),
+    ...pick('pwoNumber', input.pwoNumber),
+    ...pick('pwoScheduleDate', input.pwoScheduleDate || undefined),
+    ...pick('dapNumber', input.dapNumber),
+    ...pick('freightPercent', input.freightPercent?.toFixed(MONEY)),
+    ...pick('freightTaxPercent', input.freightTaxPercent?.toFixed(MONEY)),
+    ...pick('proformaInvoiceNumber', input.proformaInvoiceNumber),
+    ...pick('proformaInvoiceDate', input.proformaInvoiceDate || undefined),
+    ...pick('checkedBy', input.checkedBy),
+  };
+}
+
+/**
+ * Freight quoted as a percentage resolves to the amount the totals engine
+ * uses. An explicit `shippingCharge` still wins — the percentage is a
+ * convenience for how freight is negotiated, not a second source of truth.
+ *
+ * `taxableGoodsSubtotal` must be the PRE-TAX goods value. Using the
+ * tax-inclusive subtotal inflates the freight by the goods' own tax rate —
+ * reconciled against a real customer order where 5% freight on ₹1,16,700 is
+ * ₹5,835, not ₹6,126.75.
+ */
+function resolveFreight(input: { freightPercent?: number; shippingCharge?: number }, taxableGoodsSubtotal: number): number {
+  if (input.shippingCharge) return input.shippingCharge;
+  if (input.freightPercent) return Math.round(((taxableGoodsSubtotal * input.freightPercent) / 100) * 100) / 100;
+  return 0;
+}
+
+export async function logStatusChange(
   tx: DbLike,
   tenantId: string,
   saleOrderId: string,
@@ -73,6 +144,19 @@ export async function listSaleOrders(tenantId: string, query: SaleOrderListQuery
   if (query.status) conditions.push(eq(saleOrders.status, query.status));
   if (query.customerId) conditions.push(eq(saleOrders.customerId, query.customerId));
   if (query.warehouseId) conditions.push(eq(saleOrders.warehouseId, query.warehouseId));
+  if (query.sourceOpportunityId) {
+    // Matches both the legacy single column and the many-to-many links, so an
+    // order consolidating several enquiries shows under every one of them.
+    conditions.push(
+      or(
+        eq(saleOrders.sourceOpportunityId, query.sourceOpportunityId),
+        sql`exists (
+          select 1 from sale_order_opportunities soo
+          where soo.sale_order_id = ${saleOrders.id} and soo.opportunity_id = ${query.sourceOpportunityId}
+        )`,
+      )!,
+    );
+  }
   if (query.dateFrom) conditions.push(gte(saleOrders.orderDate, query.dateFrom));
   if (query.dateTo) conditions.push(lte(saleOrders.orderDate, query.dateTo));
 
@@ -133,6 +217,8 @@ export async function getSaleOrderById(tenantId: string, id: string) {
         productId: saleOrderItems.productId,
         productName: products.productName,
         sku: products.sku,
+        /** Printed as the "MPN NO" column — the customer-facing part number. */
+        mpnNumber: products.mpnNumber,
         description: saleOrderItems.description,
         warehouseId: saleOrderItems.warehouseId,
         quantity: saleOrderItems.quantity,
@@ -164,23 +250,226 @@ export async function getSaleOrderById(tenantId: string, id: string) {
       .orderBy(asc(saleOrderStatusHistory.changedAt)),
   ]);
 
-  return { ...order, items, approvals, statusHistory };
+  const [customer, company, sourceOpportunities] = await Promise.all([
+    getPrintCustomer(order.customerId),
+    getCompanyHeader(tenantId),
+    // Every enquiry this order fulfils — one order may consolidate several.
+    db
+      .select({
+        id: opportunities.id,
+        opportunityNumber: opportunities.opportunityNumber,
+        opportunityName: opportunities.opportunityName,
+      })
+      .from(saleOrderOpportunities)
+      .innerJoin(opportunities, eq(opportunities.id, saleOrderOpportunities.opportunityId))
+      .where(and(eq(saleOrderOpportunities.saleOrderId, id), eq(saleOrderOpportunities.tenantId, tenantId)))
+      .orderBy(asc(opportunities.opportunityNumber)),
+  ]);
+
+  const [documentRefs, commercialHistory] = await Promise.all([
+    getOrderDocumentRefs(tenantId, order),
+    getCommercialHistory(tenantId, order),
+  ]);
+
+  return { ...order, items, approvals, statusHistory, customer, company, sourceOpportunities, ...documentRefs, commercialHistory };
+}
+
+/**
+ * The commercial chain behind an order — proposal, quotation, every revision
+ * of it, and the negotiation that produced the final one (spec §25).
+ *
+ * Assembled by following the provenance ids the order already carries rather
+ * than by storing a second copy of the chain: each link is a fact one of
+ * those documents owns, and re-deriving it keeps the order from going stale
+ * when, say, a further revision is cut.
+ */
+async function getCommercialHistory(tenantId: string, order: typeof saleOrders.$inferSelect) {
+  if (!order.sourceQuotationId) return null;
+
+  const [quotation, revisions, negotiation, proposal] = await Promise.all([
+    db
+      .select({ id: quotations.id, quotationNumber: quotations.quotationNumber, quotationDate: quotations.quotationDate, grandTotal: quotations.grandTotal })
+      .from(quotations)
+      .where(and(eq(quotations.id, order.sourceQuotationId), eq(quotations.tenantId, tenantId)))
+      .limit(1),
+    db
+      .select({
+        id: quotationRevisions.id,
+        revisionNumber: quotationRevisions.revisionNumber,
+        reason: quotationRevisions.reason,
+        grandTotal: quotationRevisions.grandTotal,
+        status: quotationRevisions.status,
+        createdAt: quotationRevisions.createdAt,
+      })
+      .from(quotationRevisions)
+      .where(and(eq(quotationRevisions.quotationId, order.sourceQuotationId), eq(quotationRevisions.tenantId, tenantId)))
+      .orderBy(asc(quotationRevisions.revisionNumber)),
+    order.sourceNegotiationId
+      ? db
+          .select({
+            id: quotationNegotiations.id,
+            negotiationNumber: quotationNegotiations.negotiationNumber,
+            status: quotationNegotiations.status,
+            currentOffer: quotationNegotiations.currentOffer,
+            proposedPrice: quotationNegotiations.proposedPrice,
+          })
+          .from(quotationNegotiations)
+          .where(and(eq(quotationNegotiations.id, order.sourceNegotiationId), eq(quotationNegotiations.tenantId, tenantId)))
+          .limit(1)
+      : Promise.resolve([]),
+    // The proposal, if this quotation was raised from one — the link runs
+    // proposal -> quotation, so it is found from the quotation's own id.
+    db
+      .select({ id: proposals.id, proposalNumber: proposals.proposalNumber, status: proposals.status })
+      .from(proposals)
+      .where(and(eq(proposals.convertedToQuotationId, order.sourceQuotationId), eq(proposals.tenantId, tenantId), isNull(proposals.deletedAt)))
+      .limit(1),
+  ]);
+
+  const converted = revisions.find((r) => r.id === order.sourceQuotationRevisionId) ?? null;
+  return {
+    proposal: proposal[0] ?? null,
+    quotation: quotation[0] ?? null,
+    revisions,
+    negotiation: negotiation[0] ?? null,
+    /** The exact revision this order was converted from — spec §9's "use Rev 03 values, not the original". */
+    convertedRevisionNumber: converted?.revisionNumber ?? null,
+  };
+}
+
+/**
+ * The downstream facts a printed sale order carries — invoice number, e-way
+ * bill, transport and QC sign-off — read back from the Delivery and Invoice
+ * records that actually own them.
+ *
+ * The customer's physical order sheet doubles as a job jacket, accumulating
+ * these as the job progresses. Copying them onto `sale_orders` would duplicate
+ * data that already has a home and would go stale the moment a second
+ * consignment shipped, so they are joined at print time instead. The most
+ * recent delivery/invoice wins, which is what a single-consignment order —
+ * the common case — needs.
+ */
+async function getOrderDocumentRefs(tenantId: string, order: typeof saleOrders.$inferSelect) {
+  const [quotation, deliveryType, paymentTerm, latestDelivery, latestInvoice] = await Promise.all([
+    order.sourceQuotationId
+      ? db
+          .select({ quotationNumber: quotations.quotationNumber, quotationDate: quotations.quotationDate })
+          .from(quotations)
+          .where(and(eq(quotations.id, order.sourceQuotationId), eq(quotations.tenantId, tenantId)))
+          .limit(1)
+      : Promise.resolve([]),
+    order.deliveryTypeId
+      ? db.select({ name: deliveryTypes.name }).from(deliveryTypes).where(eq(deliveryTypes.id, order.deliveryTypeId)).limit(1)
+      : Promise.resolve([]),
+    order.paymentTermId
+      ? db.select({ name: paymentTermsMaster.name }).from(paymentTermsMaster).where(eq(paymentTermsMaster.id, order.paymentTermId)).limit(1)
+      : Promise.resolve([]),
+    db
+      .select({
+        deliveryDate: deliveries.deliveryDate,
+        docketNumber: deliveries.docketNumber,
+        trackingNumber: deliveries.trackingNumber,
+        ewayBillNumber: deliveries.ewayBillNumber,
+        qcReportDate: deliveries.qcReportDate,
+        qcVerifiedBy: deliveries.qcVerifiedBy,
+        transporterName: transporters.name,
+        vehicleNumber: vehicles.vehicleNumber,
+      })
+      .from(deliveries)
+      .leftJoin(transporters, eq(transporters.id, deliveries.transporterId))
+      .leftJoin(vehicles, eq(vehicles.id, deliveries.vehicleId))
+      .where(and(eq(deliveries.saleOrderId, order.id), eq(deliveries.tenantId, tenantId), isNull(deliveries.deletedAt)))
+      .orderBy(desc(deliveries.deliveryDate))
+      .limit(1),
+    db
+      .select({ invoiceNumber: salesInvoices.invoiceNumber, invoiceDate: salesInvoices.invoiceDate, paidAmount: salesInvoices.paidAmount })
+      .from(salesInvoices)
+      .where(and(eq(salesInvoices.saleOrderId, order.id), eq(salesInvoices.tenantId, tenantId), isNull(salesInvoices.deletedAt)))
+      .orderBy(desc(salesInvoices.invoiceDate))
+      .limit(1),
+  ]);
+
+  const delivery = latestDelivery[0];
+  const invoice = latestInvoice[0];
+  return {
+    sourceQuotationNumber: quotation[0]?.quotationNumber ?? null,
+    sourceQuotationDate: quotation[0]?.quotationDate ?? null,
+    deliveryTypeName: deliveryType[0]?.name ?? null,
+    paymentTermName: paymentTerm[0]?.name ?? null,
+    dispatchDate: delivery?.deliveryDate ?? null,
+    docketNumber: delivery?.docketNumber ?? delivery?.trackingNumber ?? null,
+    ewayBillNumber: delivery?.ewayBillNumber ?? null,
+    qcReportDate: delivery?.qcReportDate ?? null,
+    qcVerifiedBy: delivery?.qcVerifiedBy ?? null,
+    transporterName: delivery?.transporterName ?? null,
+    vehicleNumber: delivery?.vehicleNumber ?? null,
+    invoiceNumber: invoice?.invoiceNumber ?? null,
+    invoiceDate: invoice?.invoiceDate ?? null,
+    paidAmount: invoice?.paidAmount ?? null,
+  };
+}
+
+/**
+ * Every enquiry an order claims to fulfil must exist, belong to this tenant,
+ * and belong to the order's own customer — consolidating one customer's
+ * enquiries is the point, billing them to a different customer is a mistake.
+ * Returns the de-duplicated ids in a stable order.
+ */
+async function assertOpportunitiesLinkable(tenantId: string, customerId: string, ids: string[]): Promise<string[]> {
+  if (ids.length === 0) return [];
+
+  const rows = await db
+    .select({ id: opportunities.id, customerId: opportunities.customerId, opportunityNumber: opportunities.opportunityNumber })
+    .from(opportunities)
+    .where(and(eq(opportunities.tenantId, tenantId), inArray(opportunities.id, ids), isNull(opportunities.deletedAt)));
+
+  const found = new Map(rows.map((row) => [row.id, row]));
+  for (const id of ids) {
+    const row = found.get(id);
+    if (!row) throw new NotFoundError('Opportunity');
+    // A deal raised before the account existed has no customer yet — linking it
+    // to this order is how it gets one, so only a *mismatch* is an error.
+    if (row.customerId && row.customerId !== customerId) {
+      throw new ConflictError(`${row.opportunityNumber} belongs to a different customer and cannot be billed on this order`);
+    }
+  }
+  return ids;
+}
+
+/** Writes the order↔enquiry links. Separate from the insert so the amend path can reuse it later. */
+async function linkOpportunities(tx: DbLike, tenantId: string, saleOrderId: string, opportunityIds: string[], createdBy: string) {
+  if (opportunityIds.length === 0) return;
+  await tx
+    .insert(saleOrderOpportunities)
+    .values(opportunityIds.map((opportunityId) => ({ tenantId, saleOrderId, opportunityId, createdBy })))
+    .onConflictDoNothing();
 }
 
 export async function createSaleOrder(tenantId: string, input: CreateSaleOrderInput, createdBy: string) {
   assertWarehouseInScope(input.warehouseId);
   await assertSalesReferencesValid(tenantId, input);
   await assertSalesLinesValid(tenantId, input.items);
-  await assertLineRatesAllowed(tenantId, input.items);
+  await assertLineRatesAllowed(tenantId, input.items, input.customerId);
   for (const item of input.items) {
     if (item.warehouseId) assertWarehouseInScope(item.warehouseId);
   }
 
-  const totals = recalculateSalesTotals(input.items, input.orderDiscountPercent, input.shippingCharge, input.otherCharges);
+  // Freight may be given as a percentage of the goods value instead of an
+  // amount, so the goods subtotal has to be known before the real totals run.
+  const goodsOnly = recalculateSalesTotals(input.items, input.orderDiscountPercent, 0, 0);
+  const freight = resolveFreight(input, goodsOnly.taxableSubtotal);
+  const totals = recalculateSalesTotals(input.items, input.orderDiscountPercent, freight, input.otherCharges, input.freightTaxPercent ?? 0);
   const customer = await db.query.customers.findFirst({ where: eq(customers.id, input.customerId), columns: { customerCode: true } });
   const division = input.divisionId
     ? await db.query.customerDivisions.findFirst({ where: eq(customerDivisions.id, input.divisionId), columns: { divisionCode: true } })
     : null;
+
+  // One order may fulfil several enquiries; the single legacy column tracks the first.
+  const sourceOpportunityIds = await assertOpportunitiesLinkable(
+    tenantId,
+    input.customerId,
+    [...new Set([...(input.sourceOpportunityIds ?? []), ...(input.sourceOpportunityId ? [input.sourceOpportunityId] : [])])],
+  );
 
   return db.transaction(async (tx) => {
     const orderNumber = await allocateDocumentNumber(tx, tenantId, 'SALE_ORDER', {
@@ -199,7 +488,7 @@ export async function createSaleOrder(tenantId: string, input: CreateSaleOrderIn
         divisionId: input.divisionId,
         contactId: input.contactId,
         sourceQuotationId: input.sourceQuotationId,
-        sourceOpportunityId: input.sourceOpportunityId,
+        sourceOpportunityId: sourceOpportunityIds[0],
         orderTypeId: input.orderTypeId,
         salesTeamId: input.salesTeamId,
         territoryId: input.territoryId,
@@ -208,12 +497,14 @@ export async function createSaleOrder(tenantId: string, input: CreateSaleOrderIn
         warehouseId: input.warehouseId,
         billingAddress: input.billingAddress,
         shippingAddress: input.shippingAddress,
+        ...documentFieldValues(input),
         subtotal: totals.subtotal.toFixed(MONEY),
         orderDiscountPercent: input.orderDiscountPercent.toFixed(MONEY),
         orderDiscountAmount: totals.orderDiscountAmount.toFixed(MONEY),
         taxAmount: totals.taxAmount.toFixed(MONEY),
         shippingCharge: totals.shippingCharge.toFixed(MONEY),
         otherCharges: totals.otherCharges.toFixed(MONEY),
+        freightTaxAmount: totals.freightTaxAmount.toFixed(MONEY),
         roundOff: totals.roundOff.toFixed(MONEY),
         grandTotal: totals.grandTotal.toFixed(MONEY),
         requiredApprovalLevels: requiredApprovalLevels(totals.grandTotal),
@@ -244,6 +535,8 @@ export async function createSaleOrder(tenantId: string, input: CreateSaleOrderIn
         lineTotal: totals.lines[index]!.lineTotal.toFixed(MONEY),
       })),
     );
+
+    await linkOpportunities(tx, tenantId, order.id, sourceOpportunityIds, createdBy);
 
     await logStatusChange(tx, tenantId, order.id, null, 'DRAFT', createdBy);
     return order;
@@ -279,7 +572,36 @@ export async function convertQuotationToSaleOrder(
     taxGroupId: item.taxGroupId ?? undefined,
     taxPercent: Number(item.taxPercent),
   }));
-  const totals = recalculateSalesTotals(orderItems, Number(quotation.orderDiscountPercent), Number(quotation.shippingCharge), Number(quotation.otherCharges));
+  // The quotation's own discount AMOUNT is carried across, not just its
+  // percent: an order converted from a quotation has to total exactly what the
+  // customer accepted, and re-deriving from a 2dp percent can shift it by a
+  // rupee — which then disagrees with their purchase order.
+  const totals = recalculateSalesTotals(
+    orderItems,
+    Number(quotation.orderDiscountPercent),
+    Number(quotation.shippingCharge),
+    Number(quotation.otherCharges),
+    0,
+    Number(quotation.orderDiscountAmount),
+  );
+
+  // Traceability per spec §8/§9: the order references the exact quotation
+  // revision it was converted from (not just "the quotation"), and the
+  // negotiation that produced that revision, when there was one. Since
+  // `quotations`/`quotationItems` are always kept at the current/active
+  // revision's state (see quotation-revision.service.ts), the line-copying
+  // logic above already converts from the latest revision automatically —
+  // this only adds the provenance stamps, nothing about what gets copied.
+  const activeRevision = await getActiveRevision(tenantId, quotationId);
+  const negotiation = activeRevision
+    ? (
+        await db
+          .select({ id: quotationNegotiations.id })
+          .from(quotationNegotiations)
+          .where(and(eq(quotationNegotiations.resultingRevisionId, activeRevision.id), eq(quotationNegotiations.tenantId, tenantId)))
+          .limit(1)
+      )[0]
+    : undefined;
 
   return db.transaction(async (tx) => {
     const orderNumber = await allocateDocumentNumber(tx, tenantId, 'SALE_ORDER', {});
@@ -296,6 +618,8 @@ export async function convertQuotationToSaleOrder(
         contactId: quotation.contactId,
         sourceQuotationId: quotation.id,
         sourceOpportunityId: quotation.opportunityId,
+        sourceQuotationRevisionId: activeRevision?.id,
+        sourceNegotiationId: negotiation?.id,
         salesTeamId: quotation.salesTeamId,
         territoryId: quotation.territoryId,
         currencyId: quotation.currencyId,
@@ -355,7 +679,8 @@ export async function updateSaleOrder(tenantId: string, id: string, input: Updat
   await assertSalesReferencesValid(tenantId, { ...existing, ...input });
   if (input.items) {
     await assertSalesLinesValid(tenantId, input.items);
-    await assertLineRatesAllowed(tenantId, input.items);
+    // An edit may also change the customer, which changes their entitled price.
+    await assertLineRatesAllowed(tenantId, input.items, input.customerId ?? existing.customerId);
   }
   if (input.warehouseId) assertWarehouseInScope(input.warehouseId);
   for (const item of input.items ?? []) {
@@ -364,12 +689,21 @@ export async function updateSaleOrder(tenantId: string, id: string, input: Updat
 
   return db.transaction(async (tx) => {
     const items = input.items;
+    const discountPercent = input.orderDiscountPercent ?? Number(existing.orderDiscountPercent);
+    const freightTaxPercent = input.freightTaxPercent ?? Number(existing.freightTaxPercent ?? 0);
     const totals = items
       ? recalculateSalesTotals(
           items,
-          input.orderDiscountPercent ?? Number(existing.orderDiscountPercent),
-          input.shippingCharge ?? Number(existing.shippingCharge),
+          discountPercent,
+          resolveFreight(
+            {
+              freightPercent: input.freightPercent ?? (existing.freightPercent === null ? undefined : Number(existing.freightPercent)),
+              shippingCharge: input.shippingCharge,
+            },
+            recalculateSalesTotals(items, discountPercent, 0, 0).taxableSubtotal,
+          ) || Number(existing.shippingCharge),
           input.otherCharges ?? Number(existing.otherCharges),
+          freightTaxPercent,
         )
       : null;
 
@@ -414,6 +748,7 @@ export async function updateSaleOrder(tenantId: string, id: string, input: Updat
         shippingAddress: input.shippingAddress,
         allowBackorder: input.allowBackorder,
         remarks: input.remarks,
+        ...documentFieldValues(input),
         ...(totals
           ? {
               subtotal: totals.subtotal.toFixed(MONEY),
@@ -422,6 +757,7 @@ export async function updateSaleOrder(tenantId: string, id: string, input: Updat
               taxAmount: totals.taxAmount.toFixed(MONEY),
               shippingCharge: totals.shippingCharge.toFixed(MONEY),
               otherCharges: totals.otherCharges.toFixed(MONEY),
+              freightTaxAmount: totals.freightTaxAmount.toFixed(MONEY),
               roundOff: totals.roundOff.toFixed(MONEY),
               grandTotal: totals.grandTotal.toFixed(MONEY),
               requiredApprovalLevels: requiredApprovalLevels(totals.grandTotal),
@@ -476,6 +812,36 @@ async function reserveOrderStock(
   }
 }
 
+/**
+ * Re-reads the order inside the transaction, holding a row lock, and confirms
+ * it is still in one of the expected states.
+ *
+ * The caller's own status check runs on a pooled connection before the
+ * transaction opens, so two requests arriving together both read the *old*
+ * status and both proceed — which double-reserved stock on a double-submit
+ * (the stock balance is incremented, so the second reservation permanently
+ * held quantity no order was backing). Locking the order row here serialises
+ * the two, and the loser sees the state the winner left behind.
+ */
+async function lockOrderForTransition(
+  tx: DbLike,
+  tenantId: string,
+  id: string,
+  allowed: readonly string[],
+  action: string,
+) {
+  const [locked] = await tx
+    .select()
+    .from(saleOrders)
+    .where(and(eq(saleOrders.id, id), eq(saleOrders.tenantId, tenantId), isNull(saleOrders.deletedAt)))
+    .for('update');
+  if (!locked) throw new NotFoundError('Sale order');
+  if (!allowed.includes(locked.status)) {
+    throw new ConflictError(`${action} (current status: ${locked.status})`);
+  }
+  return locked;
+}
+
 /** Draft → (Pending Approval, if the value requires it) → Confirmed, reserving stock the moment it becomes Confirmed. */
 export async function submitSaleOrder(tenantId: string, id: string, userId: string) {
   const existing = await getSaleOrderById(tenantId, id);
@@ -484,6 +850,8 @@ export async function submitSaleOrder(tenantId: string, id: string, userId: stri
   }
 
   return db.transaction(async (tx) => {
+    await lockOrderForTransition(tx, tenantId, id, ['DRAFT'], 'Only a draft sale order can be submitted');
+
     if (existing.requiredApprovalLevels === 0) {
       await reserveOrderStock(tx, tenantId, existing, existing.items);
       const [updated] = await tx
@@ -513,11 +881,21 @@ export async function decideSaleOrder(tenantId: string, id: string, input: Appro
   }
 
   return db.transaction(async (tx) => {
-    const level = existing.currentApprovalLevel + 1;
+    // Two approvers clicking at once would otherwise both record a decision
+    // and both reserve stock — see lockOrderForTransition.
+    const locked = await lockOrderForTransition(
+      tx,
+      tenantId,
+      id,
+      ['PENDING_APPROVAL'],
+      'Only a sale order pending approval can be decided',
+    );
+
+    const level = locked.currentApprovalLevel + 1;
     await tx.insert(saleOrderApprovals).values({ tenantId, saleOrderId: id, approvalLevel: level, approverId, decision: input.decision, comments: input.comments });
 
     const rejected = input.decision === 'REJECTED';
-    const fullyApproved = !rejected && level >= existing.requiredApprovalLevels;
+    const fullyApproved = !rejected && level >= locked.requiredApprovalLevels;
 
     if (fullyApproved) {
       await reserveOrderStock(tx, tenantId, existing, existing.items);
@@ -541,104 +919,10 @@ export async function decideSaleOrder(tenantId: string, id: string, input: Appro
   });
 }
 
-/**
- * Ships against a Confirmed/Partially Fulfilled order: the actual on-hand
- * reduction (SALES_ISSUE) plus releasing exactly the reservation being
- * fulfilled, plus a real pick task — combined in one call, the same shape
- * Stock Transfer's own dispatch already uses.
- */
-export async function dispatchSaleOrder(tenantId: string, id: string, input: DispatchSaleOrderInput, userId: string) {
-  const existing = await getSaleOrderById(tenantId, id);
-  if (!(SALE_ORDER_DISPATCHABLE_STATUSES as readonly string[]).includes(existing.status)) {
-    throw new ConflictError(`A sale order in status ${existing.status} has nothing to dispatch`);
-  }
-
-  const lineById = new Map(existing.items.map((item) => [item.id, item]));
-  for (const line of input.items) {
-    const item = lineById.get(line.saleOrderItemId);
-    if (!item) throw new ConflictError('A dispatch line does not belong to this sale order');
-    const pending = Number(item.quantity) - Number(item.dispatchedQuantity);
-    if (line.dispatchQuantity > pending) {
-      throw new ConflictError(`Cannot dispatch ${line.dispatchQuantity} — only ${pending} remain undispatched on that line`);
-    }
-  }
-  const dispatching = input.items.filter((line) => line.dispatchQuantity > 0);
-  if (dispatching.length === 0) throw new ConflictError('Enter a quantity on at least one line');
-
-  return db.transaction(async (tx) => {
-    await lockBalancesInOrder(
-      tx,
-      tenantId,
-      dispatching.map((line) => {
-        const item = lineById.get(line.saleOrderItemId)!;
-        return { productId: item.productId, warehouseId: item.warehouseId ?? existing.warehouseId };
-      }),
-    );
-
-    for (const line of dispatching) {
-      const item = lineById.get(line.saleOrderItemId)!;
-      const warehouseId = item.warehouseId ?? existing.warehouseId;
-      const warehouse = await tx.query.warehouses.findFirst({ where: eq(warehouses.id, warehouseId) });
-      if (!warehouse) throw new NotFoundError('Warehouse');
-      assertWarehouseTypeAllowsTransaction(warehouse.warehouseType, 'SALES_ISSUE');
-
-      await applyStockMovement(tx, {
-        tenantId,
-        productId: item.productId,
-        warehouseId,
-        txnType: 'SALES_ISSUE',
-        txnDate: input.dispatchDate,
-        outQuantity: line.dispatchQuantity,
-        referenceType: 'SALE_ORDER',
-        referenceId: existing.id,
-        referenceNumber: existing.orderNumber,
-        createdBy: userId,
-      });
-
-      // Release exactly the reservation this dispatch fulfils — never more than what's still held.
-      const stillReserved = Number(item.reservedQuantity);
-      const toRelease = Math.min(stillReserved, line.dispatchQuantity);
-      if (toRelease > 0) {
-        await releaseReservedStock(tx, { tenantId, productId: item.productId, warehouseId, quantity: toRelease, referenceType: 'SALE_ORDER', referenceId: existing.id });
-      }
-
-      await createPickTask(tx, {
-        tenantId,
-        warehouseId,
-        sourceDocType: 'SALE_ORDER',
-        sourceDocId: existing.id,
-        sourceDocNumber: existing.orderNumber,
-        productId: item.productId,
-        requestedQuantity: line.dispatchQuantity,
-        createdBy: userId,
-      });
-
-      await tx
-        .update(saleOrderItems)
-        .set({
-          dispatchedQuantity: (Number(item.dispatchedQuantity) + line.dispatchQuantity).toFixed(QTY),
-          reservedQuantity: Math.max(0, stillReserved - toRelease).toFixed(QTY),
-          updatedAt: new Date(),
-        })
-        .where(and(eq(saleOrderItems.id, item.id), eq(saleOrderItems.tenantId, tenantId)));
-    }
-
-    const after = await tx
-      .select({ quantity: saleOrderItems.quantity, dispatched: saleOrderItems.dispatchedQuantity })
-      .from(saleOrderItems)
-      .where(and(eq(saleOrderItems.saleOrderId, id), eq(saleOrderItems.tenantId, tenantId)));
-    const fullyDispatched = after.every((line) => Number(line.dispatched) >= Number(line.quantity));
-
-    const [updated] = await tx
-      .update(saleOrders)
-      .set({ status: fullyDispatched ? 'FULFILLED' : 'PARTIALLY_FULFILLED', updatedBy: userId, updatedAt: new Date() })
-      .where(and(eq(saleOrders.id, id), eq(saleOrders.tenantId, tenantId)))
-      .returning();
-
-    await logStatusChange(tx, tenantId, id, existing.status, updated!.status, userId);
-    return { before: existing, after: updated! };
-  });
-}
+// Shipping is handled by delivery.service.ts's createAndPostDelivery, which
+// persists a real Delivery document (number, transport capture, immutable
+// line history) instead of mutating this order's rows with no record of the
+// shipment event — see that file for what replaced the old dispatch action.
 
 export async function cancelSaleOrder(tenantId: string, id: string, reason: string, userId: string) {
   const existing = await getSaleOrderById(tenantId, id);
@@ -646,6 +930,15 @@ export async function cancelSaleOrder(tenantId: string, id: string, reason: stri
   if (existing.status === 'FULFILLED') throw new ConflictError('A fully fulfilled sale order cannot be cancelled');
 
   return db.transaction(async (tx) => {
+    // Without the lock two cancellations both release the same held stock.
+    await lockOrderForTransition(
+      tx,
+      tenantId,
+      id,
+      ['DRAFT', 'PENDING_APPROVAL', 'CONFIRMED', 'PARTIALLY_FULFILLED'],
+      'This sale order can no longer be cancelled',
+    );
+
     for (const item of existing.items) {
       const reserved = Number(item.reservedQuantity);
       if (reserved <= 0) continue;
@@ -683,17 +976,26 @@ export function canExportSaleOrders(): boolean {
 }
 
 /** Guards a rate edited away from the product's standard selling price — there is no Price List module yet, so that price is the only baseline to compare against. */
-async function assertLineRatesAllowed(tenantId: string, items: Array<{ productId: string; unitRate: number }>): Promise<void> {
-  const productIds = [...new Set(items.map((i) => i.productId))];
-  const found = await db.query.products.findMany({
-    where: and(eq(products.tenantId, tenantId), inArray(products.id, productIds)),
-    columns: { id: true, standardSellingPrice: true },
-  });
-  const priceById = new Map(found.map((p) => [p.id, Number(p.standardSellingPrice)]));
+async function assertLineRatesAllowed(
+  tenantId: string,
+  items: Array<{ productId: string; unitRate: number; quantity?: number }>,
+  customerId?: string,
+): Promise<void> {
+  // The baseline is the price the pricing chain resolves for THIS customer at
+  // THIS quantity — a customer on a negotiated price or a distributor list is
+  // quoting their correct rate, not overriding anything, so comparing against
+  // the standard price alone would have demanded the override right for an
+  // entirely ordinary sale.
+  const resolved = await resolvePrices(
+    tenantId,
+    customerId,
+    items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
+  );
 
-  const overridden = items.some((item) => {
-    const standard = priceById.get(item.productId);
-    return standard !== undefined && standard !== item.unitRate;
+  const overridden = items.some((item, index) => {
+    const entitled = resolved[index];
+    if (!entitled || entitled.source === 'NONE') return false;
+    return entitled.unitPrice !== item.unitRate;
   });
   if (overridden && !hasPermission(PERMISSIONS.SO_OVERRIDE_RATE)) {
     throw new ForbiddenError(PERMISSIONS.SO_OVERRIDE_RATE);

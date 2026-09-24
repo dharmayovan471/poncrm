@@ -31,6 +31,32 @@
         <div class="theme-card bg-white p-5 dark:bg-gray-900">
           <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">The deal</h2>
           <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div class="md:col-span-3">
+              <label class="form-label">Number Type<span class="form-required">*</span></label>
+              <div class="flex items-center gap-5">
+                <label class="flex items-center gap-1.5 text-sm">
+                  <input type="radio" name="numberType" [checked]="numberType() === 'AUTO'" (change)="setNumberType('AUTO')" />
+                  Auto Number
+                </label>
+                <label class="flex items-center gap-1.5 text-sm">
+                  <input type="radio" name="numberType" [checked]="numberType() === 'MANUAL'" (change)="setNumberType('MANUAL')" />
+                  Manual Number
+                </label>
+              </div>
+            </div>
+            <div>
+              <label class="form-label" for="opportunityNumber">Opportunity No.<span class="form-required">*</span></label>
+              <input
+                id="opportunityNumber"
+                class="form-input"
+                [class.has-error]="hasError('opportunityNumber')"
+                formControlName="opportunityNumber"
+                maxlength="30"
+              />
+              @if (fieldError(form.get('opportunityNumber')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
             <div class="md:col-span-2">
               <label class="form-label" for="opportunityName">Opportunity name<span class="form-required">*</span></label>
               <input
@@ -46,33 +72,21 @@
             </div>
 
             <div>
-              <label class="form-label" for="customerTypeFilter">Customer type</label>
-              <select
-                id="customerTypeFilter"
-                class="form-select"
-                [ngModel]="customerTypeFilter()"
-                [ngModelOptions]="{ standalone: true }"
-                (ngModelChange)="customerTypeFilter.set($event); loadCustomers()"
-              >
-                <option value="">All types</option>
-                @for (type of customerTypes(); track type.id) {
-                  <option [value]="type.id">{{ type.name }}</option>
-                }
-              </select>
-              <p class="form-helper">Narrows the Customer list below to this type.</p>
+              <label class="form-label" for="customerId">Customer</label>
+              <app-customer-search
+                placeholder="Search Customer No / Short Code / Customer Name"
+                [selectedCustomer]="selectedCustomer()"
+                (customerSelected)="onCustomerChanged($event)"
+              />
             </div>
 
             <div>
-              <label class="form-label" for="customerId">Customer</label>
-              <select id="customerId" class="form-select" formControlName="customerId" (change)="onCustomerChanged()">
-                <option value="">Not specified</option>
-                @for (customer of customers(); track customer.id) {
-                  <option [value]="customer.id">{{ customer.customerName }}</option>
-                }
+              <label class="form-label" for="customerCategory">Customer Type<span class="form-required">*</span></label>
+              <select id="customerCategory" class="form-select" [class.has-error]="hasError('customerCategory')" formControlName="customerCategory">
+                <option value="" disabled>Select customer type</option>
+                @for (option of customerCategories; track option) { <option [value]="option">{{ customerCategoryLabel(option) }}</option> }
               </select>
-              @if (customersTruncated()) {
-                <p class="form-helper">Showing the first 100 accounts. Create the deal, then set the customer from its detail page.</p>
-              }
+              @if (fieldError(form.get('customerCategory')); as message) { <p class="form-error-text">{{ message }}</p> }
             </div>
 
             @if (form.get('customerId')?.value) {
@@ -170,6 +184,110 @@
             <span class="text-xs text-gray-400">
               shown for guidance; the server recalculates and stores its own figure
             </span>
+          </div>
+        </div>
+
+        <!-- The Lead's own field set, so a deal raised directly captures
+             exactly what a converted lead arrives with. -->
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Enquiry details</h2>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div>
+              <label class="form-label" for="companyName">Company name</label>
+              <input id="companyName" class="form-input" formControlName="companyName" />
+            </div>
+            <div>
+              <label class="form-label" for="contactPerson">Contact person</label>
+              <input id="contactPerson" class="form-input" formControlName="contactPerson" />
+            </div>
+            <div>
+              <label class="form-label" for="oppEmail">Email</label>
+              <input id="oppEmail" type="email" class="form-input" [class.has-error]="hasError('email')" formControlName="email" />
+              @if (fieldError(form.get('email')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="oppMobile">Mobile</label>
+              <input id="oppMobile" class="form-input" formControlName="mobile" />
+            </div>
+            <div>
+              <label class="form-label" for="alternateMobile">Alternate mobile</label>
+              <input id="alternateMobile" class="form-input" formControlName="alternateMobile" />
+            </div>
+            <div>
+              <label class="form-label" for="productInterest">Product interest</label>
+              <input id="productInterest" class="form-input" formControlName="productInterest" />
+            </div>
+            <div>
+              <label class="form-label" for="industryId">Industry</label>
+              <select id="industryId" class="form-select" formControlName="industryId">
+                <option value="">Not set</option>
+                @for (option of industries(); track option.id) {
+                  <option [value]="option.id">{{ option.name }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label class="form-label" for="temperatureId">Temperature</label>
+              <select id="temperatureId" class="form-select" formControlName="temperatureId">
+                <option value="">Not set</option>
+                @for (option of temperatures(); track option.id) {
+                  <option [value]="option.id">{{ option.name }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label class="form-label" for="gstNumber">GSTIN</label>
+              <input id="gstNumber" class="form-input" [class.has-error]="hasError('gstNumber')" formControlName="gstNumber" />
+              @if (fieldError(form.get('gstNumber')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="panNumber">PAN</label>
+              <input id="panNumber" class="form-input" [class.has-error]="hasError('panNumber')" formControlName="panNumber" />
+              @if (fieldError(form.get('panNumber')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div class="md:col-span-3">
+              <label class="form-label" for="qualificationNotes">Qualification notes</label>
+              <textarea id="qualificationNotes" rows="2" class="form-input" formControlName="qualificationNotes"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Address</h2>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div class="md:col-span-3">
+              <label class="form-label" for="addressLine1">Address</label>
+              <input id="addressLine1" class="form-input" formControlName="addressLine1" placeholder="Street / area" />
+            </div>
+            <div>
+              <label class="form-label" for="oppCity">City</label>
+              <input id="oppCity" class="form-input" formControlName="city" />
+            </div>
+            <div>
+              <label class="form-label" for="oppDistrict">District</label>
+              <input id="oppDistrict" class="form-input" formControlName="district" />
+            </div>
+            <div>
+              <label class="form-label" for="oppState">State</label>
+              <input id="oppState" class="form-input" formControlName="state" />
+            </div>
+            <div>
+              <label class="form-label" for="oppCountry">Country</label>
+              <input id="oppCountry" class="form-input" formControlName="country" />
+            </div>
+            <div>
+              <label class="form-label" for="postalCode">Pincode</label>
+              <input id="postalCode" class="form-input" [class.has-error]="hasError('postalCode')" formControlName="postalCode" />
+              @if (fieldError(form.get('postalCode')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
           </div>
         </div>
 

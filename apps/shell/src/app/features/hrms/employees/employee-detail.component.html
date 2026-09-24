@@ -44,10 +44,6 @@
                 Activate ({{ onboarding()!.percent }}%)
               </button>
             }
-            <button type="button" class="btn-primary" (click)="goToOverviewTab()">
-              <mat-icon>edit</mat-icon>
-              Edit
-            </button>
             <button mat-icon-button type="button" (click)="removeEmployee()" aria-label="Delete employee">
               <mat-icon class="text-red-600!">delete</mat-icon>
             </button>
@@ -75,7 +71,12 @@
         }
 
         <div class="theme-card bg-white dark:bg-gray-900">
-          <mat-tab-group animationDuration="0ms" [selectedIndex]="selectedTabIndex()" (selectedIndexChange)="selectedTabIndex.set($event); onTabChange($event)">
+          <mat-tab-group
+            animationDuration="0ms"
+            [selectedIndex]="selectedTabIndex()"
+            (selectedIndexChange)="selectedTabIndex.set($event)"
+            (selectedTabChange)="onTabChange($event.tab.textLabel)"
+          >
             <mat-tab label="Overview">
               <ng-template matTabContent>
                 <div class="p-4">
@@ -134,6 +135,17 @@
               </ng-template>
             </mat-tab>
 
+            @if (canViewSalary()) {
+              <mat-tab label="Salary">
+                <!-- Lazy: pay is only fetched when the tab is actually opened. -->
+                <ng-template matTabContent>
+                  <div class="p-4">
+                    <app-salary-tab [employeeId]="id" [employeeName]="employeeName()" />
+                  </div>
+                </ng-template>
+              </mat-tab>
+            }
+
             <mat-tab label="Documents">
               <ng-template matTabContent>
                 <div class="flex flex-col gap-3 p-4">
@@ -159,6 +171,7 @@
                           <th class="py-2">File</th>
                           <th class="py-2">Expiry</th>
                           <th class="py-2">Status</th>
+                          <th class="py-2">Verification</th>
                           <th class="py-2"></th>
                         </tr>
                       </thead>
@@ -177,7 +190,21 @@
                                 <span class="text-xs text-gray-400">—</span>
                               }
                             </td>
-                            <td class="py-2 text-right">
+                            <td class="py-2">
+                              <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [class]="verificationStatusClass(doc.verificationStatus)">{{ doc.verificationStatus }}</span>
+                              @if (doc.verificationStatus !== 'PENDING' && doc.verifiedByName) {
+                                <span class="ml-1 text-[11px] text-gray-400">by {{ doc.verifiedByName }}</span>
+                              }
+                            </td>
+                            <td class="py-2 text-right whitespace-nowrap">
+                              @if (doc.verificationStatus === 'PENDING') {
+                                <button mat-icon-button type="button" (click)="verifyDocument(doc, 'VERIFIED')" aria-label="Verify document" title="Verify">
+                                  <mat-icon class="text-green-600!">check_circle</mat-icon>
+                                </button>
+                                <button mat-icon-button type="button" (click)="verifyDocument(doc, 'REJECTED')" aria-label="Reject document" title="Reject">
+                                  <mat-icon class="text-red-600!">cancel</mat-icon>
+                                </button>
+                              }
                               <button mat-icon-button type="button" (click)="removeDocument(doc)" aria-label="Delete document">
                                 <mat-icon class="text-red-600!">delete</mat-icon>
                               </button>

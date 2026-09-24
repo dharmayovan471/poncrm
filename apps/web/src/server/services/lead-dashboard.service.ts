@@ -34,6 +34,9 @@ export async function getLeadDashboardSummary(tenantId: string) {
     [hotRow],
     [warmRow],
     [coldRow],
+    [newCustomerRow],
+    [exCustomerRow],
+    [repeatLeadRow],
     [followUpsTodayRow],
     [overdueRow],
     [pipelineRow],
@@ -50,6 +53,9 @@ export async function getLeadDashboardSummary(tenantId: string) {
     db.select({ value: count() }).from(leads).where(and(base, byTemperatureCode('HOT'))),
     db.select({ value: count() }).from(leads).where(and(base, byTemperatureCode('WARM'))),
     db.select({ value: count() }).from(leads).where(and(base, byTemperatureCode('COLD'))),
+    db.select({ value: count() }).from(leads).where(and(base, eq(leads.customerCategory, 'NEW_CUSTOMER'))),
+    db.select({ value: count() }).from(leads).where(and(base, eq(leads.customerCategory, 'EX_CUSTOMER'))),
+    db.select({ value: count() }).from(leads).where(and(base, eq(leads.customerCategory, 'REPEAT_LEAD'))),
     db
       .select({ value: count() })
       .from(leadFollowUps)
@@ -82,6 +88,9 @@ export async function getLeadDashboardSummary(tenantId: string) {
     hot: hotRow?.value ?? 0,
     warm: warmRow?.value ?? 0,
     cold: coldRow?.value ?? 0,
+    newCustomer: newCustomerRow?.value ?? 0,
+    exCustomer: exCustomerRow?.value ?? 0,
+    repeatLead: repeatLeadRow?.value ?? 0,
     followUpsToday: followUpsTodayRow?.value ?? 0,
     overdue: overdueRow?.value ?? 0,
     pipelineValue: Number(pipelineRow?.value ?? 0),
@@ -219,7 +228,32 @@ export async function getLeadOwnerPerformance(tenantId: string) {
 
 export type LeadDashboardFilters = Pick<
   LeadListQuery,
-  'leadStatusId' | 'leadTemperatureId' | 'leadSourceId' | 'salesTeamId' | 'industryId' | 'customerId' | 'divisionId' | 'assignedTo' | 'dateFrom' | 'dateTo'
+  | 'leadStatusId'
+  | 'leadTemperatureId'
+  | 'leadSourceId'
+  | 'salesTeamId'
+  | 'industryId'
+  | 'customerId'
+  | 'divisionId'
+  | 'assignedTo'
+  | 'dateFrom'
+  | 'dateTo'
+  | 'dateBasis'
+  | 'search'
+  | 'companyName'
+  | 'customerTypeIds'
+  | 'customerStatus'
+  | 'divisionIds'
+  | 'contactPersonIds'
+  | 'assignedToIds'
+  | 'productId'
+  | 'productTypeIds'
+  | 'requirementStatus'
+  | 'followUpStatus'
+  | 'followUpType'
+  | 'followUpAssignedTo'
+  | 'nextFollowUpDate'
+  | 'overdueFollowUpsOnly'
 >;
 
 const num = (v: unknown): number => (v === null || v === undefined ? 0 : Number(v));
@@ -254,7 +288,7 @@ async function sumLeadValue(column: typeof leads.expectedValue | typeof leads.co
 /** Raw KPI counts for one window — called twice (current + prior period) to derive growth %. */
 async function getRawKpis(tenantId: string, filters: LeadDashboardFilters) {
   const where = buildLeadFilterConditions(tenantId, filters);
-  const [total, newCount, qualified, hot, won, lost, pipelineValue, wonValue] = await Promise.all([
+  const [total, newCount, qualified, hot, won, lost, pipelineValue, wonValue, newCustomer, exCustomer, repeatLead] = await Promise.all([
     countLeads(where),
     countLeads(where, byStatusCode('NEW')),
     countLeads(where, byBehaviour('QUALIFIED')),
@@ -263,8 +297,11 @@ async function getRawKpis(tenantId: string, filters: LeadDashboardFilters) {
     countLeads(where, byBehaviour('LOST')),
     sumLeadValue(leads.expectedValue, where, sql`not exists (select 1 from lead_statuses s where s.id = ${leads.leadStatusId} and s.behaviour in ('LOST', 'CONVERTED'))`),
     sumLeadValue(leads.convertedValue, where, byBehaviour('CONVERTED')),
+    countLeads(where, eq(leads.customerCategory, 'NEW_CUSTOMER')),
+    countLeads(where, eq(leads.customerCategory, 'EX_CUSTOMER')),
+    countLeads(where, eq(leads.customerCategory, 'REPEAT_LEAD')),
   ]);
-  return { total, new: newCount, qualified, hot, won, lost, pipelineValue, wonValue };
+  return { total, new: newCount, qualified, hot, won, lost, pipelineValue, wonValue, newCustomer, exCustomer, repeatLead };
 }
 
 interface KpiWithDelta {
@@ -296,6 +333,12 @@ async function getKpis(tenantId: string, filters: LeadDashboardFilters) {
     pipelineValue: withDelta(round2(current.pipelineValue), previous ? round2(previous.pipelineValue) : null),
     wonValue: round2(current.wonValue),
     followUpsDue: followUpsDueToday,
+    // The shared new/ex/repeat classification — plain counts, not
+    // period-over-period deltas like the KPIs above, matching the simple
+    // count-card mockup rather than the KPI-strip treatment.
+    newCustomer: current.newCustomer,
+    exCustomer: current.exCustomer,
+    repeatLead: current.repeatLead,
   };
 }
 
@@ -317,6 +360,9 @@ async function getPipelineFunnel(tenantId: string, filters: LeadDashboardFilters
     const inStage = deals.filter((d) => d.stageId === stage.id);
     const value = round2(inStage.reduce((sum, d) => sum + num(d.expectedValue), 0));
     return {
+      // Carried so a click can drill down by id rather than re-matching on
+      // the name — a stage can be renamed, or two stages can share a name.
+      stageId: stage.id,
       stageName: stage.name,
       colour: stage.colour,
       count: inStage.length,
@@ -327,7 +373,7 @@ async function getPipelineFunnel(tenantId: string, filters: LeadDashboardFilters
 }
 
 /* ------------------------------- Trend ------------------------------- */
-/** Created vs Qualified vs Won, bucketed by creation date at the chosen granularity — three parallel `filter (where ...)` counts in one grouped query. */
+/** Created vs Qualified vs Converted, bucketed by creation date at the chosen granularity — three parallel `filter (where ...)` counts in one grouped query. */
 async function getFilteredTrend(tenantId: string, filters: LeadDashboardFilters, granularity: TrendGranularity) {
   const where = buildLeadFilterConditions(tenantId, filters);
   const bucketExpr =
@@ -363,6 +409,9 @@ async function getFilteredSourcePerformance(tenantId: string, filters: LeadDashb
   const where = buildLeadFilterConditions(tenantId, filters);
   const rows = await db
     .select({
+      // Carried so a click can drill down by id — null for "Unspecified",
+      // which is exactly what "no source set" means as a filter too.
+      sourceId: leadSources.id,
       source: sql<string>`coalesce(${leadSources.name}, 'Unspecified')`,
       count: count(),
       converted: sql<number>`count(*) filter (where ${byBehaviour('CONVERTED')})`,
@@ -372,7 +421,7 @@ async function getFilteredSourcePerformance(tenantId: string, filters: LeadDashb
     .from(leads)
     .leftJoin(leadSources, eq(leadSources.id, leads.leadSourceId))
     .where(where)
-    .groupBy(sql`coalesce(${leadSources.name}, 'Unspecified')`)
+    .groupBy(leadSources.id, leadSources.name)
     .orderBy(sql`count(*) desc`);
 
   const total = rows.reduce((sum, r) => sum + r.count, 0);
@@ -381,6 +430,7 @@ async function getFilteredSourcePerformance(tenantId: string, filters: LeadDashb
     const lost = Number(r.lost);
     const decided = converted + lost;
     return {
+      sourceId: r.sourceId,
       source: r.source,
       count: r.count,
       percent: total > 0 ? Math.round((r.count / total) * 100) : 0,
@@ -394,15 +444,28 @@ async function getFilteredSourcePerformance(tenantId: string, filters: LeadDashb
 async function getFilteredStatusDistribution(tenantId: string, filters: LeadDashboardFilters) {
   const where = buildLeadFilterConditions(tenantId, filters);
   const rows = await db
-    .select({ status: sql<string>`coalesce(${leadStatuses.name}, 'Unspecified')`, colour: leadStatuses.colour, count: count() })
+    .select({
+      // Carried so a click can drill down by id — null for the "Unspecified"
+      // bucket, which is exactly what "no status set" means as a filter too.
+      statusId: leadStatuses.id,
+      status: sql<string>`coalesce(${leadStatuses.name}, 'Unspecified')`,
+      colour: leadStatuses.colour,
+      count: count(),
+    })
     .from(leads)
     .leftJoin(leadStatuses, eq(leadStatuses.id, leads.leadStatusId))
     .where(where)
-    .groupBy(leadStatuses.name, leadStatuses.colour)
+    .groupBy(leadStatuses.id, leadStatuses.name, leadStatuses.colour)
     .orderBy(sql`count(*) desc`);
 
   const total = rows.reduce((sum, r) => sum + r.count, 0);
-  return rows.map((r) => ({ status: r.status, colour: r.colour, count: r.count, percent: total > 0 ? Math.round((r.count / total) * 100) : 0 }));
+  return rows.map((r) => ({
+    statusId: r.statusId,
+    status: r.status,
+    colour: r.colour,
+    count: r.count,
+    percent: total > 0 ? Math.round((r.count / total) * 100) : 0,
+  }));
 }
 
 /* ----------------------------- Temperature ----------------------------- */

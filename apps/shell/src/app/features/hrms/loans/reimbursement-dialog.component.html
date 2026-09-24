@@ -1,0 +1,137 @@
+<h2 mat-dialog-title>
+  @if (deciding) {
+    {{ approving ? 'Approve' : 'Reject' }} {{ data.claim?.documentNumber }}
+  } @else {
+    New expense claim
+  }
+</h2>
+
+<mat-dialog-content class="!max-h-[72vh]">
+  @if (errorMessage()) {
+    <div class="mb-4 rounded border-l-4 border-red-500 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-900/20 dark:text-red-200">
+      {{ errorMessage() }}
+    </div>
+  }
+
+  @if (deciding && data.claim; as claim) {
+    <!-- Reading the claim back -->
+    <div class="mb-4 rounded bg-gray-50 p-4 text-sm dark:bg-gray-800/50">
+      <div class="font-medium">{{ claim.firstName }} {{ claim.lastName }}</div>
+      <div class="text-xs text-gray-500 dark:text-gray-400">{{ claim.employeeCode }}</div>
+      <dl class="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 text-xs">
+        <dt class="text-gray-500 dark:text-gray-400">Category</dt>
+        <dd>{{ claim.category }}</dd>
+        <dt class="text-gray-500 dark:text-gray-400">Expense date</dt>
+        <dd>{{ claim.expenseDate }}</dd>
+        <dt class="text-gray-500 dark:text-gray-400">Claimed</dt>
+        <dd class="font-semibold tabular-nums">{{ claim.claimedAmount }}</dd>
+      </dl>
+      <p class="mt-3 text-xs text-gray-600 dark:text-gray-300">{{ claim.description }}</p>
+    </div>
+
+    <div class="mb-4 rounded border-l-4 p-3 text-sm"
+         [class]="approving
+           ? 'border-blue-500 bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-200'
+           : 'border-gray-400 bg-gray-50 text-gray-700 dark:bg-gray-800/50 dark:text-gray-300'">
+      @if (approving) {
+        The approved amount is paid by the next payroll run covering the expense date, as an earning that is not pro-rated for loss of
+        pay and does not count toward PF or ESI wages.
+      } @else {
+        Nothing is paid, and the claim stays on record as rejected.
+      }
+    </div>
+
+    <div class="flex flex-col gap-4">
+      @if (approving) {
+        <label class="form-field">
+          <span class="form-label">Amount to approve</span>
+          <input class="form-input" type="number" min="0" [max]="claimedValue()" step="0.01" name="approvedAmount" [ngModel]="approvedAmount()" (ngModelChange)="approvedAmount.set($event)" />
+          <span class="form-helper">{{ claimedValue() }} was claimed. You may approve less, never more.</span>
+        </label>
+        @if (!valid()) {
+          <p class="form-error-text">Enter a figure between 0 and {{ claimedValue() }}.</p>
+        }
+        @if (cutBack()) {
+          <div class="rounded border-l-4 border-amber-500 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-900/20 dark:text-amber-100">
+            Approving {{ approvedAmount() }} of {{ claimedValue() }}. A remark explaining the difference saves a conversation later.
+          </div>
+        }
+        <label class="flex items-start gap-2 text-sm">
+          <input class="mt-1" type="checkbox" name="isTaxable" [ngModel]="isTaxable()" (ngModelChange)="isTaxable.set($event)" />
+          <span>
+            Taxable in the employee's hands
+            <span class="block text-xs text-gray-500 dark:text-gray-400">
+              A business expense reimbursed against a receipt usually is not; a round-sum allowance usually is.
+            </span>
+          </span>
+        </label>
+      }
+
+      <label class="form-field">
+        <span class="form-label">Remarks</span>
+        <textarea
+          class="form-textarea"
+          rows="3"
+          name="remarks"
+          [placeholder]="approving ? 'Optional note on the decision' : 'Say why it is being rejected'"
+          [ngModel]="remarks()"
+          (ngModelChange)="remarks.set($event)"
+        ></textarea>
+      </label>
+    </div>
+  } @else {
+    <!-- Raising a new claim -->
+    <div class="flex flex-col gap-4">
+      <label class="form-field">
+        <span class="form-label">Employee <span class="form-required">*</span></span>
+        <select class="form-select" name="employeeId" [ngModel]="employeeId()" (ngModelChange)="employeeId.set($event)">
+          @for (e of data.employees; track e.id) {
+            <option [value]="e.id">{{ employeeName(e) }}</option>
+          }
+        </select>
+      </label>
+
+      <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <label class="form-field">
+          <span class="form-label">Category <span class="form-required">*</span></span>
+          <input class="form-input" type="text" list="reimbursement-categories" name="category" [ngModel]="category()" (ngModelChange)="category.set($event)" />
+          <datalist id="reimbursement-categories">
+            @for (c of categories; track c) {
+              <option [value]="c"></option>
+            }
+          </datalist>
+        </label>
+        <label class="form-field">
+          <span class="form-label">Expense date <span class="form-required">*</span></span>
+          <input class="form-input" type="date" name="expenseDate" [ngModel]="expenseDate()" (ngModelChange)="expenseDate.set($event)" />
+        </label>
+        <label class="form-field">
+          <span class="form-label">Amount <span class="form-required">*</span></span>
+          <input class="form-input" type="number" min="0.01" step="0.01" name="claimedAmount" [ngModel]="claimedAmount()" (ngModelChange)="claimedAmount.set($event)" />
+        </label>
+      </div>
+
+      <label class="form-field">
+        <span class="form-label">What the expense was <span class="form-required">*</span></span>
+        <textarea class="form-textarea" rows="3" name="description" placeholder="e.g. Taxi and rail for the Chennai client visit" [ngModel]="description()" (ngModelChange)="description.set($event)"></textarea>
+      </label>
+
+      <p class="text-xs text-gray-500 dark:text-gray-400">
+        Nothing is paid until the claim is approved. Whether it is taxable is settled at approval.
+      </p>
+    </div>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button type="button" class="btn-tertiary" (click)="cancel()" [disabled]="saving()">Cancel</button>
+  <button
+    type="button"
+    [class]="deciding && !approving ? 'btn-destructive' : 'btn-primary'"
+    (click)="save()"
+    [disabled]="!valid() || saving()"
+  >
+    @if (saving()) { <mat-spinner diameter="18" /> }
+    @if (deciding) { {{ approving ? 'Approve' : 'Reject' }} } @else { Submit Claim }
+  </button>
+</mat-dialog-actions>

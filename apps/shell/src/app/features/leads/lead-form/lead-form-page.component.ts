@@ -7,13 +7,21 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Router } from '@angular/router';
-import { FOLLOWUP_TYPES, LEAD_PRIORITIES, createLeadSchema, type CreateLeadFollowUpInput, type FollowUpType, type LeadPriority } from '@pon/shared';
+import {
+  FOLLOWUP_TYPES,
+  CUSTOMER_CATEGORIES,
+  createLeadSchema,
+  type CreateLeadFollowUpInput,
+  type CustomerCategory,
+  type FollowUpType,
+} from '@pon/shared';
 
 import { extractApiError } from '../../../core/api/api-error.util';
 import type { Country, District, State } from '../../../core/api/geo.service';
 import { GeoService } from '../../../core/api/geo.service';
 import { ToastService } from '../../../core/notifications/toast.service';
 import { applyZodErrors, fieldError, zodValidate } from '../../../core/validation/zod-form';
+import { uniqueNumberValidator } from '../../../core/validation/unique-number.validator';
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
 import { confirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import type { CrmMasterRow } from '../../crm/models/crm-master.models';
@@ -31,12 +39,14 @@ import { TenantUserService } from '../../settings/services/tenant-user.service';
 import type { Lead } from '../models/lead.models';
 import { LeadService } from '../services/lead.service';
 import { LeadFollowUpService } from '../services/lead-follow-up.service';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
+import { CustomerSearchComponent } from '../../../shared/components/customer-search/customer-search.component';
 
 const DRAFT_KEY = 'pon.lead-create-draft.v1';
 
 /**
- * One staged CRM Product line — created for real only once the Lead itself
- * exists. `answers` is captured live against the product type/product's
+ * One staged Business Requirement line — created for real only once the Lead
+ * itself exists. `answers` is captured live against the product type/product's
  * question template as soon as it's selected, and submitted right after this
  * line's `productRequirement` row is created (file-upload questions aren't
  * answerable yet at this stage — there's no requirement id to attach to).
@@ -45,6 +55,8 @@ interface StagedProduct {
   localId: string;
   productTypeId: string;
   productId: string;
+  /** Read-only, auto-populated from the selected product's own SKU/case-model-number — never set directly by the user. */
+  sku: string | null;
   quantity: number | null;
   estimatedUnitPrice: number | null;
   description: string;
@@ -82,7 +94,6 @@ const FIELD_TO_STEP: Record<string, WizardStep> = {
   leadSourceId: 'lead',
   industryId: 'lead',
   leadTemperatureId: 'lead',
-  priority: 'lead',
   assignedTo: 'lead',
   expectedClosingDate: 'lead',
   contactPerson: 'contact',
@@ -117,7 +128,7 @@ const FIELD_TO_STEP: Record<string, WizardStep> = {
  */
 @Component({
   selector: 'app-lead-form-page',
-  imports: [FormsModule, ReactiveFormsModule, CdkDropList, CdkDrag, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, ProductQuestionFieldsComponent],
+  imports: [FormsModule, ReactiveFormsModule, CdkDropList, CdkDrag, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, ProductQuestionFieldsComponent, AutoCapitalizeDirective, CustomerSearchComponent],
   templateUrl: './lead-form-page.component.html',
 })
 export class LeadFormPageComponent {
@@ -145,7 +156,8 @@ export class LeadFormPageComponent {
   protected readonly leadSources = signal<CrmMasterRow[]>([]);
   protected readonly industries = signal<CrmMasterRow[]>([]);
   protected readonly temperatures = signal<CrmMasterRow[]>([]);
-  protected readonly customers = signal<Customer[]>([]);
+  /** The currently-selected customer, chosen via the Advanced Customer Search — never a full pre-loaded list, since tenants can have 1,000+ customers. */
+  protected readonly selectedCustomer = signal<Customer | null>(null);
   /** Divisions for whichever customer is currently selected — empty means "no divisions" (division stays optional) or "no customer picked yet". */
   protected readonly divisions = signal<CustomerDivision[]>([]);
   protected readonly showAddDivision = signal(false);
@@ -159,20 +171,48 @@ export class LeadFormPageComponent {
   protected readonly districts = signal<District[]>([]);
 
   protected readonly followUpTypes = FOLLOWUP_TYPES;
-  protected readonly priorities = LEAD_PRIORITIES;
+  protected readonly customerCategories = CUSTOMER_CATEGORIES;
   protected readonly saving = signal(false);
   protected readonly formError = signal<string | null>(null);
+
+  private static readonly CUSTOMER_CATEGORY_LABELS: Record<CustomerCategory, string> = {
+    NEW_CUSTOMER: 'New Customer',
+    EX_CUSTOMER: 'Ex-Customer',
+    REPEAT_LEAD: 'Repeat Lead',
+  };
+
+  /** Accepts a plain string (not narrowed to `CustomerCategory`) since callers include the raw, untyped form-control value. */
+  protected customerCategoryLabel(value: string): string {
+    return LeadFormPageComponent.CUSTOMER_CATEGORY_LABELS[value as CustomerCategory] ?? value;
+  }
+
+  /** Auto (system-numbered, field locked) vs Manual (user types their own, checked live for duplicates) — defaults to Auto. */
+  protected readonly numberType = signal<'AUTO' | 'MANUAL'>('AUTO');
+
+  protected setNumberType(type: 'AUTO' | 'MANUAL'): void {
+    this.numberType.set(type);
+    const control = this.form.get('leadNumber');
+    if (!control) return;
+    if (type === 'AUTO') {
+      control.disable();
+      control.setValue('');
+    } else {
+      control.enable();
+    }
+  }
 
   protected readonly form = this.fb.group({
     leadName: [''],
     companyName: [''],
+    // Disabled by default (Number Type starts on Auto) — see `setNumberType()`.
+    leadNumber: [{ value: '', disabled: true }, [], [uniqueNumberValidator((v) => this.leadService.checkNumber(v), 'Lead number')]],
     /** An existing Customer this lead came in against, and which of its Divisions. Both optional — a brand-new prospect has neither. */
     customerId: [''],
+    customerCategory: [''],
     divisionId: [''],
     leadSourceId: [''],
     industryId: [''],
     leadTemperatureId: [''],
-    priority: [''],
     assignedTo: [''],
     contactPerson: [''],
     email: [''],
@@ -195,7 +235,7 @@ export class LeadFormPageComponent {
     expectedClosingDate: [''],
   });
 
-  // ---------- Section 3: staged CRM Products ----------
+  // ---------- Section 3: staged Business Requirement lines ----------
   protected readonly stagedProducts = signal<StagedProduct[]>([]);
   protected newProductTypeId = '';
   protected newProductId = '';
@@ -278,19 +318,18 @@ export class LeadFormPageComponent {
     this.productService.list({ pageSize: 200, isActive: true, crmOnly: true }).subscribe({ next: (res) => { if (res.success) this.products.set(res.data.items); }, error: () => undefined });
     this.userService.list({ pageSize: 100, isActive: true }).subscribe({ next: (res) => { if (res.success) this.users.set(res.data.items); }, error: () => undefined });
     this.geoService.countries({ pageSize: 300 }).subscribe({ next: (res) => { if (res.success) this.countries.set(res.data); }, error: () => undefined });
-    this.customerService.list({ pageSize: 200 }).subscribe({ next: (res) => { if (res.success) this.customers.set(res.data.items); }, error: () => undefined });
   }
 
   /** Cascading: picking a customer loads its divisions and clears whatever division was previously chosen. */
-  protected onCustomerChanged(): void {
-    const customerId = this.form.get('customerId')?.value as string;
-    this.form.patchValue({ divisionId: '' });
+  protected onCustomerChanged(customer: Customer | null): void {
+    this.selectedCustomer.set(customer);
+    this.form.patchValue({ customerId: customer?.id ?? '', divisionId: '' });
     this.showAddDivision.set(false);
-    if (!customerId) {
+    if (!customer) {
       this.divisions.set([]);
       return;
     }
-    this.divisionService.list({ customerId, isActive: true, pageSize: 200 }).subscribe({
+    this.divisionService.list({ customerId: customer.id, isActive: true, pageSize: 200 }).subscribe({
       next: (res) => { if (res.success) this.divisions.set(res.data.items); },
       error: () => undefined,
     });
@@ -372,7 +411,7 @@ export class LeadFormPageComponent {
     if (i > 0) this.activeStep.set(this.steps[i - 1].key);
   }
 
-  // ---------- Section 3: CRM Products ----------
+  // ---------- Section 3: Business Requirement ----------
   protected addStagedProduct(): void {
     if (!this.newProductTypeId && !this.newProductId) {
       this.toast.error('Select a product type, a product, or both.');
@@ -394,6 +433,7 @@ export class LeadFormPageComponent {
       localId: crypto.randomUUID(),
       productTypeId: this.newProductTypeId,
       productId: this.newProductId,
+      sku: this.selectedProduct()?.sku ?? null,
       quantity: this.newQuantity,
       estimatedUnitPrice: this.newEstimatedUnitPrice,
       description: this.newDescription.trim(),
@@ -482,6 +522,7 @@ export class LeadFormPageComponent {
     const apply = () => {
       line.productTypeId = newProductTypeId;
       line.productId = newProductId;
+      line.sku = this.products().find((p) => p.id === newProductId)?.sku ?? null;
       this.loadStagedQuestions(line);
       this.saveDraft();
     };
@@ -629,6 +670,7 @@ export class LeadFormPageComponent {
         localId: p.localId ?? crypto.randomUUID(),
         productTypeId: p.productTypeId ?? '',
         productId: p.productId ?? '',
+        sku: p.sku ?? null,
         quantity: p.quantity ?? null,
         estimatedUnitPrice: p.estimatedUnitPrice ?? null,
         description: p.description ?? '',
@@ -641,6 +683,17 @@ export class LeadFormPageComponent {
       }
       if (draft.commercialContact) this.commercialContact.set(draft.commercialContact);
       if (draft.technicalContact) this.technicalContact.set(draft.technicalContact);
+      const customerId = draft.form?.customerId as string | undefined;
+      if (customerId) {
+        this.customerService.get(customerId).subscribe({
+          next: (res) => { if (res.success) this.selectedCustomer.set(res.data); },
+          error: () => undefined,
+        });
+        this.divisionService.list({ customerId, isActive: true, pageSize: 200 }).subscribe({
+          next: (res) => { if (res.success) this.divisions.set(res.data.items); },
+          error: () => undefined,
+        });
+      }
       const countryId = draft.form?.countryId as string | undefined;
       const stateId = draft.form?.stateId as string | undefined;
       if (countryId) {
@@ -689,11 +742,26 @@ export class LeadFormPageComponent {
   }
 
   private runSubmit(resetAfter: boolean): void {
+    if (this.numberType() === 'MANUAL' && !this.form.get('leadNumber')?.value?.trim()) {
+      this.toast.error('Enter a Lead No., or switch to Auto Number.');
+      return;
+    }
+    if (this.form.get('leadNumber')?.pending) {
+      this.toast.error('Still checking the Lead No. — try again in a moment.');
+      return;
+    }
+    if (this.hasError('leadNumber')) {
+      this.toast.error(this.error('leadNumber')!);
+      return;
+    }
+
     const raw = this.form.getRawValue();
     const payload = {
       leadName: (raw.leadName ?? '').trim(),
+      leadNumber: this.numberType() === 'MANUAL' ? raw.leadNumber?.trim() || undefined : undefined,
       companyName: raw.companyName?.trim() || undefined,
       customerId: raw.customerId || undefined,
+      customerCategory: (raw.customerCategory || '') as CustomerCategory,
       divisionId: raw.divisionId || undefined,
       contactPerson: raw.contactPerson?.trim() || undefined,
       email: raw.email?.trim() || '',
@@ -701,7 +769,6 @@ export class LeadFormPageComponent {
       alternateMobile: raw.alternateMobile?.trim() || undefined,
       leadSourceId: raw.leadSourceId || undefined,
       leadTemperatureId: raw.leadTemperatureId || undefined,
-      priority: (raw.priority || undefined) as LeadPriority | undefined,
       industryId: raw.industryId || undefined,
       assignedTo: raw.assignedTo || undefined,
       expectedClosingDate: raw.expectedClosingDate || undefined,

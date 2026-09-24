@@ -20,60 +20,68 @@
       </div>
     }
     @case ('ready') {
-      <div class="theme-card overflow-hidden bg-white dark:bg-gray-900">
-        <div class="overflow-x-auto">
-          <table class="w-full text-sm">
-            <thead class="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-800 dark:text-gray-400">
-              <tr>
-                <th class="px-4 py-2 font-medium">Document</th>
-                <th class="px-4 py-2 font-medium">Prefix</th>
-                <th class="px-4 py-2 font-medium">Customer Code</th>
-                <th class="px-4 py-2 font-medium">Division Code</th>
-                <th class="px-4 py-2 font-medium">FY</th>
-                <th class="px-4 py-2 text-right font-medium">Starting No</th>
-                <th class="px-4 py-2 text-right font-medium">Current No</th>
-                <th class="px-4 py-2 font-medium">Reset</th>
-                <th class="px-4 py-2 font-medium">Preview</th>
-                <th class="px-4 py-2 font-medium">Status</th>
-                <th class="px-4 py-2"></th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (row of rows(); track row.docType) {
-                <tr class="group border-t border-gray-100 dark:border-gray-800">
-                  <td class="px-4 py-2 font-medium text-gray-900 dark:text-gray-100">{{ label(row) }}</td>
-                  <td class="px-4 py-2 font-mono text-xs">{{ row.prefix }}</td>
-                  <td class="px-4 py-2">{{ row.includeCustomerCode ? 'Yes' : 'No' }}</td>
-                  <td class="px-4 py-2">{{ row.includeDivisionCode ? 'Yes' : 'No' }}</td>
-                  <td class="px-4 py-2">{{ row.includeFinancialYear ? 'Yes' : 'No' }}</td>
-                  <td class="px-4 py-2 text-right tabular-nums">{{ row.startingNumber }}</td>
-                  <td class="px-4 py-2 text-right tabular-nums text-gray-500 dark:text-gray-400">{{ row.isConfigured ? '—' : 'unconfigured' }}</td>
-                  <td class="px-4 py-2">{{ row.resetType === 'YEARLY' ? 'Yearly' : 'Continuous' }}</td>
-                  <td class="px-4 py-2 font-mono text-xs text-gray-500 dark:text-gray-400">{{ preview(row) }}</td>
-                  <td class="px-4 py-2">
-                    <button
-                      type="button"
-                      class="rounded-full px-2 py-0.5 text-[11px] font-medium"
-                      [class]="row.isActive ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300' : 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400'"
-                      [disabled]="!can(P.NUMBER_CONFIG_MANAGE)"
-                      (click)="toggleActive(row)"
-                    >
-                      {{ row.isActive ? 'Active' : 'Inactive' }}
-                    </button>
-                  </td>
-                  <td class="px-4 py-2 text-right">
-                    @if (can(P.NUMBER_CONFIG_MANAGE)) {
-                      <button type="button" class="text-gray-400 hover:text-accent" aria-label="Edit" (click)="edit(row)">
-                        <mat-icon class="text-[18px]">edit</mat-icon>
-                      </button>
-                    }
-                  </td>
+      @for (group of groups(); track group.module) {
+        <div class="theme-card overflow-hidden bg-white dark:bg-gray-900">
+          <h2 class="border-b border-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-900 dark:border-gray-800 dark:text-gray-100">{{ group.label }}</h2>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead class="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-800 dark:text-gray-400">
+                <tr>
+                  <th class="px-4 py-2 font-medium">Document</th>
+                  <th class="px-4 py-2 font-medium">Prefix</th>
+                  <th class="px-4 py-2 font-medium">Customer Code</th>
+                  <th class="px-4 py-2 font-medium">Division Code</th>
+                  <th class="px-4 py-2 font-medium">FY</th>
+                  <th class="px-4 py-2 text-right font-medium">Starting No</th>
+                  <th class="px-4 py-2 text-right font-medium">Current No</th>
+                  <th class="px-4 py-2 font-medium">Reset</th>
+                  <th class="px-4 py-2 font-medium">Preview</th>
+                  <th class="px-4 py-2 font-medium">Status</th>
+                  <th class="px-4 py-2"></th>
                 </tr>
-              }
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                @for (row of group.rows; track row.docType) {
+                  <tr class="group border-t border-gray-100 dark:border-gray-800">
+                    <td class="px-4 py-2 font-medium text-gray-900 dark:text-gray-100">{{ label(row) }}</td>
+                    <td class="px-4 py-2 font-mono text-xs">{{ row.prefix }}</td>
+                    <td class="px-4 py-2">{{ row.includeCustomerCode ? 'Yes' : 'No' }}</td>
+                    <td class="px-4 py-2">{{ row.includeDivisionCode ? 'Yes' : 'No' }}</td>
+                    <td class="px-4 py-2">{{ row.includeFinancialYear ? 'Yes' : 'No' }}</td>
+                    <td class="px-4 py-2 text-right tabular-nums">{{ row.startingNumber }}</td>
+                    <td class="px-4 py-2 text-right tabular-nums text-gray-500 dark:text-gray-400">{{ row.isConfigured ? '—' : 'unconfigured' }}</td>
+                    <td class="px-4 py-2">{{ row.resetType === 'YEARLY' ? 'Yearly' : 'Continuous' }}</td>
+                    <td class="px-4 py-2 font-mono text-xs text-gray-500 dark:text-gray-400">{{ preview(row) }}</td>
+                    <td class="px-4 py-2">
+                      <button
+                        type="button"
+                        class="rounded-full px-2 py-0.5 text-[11px] font-medium"
+                        [class]="row.isActive ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300' : 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400'"
+                        [disabled]="!canManage(group.module)"
+                        (click)="toggleActive(row)"
+                      >
+                        {{ row.isActive ? 'Active' : 'Inactive' }}
+                      </button>
+                    </td>
+                    <td class="px-4 py-2 text-right">
+                      @if (canManage(group.module)) {
+                        <button type="button" class="text-gray-400 hover:text-accent" aria-label="Edit" (click)="edit(row)">
+                          <mat-icon class="text-[18px]">edit</mat-icon>
+                        </button>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
+      }
+      @if (groups().length === 0) {
+        <div class="theme-card flex flex-col items-center gap-2 bg-white py-16 text-center dark:bg-gray-900">
+          <span class="text-sm text-gray-500 dark:text-gray-400">You don't have access to any module's document numbering configuration.</span>
+        </div>
+      }
     }
   }
 </div>

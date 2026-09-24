@@ -59,8 +59,9 @@ export class CustomerListComponent {
   protected readonly total = signal(0);
 
   protected readonly columns: DataTableColumn[] = [
-    { key: 'customerCode', label: 'Code' },
-    { key: 'customerName', label: 'Customer', sortable: true },
+    { key: 'customerCode', label: 'Customer No.' },
+    { key: 'shortCode', label: 'Short Code' },
+    { key: 'customerName', label: 'Customer Name', sortable: true },
     { key: 'customerTypeName', label: 'Type' },
     { key: 'industryName', label: 'Industry' },
     { key: 'contact', label: 'Contact' },

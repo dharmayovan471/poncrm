@@ -3,8 +3,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { Router } from '@angular/router';
-import { LEAD_BEHAVIOURS, PERMISSIONS, type LeadBehaviour } from '@pon/shared';
+import { ActivatedRoute, Router } from '@angular/router';
+import { CUSTOMER_CATEGORIES, LEAD_BEHAVIOURS, PERMISSIONS, type CustomerCategory, type LeadBehaviour } from '@pon/shared';
 import { Subject, debounceTime } from 'rxjs';
 
 import { extractApiError } from '../../../core/api/api-error.util';
@@ -27,10 +27,11 @@ import type { Opportunity } from '../models/opportunity.models';
 import { CrmMasterService } from '../services/crm-master.service';
 import { CustomerDivisionService, CustomerService } from '../services/customer.service';
 import { OpportunityService } from '../services/opportunity.service';
+import { CustomerSearchComponent } from '../../../shared/components/customer-search/customer-search.component';
 
 @Component({
   selector: 'app-opportunity-list',
-  imports: [FormsModule, MatButtonModule, MatIconModule, DataTableComponent, DataTableCellDirective, BreadcrumbComponent, AiScoreCellComponent],
+  imports: [FormsModule, MatButtonModule, MatIconModule, DataTableComponent, DataTableCellDirective, BreadcrumbComponent, AiScoreCellComponent, CustomerSearchComponent],
   templateUrl: './opportunity-list.component.html',
 })
 export class OpportunityListComponent {
@@ -40,14 +41,17 @@ export class OpportunityListComponent {
   private readonly divisionService = inject(CustomerDivisionService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly searchInput$ = new Subject<string>();
   private readonly permissions = inject(PermissionService);
   private readonly aiService = inject(AiService);
 
   protected readonly behaviours = LEAD_BEHAVIOURS;
+  protected readonly customerCategories = CUSTOMER_CATEGORIES;
   protected readonly stages = signal<CrmMasterRow[]>([]);
-  protected readonly customers = signal<Customer[]>([]);
+  /** The currently-selected customer filter, chosen via the Advanced Customer Search — never a full pre-loaded list, since tenants can have 1,000+ customers. */
+  protected readonly selectedCustomer = signal<Customer | null>(null);
   protected readonly divisionsForFilter = signal<CustomerDivision[]>([]);
 
   protected readonly searchTerm = signal('');
@@ -56,6 +60,8 @@ export class OpportunityListComponent {
   protected readonly customerId = signal('');
   protected readonly divisionId = signal('');
   protected readonly openOnly = signal(false);
+  /** The shared new/ex/repeat Customer Type classification — same field and values as `Lead.customerCategory`. */
+  protected readonly customerCategory = signal<CustomerCategory | ''>('');
   protected readonly page = signal(1);
   protected readonly pageSize = signal(20);
   protected readonly sortBy = signal('createdAt');
@@ -127,20 +133,22 @@ export class OpportunityListComponent {
         next: (res) => { if (res.success) this.stages.set(res.data.items); },
         error: () => undefined,
       });
-    this.customerService.list({ pageSize: 200 }).subscribe({
-      next: (res) => { if (res.success) this.customers.set(res.data.items); },
-      error: () => undefined,
-    });
+    // Deep-link from the CRM Dashboard's Customer Type cards.
+    const customerCategory = this.route.snapshot.queryParamMap.get('customerCategory');
+    if (customerCategory === 'NEW_CUSTOMER' || customerCategory === 'EX_CUSTOMER' || customerCategory === 'REPEAT_LEAD') {
+      this.customerCategory.set(customerCategory);
+    }
     this.load();
   }
 
-  protected onCustomerFilterChanged(): void {
+  protected onCustomerFilterChanged(customer: Customer | null): void {
+    this.selectedCustomer.set(customer);
+    this.customerId.set(customer?.id ?? '');
     this.divisionId.set('');
-    const customerId = this.customerId();
-    if (!customerId) {
+    if (!customer) {
       this.divisionsForFilter.set([]);
     } else {
-      this.divisionService.list({ customerId, isActive: true, pageSize: 200 }).subscribe({
+      this.divisionService.list({ customerId: customer.id, isActive: true, pageSize: 200 }).subscribe({
         next: (res) => { if (res.success) this.divisionsForFilter.set(res.data.items); },
         error: () => undefined,
       });
@@ -166,6 +174,16 @@ export class OpportunityListComponent {
 
   protected label(value: string): string {
     return value.replace(/_/g, ' ');
+  }
+
+  private static readonly CUSTOMER_CATEGORY_LABELS: Record<CustomerCategory, string> = {
+    NEW_CUSTOMER: 'New Customer',
+    EX_CUSTOMER: 'Ex-Customer',
+    REPEAT_LEAD: 'Repeat Lead',
+  };
+
+  protected customerCategoryLabel(value: CustomerCategory): string {
+    return OpportunityListComponent.CUSTOMER_CATEGORY_LABELS[value];
   }
 
   protected onSearchInput(value: string): void {
@@ -210,6 +228,7 @@ export class OpportunityListComponent {
         behaviour: this.behaviour() || undefined,
         customerId: this.customerId() || undefined,
         divisionId: this.divisionId() || undefined,
+        customerCategory: this.customerCategory() || undefined,
         openOnly: this.openOnly() || undefined,
         page: this.page(),
         pageSize: this.pageSize(),

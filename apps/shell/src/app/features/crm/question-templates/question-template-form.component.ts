@@ -18,13 +18,14 @@ import type { ProductQuestionTemplate } from '../models/product-requirement.mode
 import { CrmMasterService } from '../services/crm-master.service';
 import { ProductQuestionTemplateService } from '../services/product-question-template.service';
 import { QuestionEditorComponent } from './question-editor.component';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 type LoadState = 'loading' | 'ready' | 'error';
 type AppliesTo = 'PRODUCT_TYPE' | 'PRODUCT';
 
 @Component({
   selector: 'app-question-template-form',
-  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, QuestionEditorComponent],
+  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, QuestionEditorComponent, AutoCapitalizeDirective],
   templateUrl: './question-template-form.component.html',
 })
 export class QuestionTemplateFormComponent {

@@ -20,4 +20,15 @@ export class LeadDocumentService {
   delete(leadId: string, docId: string): Observable<ApiResponse<{ message: string }>> {
     return this.api.delete<{ message: string }>(`/tenant/leads/${leadId}/documents/${docId}`);
   }
+
+  /* The same document list on an Opportunity. */
+  listForOpportunity(opportunityId: string): Observable<ApiResponse<LeadDocument[]>> {
+    return this.api.get<LeadDocument[]>(`/crm/opportunities/${opportunityId}/documents`);
+  }
+  createForOpportunity(opportunityId: string, body: CreateLeadDocumentInput): Observable<ApiResponse<LeadDocument>> {
+    return this.api.post<LeadDocument>(`/crm/opportunities/${opportunityId}/documents`, body);
+  }
+  deleteForOpportunity(opportunityId: string, docId: string): Observable<ApiResponse<{ message: string }>> {
+    return this.api.delete<{ message: string }>(`/crm/opportunities/${opportunityId}/documents/${docId}`);
+  }
 }

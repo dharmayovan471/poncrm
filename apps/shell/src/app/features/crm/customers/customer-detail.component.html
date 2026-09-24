@@ -68,6 +68,14 @@
                 <dd class="text-sm">{{ c.industryName ?? '—' }}</dd>
               </div>
               <div>
+                <dt class="text-xs uppercase tracking-wide text-gray-400">Origin</dt>
+                <dd class="text-sm">{{ c.originName ?? '—' }}</dd>
+              </div>
+              <div>
+                <dt class="text-xs uppercase tracking-wide text-gray-400">Sector</dt>
+                <dd class="text-sm">{{ c.sectorName ?? '—' }}</dd>
+              </div>
+              <div>
                 <dt class="text-xs uppercase tracking-wide text-gray-400">Territory</dt>
                 <dd class="text-sm">{{ c.territoryName ?? '—' }}</dd>
               </div>
@@ -148,6 +156,17 @@
                     <span class="text-gray-400">· {{ c.paymentTermDays }} days</span>
                   } @else {
                     —
+                  }
+                </dd>
+              </div>
+              <div>
+                <dt class="text-xs uppercase tracking-wide text-gray-400">Price list</dt>
+                <dd class="text-sm">
+                  @if (c.priceListName) {
+                    {{ c.priceListName }}
+                    <span class="font-mono text-xs text-gray-400">· {{ c.priceListCode }}</span>
+                  } @else {
+                    <span class="text-gray-500 dark:text-gray-400">Default list</span>
                   }
                 </dd>
               </div>
@@ -499,6 +518,7 @@
                         <tr>
                           <th class="px-4 py-2 font-medium">Division</th>
                           <th class="px-4 py-2 font-medium">State</th>
+                          <th class="px-4 py-2 text-right font-medium">Contacts</th>
                           <th class="px-4 py-2 text-right font-medium">Leads</th>
                           <th class="px-4 py-2 text-right font-medium">Opportunities</th>
                           <th class="px-4 py-2 font-medium">Status</th>
@@ -509,10 +529,19 @@
                         @for (d of divisions(); track d.id) {
                           <tr class="group cursor-pointer border-t border-gray-100 hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800/50" (click)="toggleExpandDivision(d)">
                             <td class="px-4 py-2">
-                              <span class="font-medium text-gray-900 dark:text-gray-100">{{ d.divisionName }}</span>
-                              <span class="ml-1 font-mono text-xs text-gray-400">({{ d.divisionCode }})</span>
+                              <span class="inline-flex items-center gap-1">
+                                <mat-icon class="text-[18px] text-gray-400 transition-transform" [class.rotate-90]="expandedDivisionId() === d.id">chevron_right</mat-icon>
+                                <span class="font-medium text-gray-900 dark:text-gray-100">{{ d.divisionName }}</span>
+                                <span class="font-mono text-xs text-gray-400">({{ d.divisionCode }})</span>
+                              </span>
                             </td>
                             <td class="px-4 py-2 text-gray-500 dark:text-gray-400">{{ d.state || '—' }}</td>
+                            <td class="px-4 py-2 text-right tabular-nums">
+                              <span class="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+                                <mat-icon class="text-[13px]">group</mat-icon>
+                                {{ d.contactCount }}
+                              </span>
+                            </td>
                             <td class="px-4 py-2 text-right tabular-nums">{{ d.leadCount }}</td>
                             <td class="px-4 py-2 text-right tabular-nums">{{ d.opportunityCount }}</td>
                             <td class="px-4 py-2">
@@ -532,90 +561,55 @@
                           </tr>
                           @if (expandedDivisionId() === d.id) {
                             <tr class="border-t border-gray-100 bg-gray-50 dark:border-gray-800 dark:bg-gray-800/30">
-                              <td colspan="6" class="p-4">
-                                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                  <div>
-                                    <div class="mb-2 flex items-center justify-between">
-                                      <h3 class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Commercial Contact</h3>
-                                      <button type="button" class="text-xs font-medium text-accent hover:underline" (click)="startAddDivisionContact('COMMERCIAL')">+ Add</button>
-                                    </div>
-                                    @if (divisionCommercialContacts().length === 0) {
-                                      <p class="text-xs text-gray-400">None on file.</p>
-                                    } @else {
-                                      <ul class="flex flex-col gap-1.5">
-                                        @for (contact of divisionCommercialContacts(); track contact.id) {
-                                          <li class="flex items-center justify-between gap-2 text-sm">
-                                            <span>
-                                              {{ contact.contactName }}
-                                              @if (contact.isPrimary) { <span class="ml-1 rounded-full bg-purple-50 px-1.5 py-0.5 text-[10px] font-medium text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">PRIMARY</span> }
-                                              <span class="text-xs text-gray-400">{{ contact.mobile || contact.email || '' }}</span>
-                                            </span>
-                                            <span class="flex items-center gap-1">
-                                              @if (!contact.isPrimary) {
-                                                <button type="button" class="text-gray-400 hover:text-purple-600" (click)="makeDivisionContactPrimary(contact)"><mat-icon class="text-[14px]">star_outline</mat-icon></button>
-                                              }
-                                              <button type="button" class="text-gray-400 hover:text-red-600" (click)="removeDivisionContact(contact)"><mat-icon class="text-[14px]">delete_outline</mat-icon></button>
-                                            </span>
-                                          </li>
-                                        }
-                                      </ul>
-                                    }
-                                  </div>
-                                  <div>
-                                    <div class="mb-2 flex items-center justify-between">
-                                      <h3 class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Technical Contact</h3>
-                                      <button type="button" class="text-xs font-medium text-accent hover:underline" (click)="startAddDivisionContact('TECHNICAL')">+ Add</button>
-                                    </div>
-                                    @if (divisionTechnicalContacts().length === 0) {
-                                      <p class="text-xs text-gray-400">None on file.</p>
-                                    } @else {
-                                      <ul class="flex flex-col gap-1.5">
-                                        @for (contact of divisionTechnicalContacts(); track contact.id) {
-                                          <li class="flex items-center justify-between gap-2 text-sm">
-                                            <span>
-                                              {{ contact.contactName }}
-                                              @if (contact.isPrimary) { <span class="ml-1 rounded-full bg-purple-50 px-1.5 py-0.5 text-[10px] font-medium text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">PRIMARY</span> }
-                                              <span class="text-xs text-gray-400">{{ contact.mobile || contact.email || '' }}</span>
-                                            </span>
-                                            <span class="flex items-center gap-1">
-                                              @if (!contact.isPrimary) {
-                                                <button type="button" class="text-gray-400 hover:text-purple-600" (click)="makeDivisionContactPrimary(contact)"><mat-icon class="text-[14px]">star_outline</mat-icon></button>
-                                              }
-                                              <button type="button" class="text-gray-400 hover:text-red-600" (click)="removeDivisionContact(contact)"><mat-icon class="text-[14px]">delete_outline</mat-icon></button>
-                                            </span>
-                                          </li>
-                                        }
-                                      </ul>
-                                    }
-                                  </div>
+                              <td colspan="7" class="p-4">
+                                <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">
+                                  Contacts at {{ d.divisionName }} — add as many as this division needs under each heading.
+                                </p>
+                                <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                                  <ng-container
+                                    *ngTemplateOutlet="divisionContactGroup; context: { $implicit: divisionCommercialContacts(), title: 'Commercial Contacts', role: 'COMMERCIAL' }"
+                                  />
+                                  <ng-container
+                                    *ngTemplateOutlet="divisionContactGroup; context: { $implicit: divisionTechnicalContacts(), title: 'Technical Contacts', role: 'TECHNICAL' }"
+                                  />
+                                  <ng-container
+                                    *ngTemplateOutlet="divisionContactGroup; context: { $implicit: divisionOtherContacts(), title: 'Other Contacts', role: 'GENERAL' }"
+                                  />
                                 </div>
 
                                 @if (addingDivisionContact()) {
-                                  <div class="mt-3 flex flex-wrap items-end gap-2 border-t border-gray-200 pt-3 dark:border-gray-700">
-                                    <div class="min-w-32 flex-1">
-                                      <label class="form-label" for="dcName">Name<span class="form-required">*</span></label>
-                                      <input id="dcName" class="form-input form-input-sm" [(ngModel)]="divisionContactName" />
+                                  <div class="mt-3 flex flex-col gap-2 border-t border-gray-200 pt-3 dark:border-gray-700">
+                                    <p class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                                      {{ editingDivisionContactId() ? 'Edit contact' : 'New contact for ' + d.divisionName }}
+                                    </p>
+                                    <div class="flex flex-wrap items-end gap-2">
+                                      <div class="min-w-32 flex-1">
+                                        <label class="form-label" for="dcName">Name<span class="form-required">*</span></label>
+                                        <input id="dcName" class="form-input form-input-sm" [(ngModel)]="divisionContactName" placeholder="Full name" />
+                                      </div>
+                                      <div class="min-w-28 flex-1">
+                                        <label class="form-label" for="dcDesig">Designation</label>
+                                        <input id="dcDesig" class="form-input form-input-sm" [(ngModel)]="divisionContactDesignation" />
+                                      </div>
+                                      <div class="w-32">
+                                        <label class="form-label" for="dcRole">Role</label>
+                                        <select id="dcRole" class="form-select form-select-sm" [(ngModel)]="divisionContactRole">
+                                          @for (r of contactRoles; track r) { <option [value]="r">{{ r }}</option> }
+                                        </select>
+                                      </div>
+                                      <div class="min-w-40 flex-1">
+                                        <label class="form-label" for="dcMobile">Mobile</label>
+                                        <input id="dcMobile" class="form-input form-input-sm" [(ngModel)]="divisionContactMobile" placeholder="e.g. 07200712002" />
+                                      </div>
+                                      <div class="min-w-48 flex-1">
+                                        <label class="form-label" for="dcEmail">Email</label>
+                                        <input id="dcEmail" type="email" class="form-input form-input-sm" [(ngModel)]="divisionContactEmail" placeholder="name@company.com" />
+                                      </div>
+                                      <button type="button" class="btn-primary btn-sm" [disabled]="busy()" (click)="saveDivisionContact()">
+                                        {{ editingDivisionContactId() ? 'Update' : 'Save' }}
+                                      </button>
+                                      <button type="button" class="btn-secondary btn-sm" (click)="cancelDivisionContactForm()">Cancel</button>
                                     </div>
-                                    <div class="min-w-28 flex-1">
-                                      <label class="form-label" for="dcDesig">Designation</label>
-                                      <input id="dcDesig" class="form-input form-input-sm" [(ngModel)]="divisionContactDesignation" />
-                                    </div>
-                                    <div class="w-32">
-                                      <label class="form-label" for="dcRole">Role</label>
-                                      <select id="dcRole" class="form-select form-select-sm" [(ngModel)]="divisionContactRole">
-                                        @for (r of contactRoles; track r) { <option [value]="r">{{ r }}</option> }
-                                      </select>
-                                    </div>
-                                    <div class="min-w-32 flex-1">
-                                      <label class="form-label" for="dcEmail">Email</label>
-                                      <input id="dcEmail" type="email" class="form-input form-input-sm" [(ngModel)]="divisionContactEmail" />
-                                    </div>
-                                    <div class="w-32">
-                                      <label class="form-label" for="dcMobile">Mobile</label>
-                                      <input id="dcMobile" class="form-input form-input-sm" [(ngModel)]="divisionContactMobile" />
-                                    </div>
-                                    <button type="button" class="btn-primary btn-sm" [disabled]="busy()" (click)="saveDivisionContact()">Save</button>
-                                    <button type="button" class="btn-secondary btn-sm" (click)="addingDivisionContact.set(false)">Cancel</button>
                                   </div>
                                 }
                               </td>
@@ -724,3 +718,96 @@
     }
   }
 </div>
+
+<!--
+  One contact group inside an expanded division, instantiated three times
+  (Commercial / Technical / Other). Defined once so the row layout, the action
+  icons and their tooltips cannot drift apart between the three groups.
+-->
+<ng-template #divisionContactGroup let-contacts let-title="title" let-role="role">
+  <div>
+    <div class="mb-2 flex items-center justify-between gap-2">
+      <h3 class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ title }}</h3>
+      <button type="button" class="shrink-0 text-xs font-medium text-accent hover:underline" (click)="startAddDivisionContact(role)">+ Add</button>
+    </div>
+
+    @if (contacts.length === 0) {
+      <p class="text-xs text-gray-400">None on file.</p>
+    } @else {
+      <ul class="flex flex-col gap-2">
+        @for (contact of contacts; track contact.id) {
+          <li class="flex items-start justify-between gap-2 rounded-theme border border-gray-100 bg-white px-2.5 py-2 dark:border-gray-800 dark:bg-gray-900">
+            <div class="flex min-w-0 flex-col gap-0.5">
+              <span class="flex flex-wrap items-center gap-1.5">
+                <span class="truncate text-sm font-medium text-gray-900 dark:text-gray-100">{{ contact.contactName }}</span>
+                @if (contact.isPrimary) {
+                  <span class="rounded-full bg-purple-50 px-1.5 py-0.5 text-[10px] font-medium text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">
+                    PRIMARY
+                  </span>
+                }
+              </span>
+              @if (contact.designation) {
+                <span class="truncate text-xs text-gray-500 dark:text-gray-400">{{ contact.designation }}</span>
+              }
+              <!-- Phone and email are labelled by their own icon rather than run
+                   together on one line, so it is obvious which value is which. -->
+              @if (contact.mobile) {
+                <span class="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
+                  <mat-icon class="text-[13px] leading-none">call</mat-icon>
+                  <span class="truncate">{{ contact.mobile }}</span>
+                </span>
+              }
+              @if (contact.email) {
+                <span class="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
+                  <mat-icon class="text-[13px] leading-none">mail</mat-icon>
+                  <span class="truncate">{{ contact.email }}</span>
+                </span>
+              }
+              @if (!contact.mobile && !contact.email) {
+                <span class="text-xs text-gray-400">No phone or email on file</span>
+              }
+            </div>
+
+            <div class="flex shrink-0 items-center gap-0.5">
+              <!-- The primary slot always takes the same width, so Edit and Delete
+                   stay in line down the column whether or not a row is primary. -->
+              @if (contact.isPrimary) {
+                <span class="flex h-7 w-7 items-center justify-center text-purple-500" matTooltip="Primary contact for this division">
+                  <mat-icon class="text-[16px]">star</mat-icon>
+                </span>
+              } @else {
+                <button
+                  type="button"
+                  class="flex h-7 w-7 items-center justify-center rounded text-gray-400 hover:bg-gray-100 hover:text-purple-600 dark:hover:bg-gray-800"
+                  matTooltip="Make primary contact"
+                  aria-label="Make primary contact"
+                  (click)="makeDivisionContactPrimary(contact)"
+                >
+                  <mat-icon class="text-[16px]">star_outline</mat-icon>
+                </button>
+              }
+              <button
+                type="button"
+                class="flex h-7 w-7 items-center justify-center rounded text-gray-400 hover:bg-gray-100 hover:text-accent dark:hover:bg-gray-800"
+                matTooltip="Edit contact"
+                aria-label="Edit contact"
+                (click)="startEditDivisionContact(contact)"
+              >
+                <mat-icon class="text-[16px]">edit</mat-icon>
+              </button>
+              <button
+                type="button"
+                class="flex h-7 w-7 items-center justify-center rounded text-gray-400 hover:bg-gray-100 hover:text-red-600 dark:hover:bg-gray-800"
+                matTooltip="Delete contact"
+                aria-label="Delete contact"
+                (click)="removeDivisionContact(contact)"
+              >
+                <mat-icon class="text-[16px]">delete_outline</mat-icon>
+              </button>
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  </div>
+</ng-template>

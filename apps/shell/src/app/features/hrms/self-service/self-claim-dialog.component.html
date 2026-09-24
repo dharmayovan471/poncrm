@@ -1,0 +1,63 @@
+<h2 mat-dialog-title>New expense claim</h2>
+
+<mat-dialog-content class="!max-h-[72vh]">
+  @if (errorMessage()) {
+    <div class="mb-4 rounded border-l-4 border-red-500 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-900/20 dark:text-red-200">
+      {{ errorMessage() }}
+    </div>
+  }
+
+  <div class="flex flex-col gap-4">
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <label class="form-field">
+        <span class="form-label">Category <span class="form-required">*</span></span>
+        <input class="form-input" name="category" list="claimCategories" [ngModel]="category()" (ngModelChange)="category.set($event)" />
+        <datalist id="claimCategories">
+          @for (c of categories; track c) {
+            <option [value]="c"></option>
+          }
+        </datalist>
+      </label>
+      <label class="form-field">
+        <span class="form-label">Expense date <span class="form-required">*</span></span>
+        <input class="form-input" type="date" name="expenseDate" [ngModel]="expenseDate()" (ngModelChange)="expenseDate.set($event)" />
+      </label>
+      <label class="form-field">
+        <span class="form-label">Amount <span class="form-required">*</span></span>
+        <input
+          class="form-input"
+          type="number"
+          min="0.01"
+          step="0.01"
+          name="claimedAmount"
+          [ngModel]="claimedAmount()"
+          (ngModelChange)="claimedAmount.set($event)"
+        />
+      </label>
+    </div>
+
+    <label class="form-field">
+      <span class="form-label">What the expense was <span class="form-required">*</span></span>
+      <textarea
+        class="form-textarea"
+        rows="3"
+        name="description"
+        placeholder="e.g. Taxi and rail for the Chennai client visit"
+        [ngModel]="description()"
+        (ngModelChange)="description.set($event)"
+      ></textarea>
+    </label>
+
+    <p class="text-xs text-gray-500 dark:text-gray-400">
+      Nothing is paid until the claim is approved. The approver may allow less than the amount claimed, and decides whether it is taxable.
+    </p>
+  </div>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button type="button" class="btn-tertiary" (click)="cancel()" [disabled]="saving()">Cancel</button>
+  <button type="button" class="btn-primary" (click)="save()" [disabled]="!valid() || saving()">
+    @if (saving()) { <mat-spinner diameter="18" /> }
+    Submit Claim
+  </button>
+</mat-dialog-actions>

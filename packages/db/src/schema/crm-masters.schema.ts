@@ -14,6 +14,16 @@ import { users } from './users.schema';
  */
 export const leadBehaviourEnum = pgEnum('lead_behaviour', ['OPEN', 'QUALIFIED', 'CONVERTED', 'LOST', 'UNQUALIFIED']);
 
+/**
+ * The one shared "Customer Type" classification for both Leads and
+ * Opportunities - NOT the same thing as `customer_types` (the configurable
+ * master table an actual `customers` row's own type is drawn from, e.g.
+ * "Enterprise"/"SMB"). This is a fixed, deliberately small business
+ * classification of how this specific lead/deal relates to a customer, kept
+ * identical across both tables so dashboard counts always agree.
+ */
+export const customerCategoryEnum = pgEnum('customer_category', ['NEW_CUSTOMER', 'EX_CUSTOMER', 'REPEAT_LEAD']);
+
 /* ------------------------------------------------------------------ */
 /* Simple masters — code / name / description / active                 */
 /* ------------------------------------------------------------------ */
@@ -68,6 +78,24 @@ export const leadTemperatures = pgTable(
 export const customerTypes = pgTable('customer_types', masterColumns(), (t) => masterIndexes(t, 'customer_types'));
 
 export const industries = pgTable('industries', masterColumns(), (t) => masterIndexes(t, 'industries'));
+
+/**
+ * Where the customer comes from — Government, Private, Export.
+ *
+ * Separate from Customer Type because they answer different questions: origin
+ * is who is ultimately paying, type is what kind of body they are. A DPSU and
+ * a triservice unit are both Government in origin but very different to sell
+ * to.
+ */
+export const customerOrigins = pgTable('customer_origins', masterColumns(), (t) => masterIndexes(t, 'customer_origins'));
+
+/**
+ * The sector a customer sits in — BEL, HAL, ECIL, AF and so on.
+ *
+ * Narrower than Industry: a tenant selling into defence needs to separate the
+ * units inside it, which a generic industry list cannot express.
+ */
+export const customerSectors = pgTable('customer_sectors', masterColumns(), (t) => masterIndexes(t, 'customer_sectors'));
 
 export const activityTypes = pgTable('activity_types', masterColumns(), (t) => masterIndexes(t, 'activity_types'));
 

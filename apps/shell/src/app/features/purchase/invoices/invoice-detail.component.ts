@@ -17,6 +17,7 @@ import { confirmDialog } from '../../../shared/components/confirm-dialog/confirm
 import { promptDialog } from '../../../shared/components/prompt-dialog/prompt-dialog.component';
 import type { PurchaseInvoice } from '../models/invoice.models';
 import { PurchaseInvoiceService } from '../services/invoice.service';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
@@ -39,16 +40,14 @@ const STATUS_CLASS: Record<string, string> = {
  */
 @Component({
   selector: 'app-invoice-detail',
-  imports: [
-    DatePipe,
+  imports: [DatePipe,
     RouterLink,
     ReactiveFormsModule,
     MatButtonModule,
     MatIconModule,
     MatMenuModule,
     MatProgressSpinnerModule,
-    BreadcrumbComponent,
-  ],
+    BreadcrumbComponent, AutoCapitalizeDirective],
   templateUrl: './invoice-detail.component.html',
   styleUrl: './invoice-detail.component.scss',
 })

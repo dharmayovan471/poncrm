@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
 import type {
   ApiResponse,
+  BulkUpdateEmployeeInput,
   CreateEmployeeBankAccountInput,
   CreateEmployeeEmergencyContactInput,
   CreateEmployeeInput,
@@ -40,6 +41,18 @@ export class EmployeeService {
   }
   delete(id: string): Observable<ApiResponse<{ message: string }>> {
     return this.api.delete<{ message: string }>(`/hrms/employees/${id}`);
+  }
+
+  /** The Employee Register's bulk-action bar (Assign Department / Assign Manager / Change Status) — one call, applied to every selected id. */
+  bulkUpdate(body: BulkUpdateEmployeeInput): Observable<ApiResponse<EmployeeBulkUpdateResult>> {
+    return this.api.patch<EmployeeBulkUpdateResult>('/hrms/employees/bulk', body);
+  }
+
+  /** Same-origin, cookie-authenticated CSV download URL for the given filters — use with a real `<a>`, not fetch+blob. `ids` scopes the export to a bulk-bar selection instead of everything matching the filters. */
+  exportUrl(filters: Partial<EmployeeListQuery>, ids?: string[]): string {
+    const params: ApiQueryParams = { ...(filters as ApiQueryParams) };
+    if (ids && ids.length > 0) params['ids'] = ids.join(',');
+    return `${this.api.toApiPath('/hrms/employees/export')}${this.api.toQueryString(params)}`;
   }
 
   onboarding(id: string): Observable<ApiResponse<OnboardingProgress>> {
@@ -90,10 +103,19 @@ export class EmployeeService {
     if (meta.expiryDate) formData.append('expiryDate', meta.expiryDate);
     return this.api.post<EmployeeDocument>(`/hrms/employees/${id}/documents`, formData);
   }
+  verifyDocument(id: string, docId: string, verificationStatus: 'VERIFIED' | 'REJECTED'): Observable<ApiResponse<EmployeeDocument>> {
+    return this.api.patch<EmployeeDocument>(`/hrms/employees/${id}/documents/${docId}`, { verificationStatus });
+  }
   documentDownloadUrl(id: string, docId: string): string {
     return this.api.toApiPath(`/hrms/employees/${id}/documents/${docId}/download`);
   }
   deleteDocument(id: string, docId: string): Observable<ApiResponse<{ message: string }>> {
     return this.api.delete<{ message: string }>(`/hrms/employees/${id}/documents/${docId}`);
   }
+}
+
+export interface EmployeeBulkUpdateResult {
+  updated: number;
+  failed: number;
+  results: Array<{ id: string; success: boolean; employee?: Employee; message?: string }>;
 }

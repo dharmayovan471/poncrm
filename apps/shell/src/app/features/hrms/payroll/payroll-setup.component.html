@@ -1,0 +1,351 @@
+<div class="flex flex-col gap-5">
+  <app-breadcrumb
+    [items]="[
+      { label: 'Dashboard', route: '/dashboard' },
+      { label: 'HRMS', route: '/hrms/dashboard' },
+      { label: 'Payroll', route: '/hrms/payroll' },
+      { label: 'Setup' }
+    ]"
+  />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Payroll Setup</h1>
+      <p class="text-page-subtitle">How a day of salary is valued, and the statutory rates that apply to your establishment.</p>
+    </div>
+    <a class="btn-secondary" routerLink="/hrms/payroll">
+      <mat-icon>arrow_back</mat-icon>
+      Payroll Runs
+    </a>
+  </div>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading setup...</span>
+      </div>
+    }
+
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn-secondary" (click)="load()">Retry</button>
+      </div>
+    }
+
+    @case ('ready') {
+      @if (enabledWithoutRate().length > 0) {
+        <div class="theme-card border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+          <div class="mb-1 flex items-center gap-2 font-semibold text-red-700 dark:text-red-300">
+            <mat-icon>error_outline</mat-icon>
+            {{ enabledWithoutRate().length }} deduction{{ enabledWithoutRate().length === 1 ? ' is' : 's are' }} switched on with no rate
+          </div>
+          <p class="text-sm text-gray-700 dark:text-gray-200">
+            {{ enabledWithoutRate().join(', ') }} will stop the next payroll run from being approved. Enter a rate, or switch the
+            deduction off if it does not apply to you.
+          </p>
+        </div>
+      }
+
+      @if (unconfigured()) {
+        <div class="theme-card border-l-4 border-amber-500 bg-white p-4 text-sm dark:bg-gray-900">
+          <strong>Payroll settings have not been saved yet.</strong>
+          Until they are, a run assumes the calendar-day basis. That is a real decision about what a day of salary is worth, so it is
+          worth making deliberately.
+        </div>
+      }
+
+      <div class="theme-card bg-white dark:bg-gray-900">
+        <mat-tab-group animationDuration="0ms">
+          <!-- ------------------------------ Basis ------------------------------- -->
+          <mat-tab label="Pay Basis">
+            <div class="flex max-w-3xl flex-col gap-4 p-4">
+              <div>
+                <h2 class="text-section-heading">How a day of salary is valued</h2>
+                <p class="text-sm text-gray-500 dark:text-gray-400">
+                  This decides what one day of loss of pay costs. There is no universally correct answer, which is why it is a
+                  setting. Each payroll run copies the basis it used, so changing this cannot restate a run already approved.
+                </p>
+              </div>
+
+              <div class="flex flex-col gap-2">
+                @for (b of bases; track b) {
+                  <label
+                    class="flex cursor-pointer items-start gap-3 rounded border p-3 transition-colors"
+                    [class]="lopBasis() === b
+                      ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
+                      : 'border-gray-200 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800/50'"
+                  >
+                    <input class="mt-1" type="radio" name="lopBasis" [value]="b" [ngModel]="lopBasis()" (ngModelChange)="lopBasis.set($event)" />
+                    <span class="text-sm">{{ basisLabel(b) }}</span>
+                  </label>
+                }
+              </div>
+
+              <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <label class="form-field">
+                  <span class="form-label">Round net pay to</span>
+                  <input class="form-input" type="number" min="0" step="0.01" name="netRounding" [ngModel]="netRounding()" (ngModelChange)="netRounding.set($event)" />
+                  <span class="form-helper">1 for whole rupees, 0.01 for paise</span>
+                </label>
+                <label class="form-field">
+                  <span class="form-label">Usual pay day</span>
+                  <input class="form-input" type="number" min="1" max="28" name="payrollDay" [ngModel]="payrollDay()" (ngModelChange)="payrollDay.set($event)" />
+                  <span class="form-helper">Informational &mdash; it does not gate anything</span>
+                </label>
+              </div>
+
+              @if (canProcess()) {
+                <div>
+                  <button type="button" class="btn-primary" [disabled]="busy()" (click)="saveSettings()">
+                    @if (busy()) { <mat-spinner diameter="18" /> }
+                    Save Settings
+                  </button>
+                </div>
+              }
+            </div>
+          </mat-tab>
+
+          <!-- ---------------------------- Statutory ------------------------------ -->
+          <mat-tab label="Statutory">
+            <div class="flex flex-col gap-4 p-4">
+              <div>
+                <h2 class="text-section-heading">Statutory deductions</h2>
+                <p class="text-sm text-gray-500 dark:text-gray-400">
+                  Switch on only what applies to your establishment, then enter the rate. Nothing is filled in for you: these are
+                  legislated figures that differ by state and change over time, so a plausible-looking default would be worse than
+                  none.
+                </p>
+              </div>
+
+              @if (statutory(); as s) {
+                <label class="form-field max-w-xs">
+                  <span class="form-label">Default state</span>
+                  <input
+                    class="form-input"
+                    type="text"
+                    name="defaultStateCode"
+                    placeholder="e.g. TN"
+                    [ngModel]="s.defaultStateCode"
+                    (ngModelChange)="saveStateCode($event)"
+                  />
+                  <span class="form-helper">Professional tax and the welfare fund follow this</span>
+                </label>
+              }
+
+              <div class="flex flex-col gap-3">
+                @for (type of statutoryTypes; track type) {
+                  <div class="rounded border border-gray-100 p-4 dark:border-gray-800">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                      <label class="flex cursor-pointer items-start gap-3">
+                        <input
+                          class="mt-1"
+                          type="checkbox"
+                          [name]="'enabled-' + type"
+                          [disabled]="!canManage() || busy()"
+                          [ngModel]="isEnabled(type)"
+                          (ngModelChange)="toggle(type, $event)"
+                        />
+                        <span>
+                          <span class="font-medium">{{ typeLabel(type) }}</span>
+                          <span class="block text-xs text-gray-500 dark:text-gray-400">
+                            @if (isEnabled(type)) {
+                              @if (currentRates().get(type); as rate) {
+                                In force from {{ rate.effectiveFrom | date: 'dd MMM yyyy' }}
+                                @if (rate.employeeRate) { &middot; {{ rate.employeeRate }}% employee }
+                                @if (rate.employerRate) { &middot; {{ rate.employerRate }}% employer }
+                                @if (rate.wageCeiling) { &middot; ceiling {{ rate.wageCeiling }} }
+                                @if (rate.slabs.length) { &middot; {{ rate.slabs.length }} slab(s) }
+                              } @else {
+                                <span class="font-medium text-red-600 dark:text-red-400">Switched on, but no rate has been entered</span>
+                              }
+                            } @else {
+                              Not applicable to this establishment
+                            }
+                          </span>
+                        </span>
+                      </label>
+
+                      @if (canManage() && isEnabled(type)) {
+                        <button type="button" class="btn-secondary btn-sm" (click)="addRate(type)">
+                          <mat-icon>add</mat-icon>
+                          {{ currentRates().has(type) ? 'New Rate' : 'Enter Rate' }}
+                        </button>
+                      }
+                    </div>
+
+                    @if (ratesFor(type).length > 0) {
+                      <div class="mt-3 overflow-x-auto border-t border-gray-100 pt-3 dark:border-gray-800">
+                        <table class="w-full text-xs">
+                          <thead class="text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                            <tr>
+                              <th class="px-2 py-1 text-left">Effective</th>
+                              <th class="px-2 py-1 text-left">State</th>
+                              <th class="px-2 py-1 text-right">Employee</th>
+                              <th class="px-2 py-1 text-right">Employer</th>
+                              <th class="px-2 py-1 text-right">Ceiling</th>
+                              <th class="px-2 py-1 text-right">Slabs</th>
+                              <th class="px-2 py-1 text-left">Notes</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            @for (rate of ratesFor(type); track rate.id) {
+                              <tr class="border-t border-gray-50 dark:border-gray-800" [class.opacity-60]="rate.effectiveTo !== null">
+                                <td class="whitespace-nowrap px-2 py-1 tabular-nums">
+                                  {{ rate.effectiveFrom }} &rarr; {{ rate.effectiveTo ?? 'open' }}
+                                </td>
+                                <td class="px-2 py-1">{{ rate.stateCode ?? '—' }}</td>
+                                <td class="px-2 py-1 text-right tabular-nums">{{ rate.employeeRate ? rate.employeeRate + '%' : '—' }}</td>
+                                <td class="px-2 py-1 text-right tabular-nums">{{ rate.employerRate ? rate.employerRate + '%' : '—' }}</td>
+                                <td class="px-2 py-1 text-right tabular-nums">{{ rate.wageCeiling ?? rate.eligibilityCeiling ?? '—' }}</td>
+                                <td class="px-2 py-1 text-right tabular-nums">{{ rate.slabs.length || '—' }}</td>
+                                <td class="px-2 py-1 text-gray-500 dark:text-gray-400">{{ rate.notes }}</td>
+                              </tr>
+                            }
+                          </tbody>
+                        </table>
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+
+              <p class="text-xs text-gray-500 dark:text-gray-400">
+                A rate is never edited. Entering a new one closes the previous from the day before, so payslips already issued
+                continue to reconcile against the rate they were calculated at.
+              </p>
+            </div>
+          </mat-tab>
+
+          <!-- ------------------------ Applicable Forms ---------------------------- -->
+          <mat-tab label="Applicable Forms">
+            <div class="flex flex-col gap-4 p-4">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 class="text-section-heading">Which statutory forms apply here</h2>
+                  <p class="text-sm text-gray-500 dark:text-gray-400">
+                    Nothing applies until it is listed here — a form your establishment type does not need should simply never be
+                    added. Each row is effective-dated, so a rule that changes gets a new row rather than an edit that would
+                    misrepresent what applied last year.
+                  </p>
+                </div>
+                @if (canManage() && editingForm() === undefined) {
+                  <button type="button" class="btn-primary btn-sm" (click)="startCreateForm()">
+                    <mat-icon>add</mat-icon>
+                    Add Form
+                  </button>
+                }
+              </div>
+
+              @if (editingForm() !== undefined) {
+                <div class="theme-card border border-gray-100 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
+                  <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+                    <label class="form-field">
+                      <span class="form-label">Establishment Type<span class="form-required">*</span></span>
+                      <input class="form-input" type="text" placeholder="e.g. Shops &amp; Establishment" [(ngModel)]="formEstablishmentType" name="formEstablishmentType" />
+                    </label>
+                    <label class="form-field">
+                      <span class="form-label">Act<span class="form-required">*</span></span>
+                      <input class="form-input" type="text" placeholder="e.g. Tamil Nadu Shops and Establishments Act, 1947" [(ngModel)]="formActName" name="formActName" />
+                    </label>
+                    <label class="form-field">
+                      <span class="form-label">Rule Reference</span>
+                      <input class="form-input" type="text" placeholder="e.g. sub-rule (6) of rule 11" [(ngModel)]="formRuleReference" name="formRuleReference" />
+                    </label>
+                    <label class="form-field">
+                      <span class="form-label">Form Code<span class="form-required">*</span></span>
+                      <input class="form-input" type="text" placeholder="e.g. FORM-T" [(ngModel)]="formCode" name="formCode" />
+                    </label>
+                    <label class="form-field">
+                      <span class="form-label">Form Name<span class="form-required">*</span></span>
+                      <input class="form-input" type="text" placeholder="e.g. Salary Slip" [(ngModel)]="formName" name="formName" />
+                    </label>
+                    <label class="form-field">
+                      <span class="form-label">Report</span>
+                      <input class="form-input" type="text" placeholder="e.g. salary-register" [(ngModel)]="formReportId" name="formReportId" />
+                      <span class="form-helper">The report id this form maps to, if any (see Reports Center for ids)</span>
+                    </label>
+                    <label class="form-field">
+                      <span class="form-label">Document Template</span>
+                      <input class="form-input" type="text" placeholder="e.g. PAYSLIP" [(ngModel)]="formDocumentType" name="formDocumentType" />
+                      <span class="form-helper">Only if this form is a printable document, not a tabular register</span>
+                    </label>
+                    <label class="form-field">
+                      <span class="form-label">Effective From<span class="form-required">*</span></span>
+                      <input class="form-input" type="date" [(ngModel)]="formEffectiveFrom" name="formEffectiveFrom" />
+                    </label>
+                    <label class="form-field">
+                      <span class="form-label">Effective To</span>
+                      <input class="form-input" type="date" [(ngModel)]="formEffectiveTo" name="formEffectiveTo" />
+                      <span class="form-helper">Leave blank if still in force</span>
+                    </label>
+                    <label class="form-field md:col-span-3">
+                      <span class="form-label">Required Fields</span>
+                      <textarea class="form-input" rows="2" placeholder="Fields this form must carry, for whoever configures the report/template" [(ngModel)]="formRequiredFieldsNote" name="formRequiredFieldsNote"></textarea>
+                    </label>
+                  </div>
+                  <div class="mt-3 flex items-center gap-3">
+                    <button type="button" class="btn-primary" [disabled]="busy()" (click)="submitForm()">{{ editingForm() ? 'Save Changes' : 'Add Form' }}</button>
+                    <button type="button" class="btn-tertiary" (click)="cancelEditForm()" [disabled]="busy()">Cancel</button>
+                  </div>
+                </div>
+              }
+
+              @if (forms().length === 0) {
+                <p class="text-sm text-gray-500 dark:text-gray-400">No statutory forms configured yet.</p>
+              } @else {
+                <div class="overflow-x-auto">
+                  <table class="w-full text-sm">
+                    <thead class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                      <tr class="border-b border-gray-100 dark:border-gray-800">
+                        <th class="px-2 py-2 text-left">Establishment Type</th>
+                        <th class="px-2 py-2 text-left">Form</th>
+                        <th class="px-2 py-2 text-left">Act / Rule</th>
+                        <th class="px-2 py-2 text-left">Effective</th>
+                        <th class="px-2 py-2 text-left">Status</th>
+                        <th class="px-2 py-2"></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (row of forms(); track row.id) {
+                        <tr class="border-b border-gray-50 dark:border-gray-800">
+                          <td class="px-2 py-2">{{ row.establishmentType }}</td>
+                          <td class="px-2 py-2">
+                            <span class="font-medium">{{ row.formCode }}</span>
+                            <span class="block text-xs text-gray-500 dark:text-gray-400">{{ row.formName }}</span>
+                          </td>
+                          <td class="px-2 py-2 text-xs text-gray-500 dark:text-gray-400">
+                            {{ row.actName }}
+                            @if (row.ruleReference) { <span class="block">{{ row.ruleReference }}</span> }
+                          </td>
+                          <td class="whitespace-nowrap px-2 py-2 text-xs tabular-nums">{{ row.effectiveFrom }} &rarr; {{ row.effectiveTo ?? 'open' }}</td>
+                          <td class="px-2 py-2">
+                            @if (isFormInForce(row)) {
+                              <span class="rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-700 dark:bg-green-900/40 dark:text-green-300">In force</span>
+                            } @else {
+                              <span class="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">Not in force</span>
+                            }
+                          </td>
+                          <td class="px-2 py-2 text-right">
+                            @if (canManage()) {
+                              <button type="button" class="btn-tertiary btn-sm" (click)="startEditForm(row)">Edit</button>
+                              <button type="button" class="btn-tertiary btn-sm text-red-600!" (click)="removeForm(row)">Remove</button>
+                            }
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </div>
+          </mat-tab>
+        </mat-tab-group>
+      </div>
+    }
+  }
+</div>

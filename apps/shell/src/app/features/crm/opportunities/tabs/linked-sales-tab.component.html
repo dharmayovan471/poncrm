@@ -1,0 +1,62 @@
+@if (loading()) {
+  <div class="flex items-center justify-center gap-3 py-8">
+    <mat-spinner diameter="24" />
+    <span class="text-sm text-gray-500 dark:text-gray-400">Loading linked documents...</span>
+  </div>
+} @else {
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <div>
+      <div class="mb-2 flex items-center justify-between">
+        <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300">Quotations</h3>
+        <a class="text-xs font-medium text-accent hover:underline" [routerLink]="['/sales/quotations', 'new']" [queryParams]="{ opportunityId: opportunityId }">
+          + New Quotation
+        </a>
+      </div>
+      @if (quotations().length === 0) {
+        <p class="text-sm text-gray-500 dark:text-gray-400">No quotations raised from this opportunity.</p>
+      } @else {
+        <div class="flex flex-col gap-2">
+          @for (q of quotations(); track q.id) {
+            <a
+              class="flex items-center justify-between gap-2 rounded-theme border border-gray-100 px-3 py-2 text-sm hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800/40"
+              [routerLink]="['/sales/quotations', q.id]"
+            >
+              <div class="flex flex-col">
+                <span class="font-medium text-gray-900 dark:text-gray-100">{{ q.quotationNumber }}</span>
+                <span class="text-xs text-gray-500 dark:text-gray-400">{{ q.quotationDate | date: 'mediumDate' }} &middot; {{ q.grandTotal }}</span>
+              </div>
+              <app-status-chip [status]="q.status" variant="sales-quotation-status" />
+            </a>
+          }
+        </div>
+      }
+    </div>
+
+    <div>
+      <div class="mb-2 flex items-center justify-between">
+        <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300">Sale Orders</h3>
+        <a class="text-xs font-medium text-accent hover:underline" [routerLink]="['/sales/orders', 'new']" [queryParams]="{ opportunityId: opportunityId }">
+          + New Sale Order
+        </a>
+      </div>
+      @if (orders().length === 0) {
+        <p class="text-sm text-gray-500 dark:text-gray-400">No sale orders raised from this opportunity.</p>
+      } @else {
+        <div class="flex flex-col gap-2">
+          @for (o of orders(); track o.id) {
+            <a
+              class="flex items-center justify-between gap-2 rounded-theme border border-gray-100 px-3 py-2 text-sm hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800/40"
+              [routerLink]="['/sales/orders', o.id]"
+            >
+              <div class="flex flex-col">
+                <span class="font-medium text-gray-900 dark:text-gray-100">{{ o.orderNumber }}</span>
+                <span class="text-xs text-gray-500 dark:text-gray-400">{{ o.orderDate | date: 'mediumDate' }} &middot; {{ o.grandTotal }}</span>
+              </div>
+              <app-status-chip [status]="o.status" variant="sale-order-status" />
+            </a>
+          }
+        </div>
+      }
+    </div>
+  </div>
+}

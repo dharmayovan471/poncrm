@@ -1,0 +1,199 @@
+<h2 mat-dialog-title>{{ typeLabel }} rate</h2>
+
+<mat-dialog-content class="!max-h-[72vh]">
+  @if (errorMessage()) {
+    <div class="mb-4 rounded border-l-4 border-red-500 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-900/20 dark:text-red-200">
+      {{ errorMessage() }}
+    </div>
+  }
+
+  <div class="mb-4 rounded border-l-4 border-blue-500 bg-blue-50 p-3 text-sm text-blue-800 dark:bg-blue-900/20 dark:text-blue-200">
+    These figures come from legislation, so nothing is filled in for you. Enter the rates that apply to your establishment.
+    @if (data.current) {
+      <div class="mt-2">
+        The rate effective {{ data.current.effectiveFrom }} stays on record and closes
+        @if (closingDate()) { on <strong>{{ closingDate() }}</strong>. } @else { the day before this one starts. }
+        Payslips already issued under it are unaffected.
+      </div>
+    }
+  </div>
+
+  <div class="flex flex-col gap-5">
+    <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+      <label class="form-field">
+        <span class="form-label">Effective from <span class="form-required">*</span></span>
+        <input class="form-input" type="date" name="effectiveFrom" [min]="minEffectiveFrom()" [ngModel]="effectiveFrom()" (ngModelChange)="effectiveFrom.set($event)" />
+      </label>
+
+      @if (type === 'PT' || type === 'LWF') {
+        <label class="form-field">
+          <span class="form-label">State</span>
+          <input class="form-input" type="text" name="stateCode" placeholder="e.g. TN" [ngModel]="stateCode()" (ngModelChange)="stateCode.set($event)" />
+          <span class="form-helper">Leave blank for a rate that applies everywhere</span>
+        </label>
+      }
+
+      <label class="form-field">
+        <span class="form-label">Round to</span>
+        <input class="form-input" type="number" min="0" step="0.01" name="rounding" [ngModel]="rounding()" (ngModelChange)="rounding.set($event)" />
+        <span class="form-helper">1 for whole rupees, 0.01 for paise</span>
+      </label>
+    </div>
+
+    @if (usesPercentage()) {
+      <section class="flex flex-col gap-3">
+        <h3 class="text-section-heading">Contribution rates</h3>
+        <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <label class="form-field">
+            <span class="form-label">Employee share (%) <span class="form-required">*</span></span>
+            <input class="form-input" type="number" min="0" step="0.001" name="employeeRate" [ngModel]="employeeRate()" (ngModelChange)="employeeRate.set($event)" />
+          </label>
+          <label class="form-field">
+            <span class="form-label">Employer share (%)</span>
+            <input class="form-input" type="number" min="0" step="0.001" name="employerRate" [ngModel]="employerRate()" (ngModelChange)="employerRate.set($event)" />
+            <span class="form-helper">Company cost, added to CTC rather than deducted</span>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+          @if (type === 'PF') {
+            <label class="form-field">
+              <span class="form-label">Wage ceiling</span>
+              <input class="form-input" type="number" min="0" name="wageCeiling" [ngModel]="wageCeiling()" (ngModelChange)="wageCeiling.set($event)" />
+              <span class="form-helper">The wage above which contributions stop growing</span>
+            </label>
+            <label class="flex items-start gap-2 self-end pb-2 text-sm">
+              <input class="mt-1" type="checkbox" name="capAtCeiling" [ngModel]="capAtCeiling()" (ngModelChange)="capAtCeiling.set($event)" />
+              <span>
+                Cap the contribution at the ceiling
+                <span class="block text-xs text-gray-500 dark:text-gray-400">
+                  Off means the rate applies to actual wages however high they go
+                </span>
+              </span>
+            </label>
+          }
+          @if (type === 'ESI') {
+            <label class="form-field">
+              <span class="form-label">Eligibility ceiling</span>
+              <input class="form-input" type="number" min="0" name="eligibilityCeiling" [ngModel]="eligibilityCeiling()" (ngModelChange)="eligibilityCeiling.set($event)" />
+              <span class="form-helper">Above this gross the scheme does not apply at all</span>
+            </label>
+          }
+        </div>
+      </section>
+    }
+
+    @if (usesSlabs()) {
+      <section class="flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-section-heading">Slabs</h3>
+          <button type="button" class="btn-tertiary btn-sm" (click)="addSlab()">
+            <mat-icon>add</mat-icon>
+            Add band
+          </button>
+        </div>
+        <p class="text-xs text-gray-500 dark:text-gray-400">
+          @if (type === 'PT') {
+            A flat amount for whichever band the month’s gross falls into.
+          } @else {
+            A percentage charged on the part of annual income inside each band. Leave the upper bound blank for the top band.
+          }
+        </p>
+
+        @if (type === 'TDS') {
+          <label class="form-field md:w-1/2">
+            <span class="form-label">Standard deduction</span>
+            <input class="form-input" type="number" min="0" name="standardDeduction" [ngModel]="standardDeduction()" (ngModelChange)="standardDeduction.set($event)" />
+            <span class="form-helper">Subtracted from annual income before the slabs apply</span>
+          </label>
+        }
+
+        @if (slabs().length === 0) {
+          <div class="rounded border border-dashed border-gray-300 p-5 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
+            No bands yet.
+          </div>
+        } @else {
+          <div class="overflow-x-auto rounded border border-gray-100 dark:border-gray-800">
+            <table class="w-full text-sm">
+              <thead class="bg-gray-50 text-[11px] font-semibold uppercase tracking-wide text-gray-600 dark:bg-gray-800/60 dark:text-gray-300">
+                <tr>
+                  <th class="px-3 py-2 text-left">From</th>
+                  <th class="px-3 py-2 text-left">To</th>
+                  <th class="px-3 py-2 text-left">{{ type === 'PT' ? 'Amount' : 'Percent' }}</th>
+                  <th class="w-10 px-3 py-2"></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (slab of slabs(); track $index) {
+                  <tr class="border-t border-gray-100 dark:border-gray-800">
+                    <td class="px-3 py-2">
+                      <input class="form-input-sm w-32" type="number" min="0" [name]="'from-' + $index" [ngModel]="slab.fromAmount" (ngModelChange)="setSlab($index, 'fromAmount', $event)" />
+                    </td>
+                    <td class="px-3 py-2">
+                      <input class="form-input-sm w-32" type="number" min="0" placeholder="and above" [name]="'to-' + $index" [ngModel]="slab.toAmount" (ngModelChange)="setSlab($index, 'toAmount', $event)" />
+                    </td>
+                    <td class="px-3 py-2">
+                      @if (type === 'PT') {
+                        <input class="form-input-sm w-28" type="number" min="0" step="0.01" [name]="'amt-' + $index" [ngModel]="slab.amount" (ngModelChange)="setSlab($index, 'amount', $event)" />
+                      } @else {
+                        <input class="form-input-sm w-24" type="number" min="0" step="0.01" [name]="'pct-' + $index" [ngModel]="slab.percent" (ngModelChange)="setSlab($index, 'percent', $event)" />
+                      }
+                    </td>
+                    <td class="px-3 py-2 text-right">
+                      <button type="button" class="btn-tertiary btn-sm" (click)="removeSlab($index)" aria-label="Remove band">
+                        <mat-icon>close</mat-icon>
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        @if (slabProblem(); as problem) {
+          <p class="form-error-text">{{ problem }}</p>
+        }
+      </section>
+    }
+
+    @if (usesMonthOverrides()) {
+      <section class="flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-section-heading">Month overrides</h3>
+          <button type="button" class="btn-tertiary btn-sm" (click)="addMonthOverride()">
+            <mat-icon>add</mat-icon>
+            Add month
+          </button>
+        </div>
+        <p class="text-xs text-gray-500 dark:text-gray-400">
+          A fixed amount charged in a particular month instead of the slab.
+          @if (type === 'LWF') { The welfare fund is usually levied in one or two months of the year. }
+        </p>
+
+        @for (o of monthOverrides(); track $index) {
+          <div class="flex items-center gap-3">
+            <input class="form-input-sm w-24" type="number" min="1" max="12" [name]="'m-' + $index" [ngModel]="o.month" (ngModelChange)="setMonthOverride($index, 'month', $event)" />
+            <input class="form-input-sm w-32" type="number" min="0" step="0.01" [name]="'ma-' + $index" [ngModel]="o.amount" (ngModelChange)="setMonthOverride($index, 'amount', $event)" />
+            <button type="button" class="btn-tertiary btn-sm" (click)="removeMonthOverride($index)" aria-label="Remove month">
+              <mat-icon>close</mat-icon>
+            </button>
+          </div>
+        }
+      </section>
+    }
+
+    <label class="form-field">
+      <span class="form-label">Notes</span>
+      <input class="form-input" type="text" name="notes" placeholder="e.g. the notification this rate comes from" [ngModel]="notes()" (ngModelChange)="notes.set($event)" />
+    </label>
+  </div>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button type="button" class="btn-tertiary" (click)="cancel()" [disabled]="saving()">Cancel</button>
+  <button type="button" class="btn-primary" (click)="save()" [disabled]="!valid() || saving()">
+    @if (saving()) { <mat-spinner diameter="18" /> }
+    Record Rate
+  </button>
+</mat-dialog-actions>

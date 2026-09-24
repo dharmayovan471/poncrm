@@ -20,6 +20,7 @@ import { applyZodErrors, fieldError, zodValidate } from '../../../core/validatio
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
 import { FinancialYearService } from '../services/financial-year.service';
 import { DocumentNumberConfigService } from '../services/document-number-config.service';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 const COMPONENT_LABELS: Record<NumberPatternComponent, string> = {
   PREFIX: 'Prefix',
@@ -34,7 +35,7 @@ type LoadState = 'loading' | 'ready' | 'error';
 /** Item 10's Pattern Builder + item 13's live preview, editing one document type's numbering rule. */
 @Component({
   selector: 'app-document-number-form',
-  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, DragDropModule, BreadcrumbComponent],
+  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, DragDropModule, BreadcrumbComponent, AutoCapitalizeDirective],
   templateUrl: './document-number-form.component.html',
 })
 export class DocumentNumberFormComponent {

@@ -6,11 +6,11 @@
   </div>
 
   <div class="flex items-center justify-between">
-    <h3 class="text-sm font-semibold">CRM Products</h3>
+    <h3 class="text-sm font-semibold">Business Requirement</h3>
     @if (can('PRODUCT_REQUIREMENT_MANAGE')) {
       <button type="button" class="btn-secondary btn-sm" (click)="toggleAddForm()">
         <mat-icon class="!text-base">{{ showAddForm() ? 'close' : 'add' }}</mat-icon>
-        {{ showAddForm() ? 'Cancel' : 'Add CRM Product' }}
+        {{ showAddForm() ? 'Cancel' : 'Add Requirement' }}
       </button>
     }
   </div>
@@ -29,11 +29,15 @@
           </select>
         </div>
         <div>
-          <label class="form-label" for="newProduct">CRM Product</label>
+          <label class="form-label" for="newProduct">Product / MPN No.</label>
           <select id="newProduct" class="form-select" [(ngModel)]="newProductId">
-            <option value="">Not yet known</option>
-            @for (p of products(); track p.id) { <option [value]="p.id">{{ p.productName }} ({{ p.productCode }})</option> }
+            <option value="">Select Product / MPN No.</option>
+            @for (p of products(); track p.id) { <option [value]="p.id">{{ p.productName }}{{ p.mpnNumber ? ' (' + p.mpnNumber + ')' : '' }}</option> }
           </select>
+        </div>
+        <div>
+          <label class="form-label" for="newSku">SKU / Case Model No.</label>
+          <input id="newSku" class="form-input" [value]="productSku(newProductId) || '—'" readonly disabled />
         </div>
         <div>
           <label class="form-label" for="newQty">Quantity</label>
@@ -63,7 +67,7 @@
       <div>
         <button type="button" class="btn-primary" [disabled]="saving()" (click)="addProduct()">
           @if (saving()) { <mat-spinner diameter="16" class="mr-1 inline-block align-middle" /> }
-          Add
+          Save Requirement
         </button>
       </div>
     </div>
@@ -74,17 +78,24 @@
   } @else if (requirements().length === 0) {
     <p class="text-sm text-gray-500 dark:text-gray-400">No products added yet. Product selection is optional — add one once the requirement is understood.</p>
   } @else {
+    <div class="hidden grid-cols-2 gap-2 px-4 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400 sm:grid sm:grid-cols-4">
+      <span>Product / MPN No.</span>
+      <span>SKU / Case Model No.</span>
+      <span>Qty</span>
+      <span>Estimated Price</span>
+    </div>
     <ul class="flex flex-col gap-2">
       @for (r of requirements(); track r.id) {
         <li class="theme-card overflow-hidden">
           <button type="button" class="flex w-full items-center justify-between gap-3 p-4 text-left" (click)="toggleExpand(r)">
-            <div class="flex flex-col">
+            <div class="grid flex-1 grid-cols-2 items-center gap-2 sm:grid-cols-4">
               <span class="font-medium">{{ productLabel(r) }}</span>
-              <span class="text-xs text-gray-500 dark:text-gray-400">
-                @if (r.quantity) { Qty: {{ r.quantity }}{{ r.uomName ? ' ' + r.uomName : '' }} }
-                @if (lineValue(r); as value) { · ₹{{ value.toLocaleString('en-IN') }} }
-                @if (r.description) { · {{ r.description }} }
-              </span>
+              <span class="text-sm text-gray-500 dark:text-gray-400">{{ r.productSku || '—' }}</span>
+              <span class="text-sm tabular-nums">{{ r.quantity ? r.quantity + (r.uomName ? ' ' + r.uomName : '') : '—' }}</span>
+              <span class="text-sm tabular-nums">{{ lineValue(r) ? ('₹' + lineValue(r)!.toLocaleString('en-IN')) : '—' }}</span>
+              @if (r.description) {
+                <span class="col-span-2 text-xs text-gray-400 sm:col-span-4">{{ r.description }}</span>
+              }
             </div>
             <div class="flex items-center gap-2">
               <app-status-chip [status]="r.feasibilityStatus" variant="feasibility-status" />
@@ -111,11 +122,15 @@
                       </select>
                     </div>
                     <div>
-                      <label class="form-label" for="editProduct-{{ r.id }}">CRM Product</label>
+                      <label class="form-label" for="editProduct-{{ r.id }}">Product / MPN No.</label>
                       <select id="editProduct-{{ r.id }}" class="form-select" [(ngModel)]="editProductId">
-                        <option value="">Not yet known</option>
-                        @for (p of products(); track p.id) { <option [value]="p.id">{{ p.productName }} ({{ p.productCode }})</option> }
+                        <option value="">Select Product / MPN No.</option>
+                        @for (p of products(); track p.id) { <option [value]="p.id">{{ p.productName }}{{ p.mpnNumber ? ' (' + p.mpnNumber + ')' : '' }}</option> }
                       </select>
+                    </div>
+                    <div>
+                      <label class="form-label" for="editSku-{{ r.id }}">SKU / Case Model No.</label>
+                      <input id="editSku-{{ r.id }}" class="form-input" [value]="productSku(editProductId) || '—'" readonly disabled />
                     </div>
                     <div>
                       <label class="form-label" for="editQty-{{ r.id }}">Quantity</label>
@@ -165,11 +180,15 @@
                   @if (addingProductTo() === r.id) {
                     <div class="flex flex-wrap items-end gap-2">
                       <div>
-                        <label class="form-label" for="addProduct-{{ r.id }}">CRM Product</label>
+                        <label class="form-label" for="addProduct-{{ r.id }}">Product / MPN No.</label>
                         <select id="addProduct-{{ r.id }}" class="form-select" [(ngModel)]="addProductId">
-                          <option value="">Select a product</option>
-                          @for (p of products(); track p.id) { <option [value]="p.id">{{ p.productName }} ({{ p.productCode }})</option> }
+                          <option value="">Select Product / MPN No.</option>
+                          @for (p of products(); track p.id) { <option [value]="p.id">{{ p.productName }}{{ p.mpnNumber ? ' (' + p.mpnNumber + ')' : '' }}</option> }
                         </select>
+                      </div>
+                      <div>
+                        <label class="form-label" for="addSku-{{ r.id }}">SKU / Case Model No.</label>
+                        <input id="addSku-{{ r.id }}" class="form-input" [value]="productSku(addProductId) || '—'" readonly disabled />
                       </div>
                       <button type="button" class="btn-primary btn-sm" (click)="confirmAddProduct(r)">Attach</button>
                       <button type="button" class="btn-tertiary btn-sm" (click)="cancelAddProduct()">Cancel</button>
@@ -177,7 +196,7 @@
                   } @else {
                     <button type="button" class="btn-secondary btn-sm" (click)="startAddProduct(r)">
                       <mat-icon class="!text-base">add</mat-icon>
-                      Add CRM Product
+                      Add Product / MPN No.
                     </button>
                     <p class="mt-1 text-[11px] text-gray-400">Requirement identified as {{ r.productTypeName }} — attach the specific product once known.</p>
                   }
@@ -192,6 +211,7 @@
               @if (loadingLine()) {
                 <p class="text-xs text-gray-400">Loading questions...</p>
               } @else if (lineQuestions().length > 0) {
+                <h3 class="text-sm font-semibold">Questions / Essential Data</h3>
                 @if (typeTierQuestions().length > 0) {
                   <div>
                     <h4 class="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">

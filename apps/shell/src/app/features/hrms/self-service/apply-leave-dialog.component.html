@@ -1,0 +1,150 @@
+<h2 mat-dialog-title>Apply for leave</h2>
+
+<mat-dialog-content class="!max-h-[72vh]">
+  @if (errorMessage()) {
+    <div class="mb-4 rounded border-l-4 border-red-500 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-900/20 dark:text-red-200">
+      {{ errorMessage() }}
+    </div>
+  }
+
+  <div class="grid grid-cols-1 gap-5 md:grid-cols-[1fr_260px]">
+    <div class="flex flex-col gap-4">
+      <label class="form-field">
+        <span class="form-label">Leave type <span class="form-required">*</span></span>
+        <select class="form-select" name="leaveTypeId" [ngModel]="leaveTypeId()" (ngModelChange)="leaveTypeId.set($event)">
+          @for (t of data.leaveTypes; track t.id) {
+            <option [value]="t.id">{{ t.name }}{{ t.isPaid ? '' : ' (unpaid)' }}</option>
+          }
+        </select>
+        @if (selectedType(); as type) {
+          <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+            @if (type.minNoticeDays > 0) { {{ type.minNoticeDays }} day(s) notice. }
+            @if (type.maxConsecutiveDays) { At most {{ type.maxConsecutiveDays }} in a row. }
+            @if (type.requiresDocument) { A supporting document is required. }
+            @if (!type.allowHalfDay) { Half days are not allowed. }
+          </p>
+        }
+      </label>
+
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <label class="form-field">
+          <span class="form-label">From <span class="form-required">*</span></span>
+          <input class="form-input" type="date" name="fromDate" [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" />
+        </label>
+        <label class="form-field">
+          <span class="form-label">To <span class="form-required">*</span></span>
+          <input
+            class="form-input"
+            type="date"
+            name="toDate"
+            [class.has-error]="!datesValid()"
+            [ngModel]="toDate()"
+            (ngModelChange)="toDate.set($event)"
+          />
+          @if (!datesValid()) {
+            <p class="form-error-text">The end date cannot be before the start date.</p>
+          }
+        </label>
+      </div>
+
+      @if (selectedType()?.allowHalfDay) {
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <label class="form-field">
+            <span class="form-label">{{ singleDay() ? 'Portion of the day' : 'First day' }}</span>
+            <select class="form-select" name="fromPortion" [ngModel]="fromPortion()" (ngModelChange)="fromPortion.set($event)">
+              <option value="FULL_DAY">Full day</option>
+              <option value="FIRST_HALF">First half</option>
+              <option value="SECOND_HALF">Second half</option>
+            </select>
+          </label>
+          @if (!singleDay()) {
+            <label class="form-field">
+              <span class="form-label">Last day</span>
+              <select class="form-select" name="toPortion" [ngModel]="toPortion()" (ngModelChange)="toPortion.set($event)">
+                <option value="FULL_DAY">Full day</option>
+                <option value="FIRST_HALF">First half</option>
+                <option value="SECOND_HALF">Second half</option>
+              </select>
+            </label>
+          }
+        </div>
+      }
+
+      <label class="form-field">
+        <span class="form-label">Reason <span class="form-required">*</span></span>
+        <textarea
+          class="form-textarea"
+          rows="3"
+          name="reason"
+          placeholder="e.g. Family wedding out of town"
+          [ngModel]="reason()"
+          (ngModelChange)="reason.set($event)"
+        ></textarea>
+      </label>
+    </div>
+
+    <!-- ---- what it would cost ---- -->
+    <div class="rounded border border-gray-100 p-3 dark:border-gray-800">
+      <div class="flex items-center justify-between">
+        <h3 class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">What this costs</h3>
+        @if (previewing()) { <mat-spinner diameter="16" /> }
+      </div>
+
+      @if (preview(); as p) {
+        <div class="mt-3 flex items-baseline justify-between">
+          <span class="text-sm text-gray-500 dark:text-gray-400">Days charged</span>
+          <span class="text-2xl font-bold tabular-nums">{{ p.totalDays }}</span>
+        </div>
+
+        <dl class="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+          <dt class="text-gray-500 dark:text-gray-400">Available now</dt>
+          <dd class="tabular-nums">{{ p.available }}</dd>
+          <dt class="text-gray-500 dark:text-gray-400">Left after</dt>
+          <dd class="tabular-nums">{{ p.available - p.totalDays }}</dd>
+          @if (p.sandwichedDays > 0) {
+            <dt class="text-gray-500 dark:text-gray-400">Sandwiched</dt>
+            <dd class="tabular-nums">{{ p.sandwichedDays }}</dd>
+          }
+          @if (p.excludedDays > 0) {
+            <dt class="text-gray-500 dark:text-gray-400">Not charged</dt>
+            <dd class="tabular-nums">{{ p.excludedDays }}</dd>
+          }
+        </dl>
+
+        @if (p.sandwichedDays > 0) {
+          <p class="mt-2 rounded bg-amber-50 p-2 text-xs text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
+            {{ p.sandwichedDays }} non-working day(s) fall inside this run and are charged under this leave type.
+          </p>
+        }
+
+        @if (p.violations.length > 0) {
+          <ul class="mt-3 flex flex-col gap-1.5 border-t border-gray-100 pt-3 dark:border-gray-800">
+            @for (v of p.violations; track v) {
+              <li class="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-300">
+                <mat-icon class="!h-4 !w-4 !text-[16px] !leading-4">warning</mat-icon>
+                <span>{{ v }}</span>
+              </li>
+            }
+          </ul>
+          <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+            You can still submit. Whoever approves it sees the same notes.
+          </p>
+        }
+      } @else if (balance(); as b) {
+        <p class="mt-3 text-sm text-gray-500 dark:text-gray-400">
+          {{ b.available }} day(s) of {{ b.name }} available. Pick your dates to see what a request would cost.
+        </p>
+      } @else {
+        <p class="mt-3 text-sm text-gray-500 dark:text-gray-400">Pick a leave type and your dates.</p>
+      }
+    </div>
+  </div>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button type="button" class="btn-tertiary" (click)="cancel()" [disabled]="saving()">Cancel</button>
+  <button type="button" class="btn-primary" (click)="save()" [disabled]="!valid() || saving()">
+    @if (saving()) { <mat-spinner diameter="18" /> }
+    Apply
+  </button>
+</mat-dialog-actions>

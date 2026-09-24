@@ -10,6 +10,8 @@ export interface MasterRow {
   parentId?: string | null;
   ratePercent?: Numeric | null;
   sortOrder?: number;
+  /** Employment statuses only — what the application branches on, alongside the tenant-editable label. */
+  behaviour?: string | null;
   isActive: boolean;
   isSystem?: boolean;
   createdAt: string;
@@ -82,6 +84,13 @@ export interface SalaryComponent {
   code: string;
   name: string;
   componentType: 'EARNING' | 'DEDUCTION';
+  isEmployerContribution: boolean;
+  isStatutory: boolean;
+  partOfPfWages: boolean;
+  partOfEsiWages: boolean;
+  proRataOnLop: boolean;
+  isTaxable: boolean;
+  displayOrder: number;
   isActive: boolean;
   createdAt: string;
 }

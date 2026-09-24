@@ -21,7 +21,6 @@ const CSV_COLUMNS = [
   'sourceName',
   'statusName',
   'temperatureName',
-  'priority',
   'expectedValue',
   'expectedClosingDate',
   'createdAt',
@@ -35,7 +34,7 @@ function csvEscape(value: unknown): string {
 
 export async function exportLeadsCsv(
   tenantId: string,
-  query: Pick<LeadListQuery, 'search' | 'leadStatusId' | 'leadStageId' | 'leadTemperatureId' | 'priority' | 'leadSourceId' | 'territoryId' | 'salesTeamId' | 'behaviour' | 'assignedTo' | 'dateFrom' | 'dateTo'>,
+  query: Pick<LeadListQuery, 'search' | 'leadStatusId' | 'leadStageId' | 'leadTemperatureId' | 'leadSourceId' | 'territoryId' | 'salesTeamId' | 'behaviour' | 'assignedTo' | 'dateFrom' | 'dateTo'>,
   /** The bulk-action bar's "Export" — a specific selection, not "everything matching the current filters". Layered on top of the same filter conditions rather than replacing them, so a selection is still tenant-scoped. */
   ids?: string[],
 ): Promise<string> {

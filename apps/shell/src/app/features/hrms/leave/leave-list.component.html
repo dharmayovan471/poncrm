@@ -1,0 +1,546 @@
+<div class="flex flex-col gap-5">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'HRMS', route: '/hrms/dashboard' }, { label: 'Leave' }]" />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Leave</h1>
+      <p class="text-page-subtitle">Requests, balances and the policies behind them. Every movement of a balance is on the ledger.</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <a class="btn-secondary" routerLink="/hrms/attendance">
+        <mat-icon>event_available</mat-icon>
+        Attendance
+      </a>
+      @if (canApply()) {
+        <button type="button" class="btn-primary" (click)="apply()">
+          <mat-icon>add</mat-icon>
+          Apply for Leave
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (state() === 'ready') {
+    <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+      <div class="kpi-card">
+        <span class="kpi-value">{{ availableTotal() }}</span>
+        <span class="kpi-label">Available ({{ year() }})</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-value">{{ usedTotal() }}</span>
+        <span class="kpi-label">Used ({{ year() }})</span>
+      </div>
+      <button type="button" class="kpi-card" (click)="setStatus('PENDING')">
+        <span class="kpi-value">{{ pendingCount() }}</span>
+        <span class="kpi-label">Pending</span>
+      </button>
+      <button type="button" class="kpi-card" (click)="setStatus('REJECTED')">
+        <span class="kpi-value">{{ rejectedCount() }}</span>
+        <span class="kpi-label">Rejected</span>
+      </button>
+      <div class="kpi-card kpi-overdue">
+        <span class="kpi-value">{{ lopTotal() }}</span>
+        <span class="kpi-label">LOP Days ({{ year() }})</span>
+      </div>
+    </div>
+  }
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading leave...</span>
+      </div>
+    }
+
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn-secondary" (click)="load()">Retry</button>
+      </div>
+    }
+
+    @case ('ready') {
+      <div class="theme-card bg-white dark:bg-gray-900">
+        <mat-tab-group animationDuration="0ms">
+          <!-- ------------------------------ Requests ----------------------------- -->
+          <mat-tab>
+            <ng-template mat-tab-label>
+              Requests
+              @if (pendingCount() > 0) {
+                <span class="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+                  {{ pendingCount() }}
+                </span>
+              }
+            </ng-template>
+
+            <div class="flex flex-col gap-3 p-4">
+              <div class="flex justify-end">
+                <label class="flex items-center gap-2 text-sm">
+                  <span class="text-gray-500 dark:text-gray-400">Status</span>
+                  <select class="form-select-sm w-36" name="status" [ngModel]="statusFilter()" (ngModelChange)="setStatus($event)">
+                    <option value="">All</option>
+                    @for (s of statuses; track s) {
+                      <option [value]="s">{{ s }}</option>
+                    }
+                  </select>
+                </label>
+              </div>
+
+              @if (filteredRequests().length === 0) {
+                <p class="py-8 text-center text-sm text-gray-500 dark:text-gray-400">No leave requests match this filter.</p>
+              } @else {
+                <div class="overflow-x-auto">
+                  <table class="w-full text-sm">
+                    <thead class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                      <tr class="border-b border-gray-100 dark:border-gray-800">
+                        <th class="px-3 py-2 text-left">Number</th>
+                        <th class="px-3 py-2 text-left">Employee</th>
+                        <th class="px-3 py-2 text-left">Type</th>
+                        <th class="px-3 py-2 text-left">Dates</th>
+                        <th class="px-3 py-2 text-right">Days</th>
+                        <th class="px-3 py-2 text-right">Balance then</th>
+                        <th class="px-3 py-2 text-left">Reason</th>
+                        <th class="px-3 py-2 text-left">Status</th>
+                        <th class="px-3 py-2 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (r of filteredRequests(); track r.id) {
+                        <tr class="border-b border-gray-50 last:border-0 dark:border-gray-800">
+                          <td class="whitespace-nowrap px-3 py-2 font-medium">{{ r.documentNumber }}</td>
+                          <td class="px-3 py-2">
+                            <div class="whitespace-nowrap">{{ nameOf(r) }}</div>
+                            <div class="text-[11px] text-gray-500 dark:text-gray-400">{{ r.employeeCode }}</div>
+                          </td>
+                          <td class="whitespace-nowrap px-3 py-2">
+                            {{ r.leaveTypeName }}
+                            @if (!r.isPaid) {
+                              <span class="block text-[11px] text-amber-700 dark:text-amber-300">unpaid</span>
+                            }
+                          </td>
+                          <td class="whitespace-nowrap px-3 py-2">
+                            {{ r.fromDate | date: 'dd MMM' }} &ndash; {{ r.toDate | date: 'dd MMM yyyy' }}
+                          </td>
+                          <td class="px-3 py-2 text-right font-medium tabular-nums">{{ r.totalDays }}</td>
+                          <td class="px-3 py-2 text-right tabular-nums text-gray-500 dark:text-gray-400">{{ r.balanceAtRequest ?? '—' }}</td>
+                          <td class="max-w-56 px-3 py-2 text-gray-600 dark:text-gray-300">{{ r.reason }}</td>
+                          <td class="px-3 py-2">
+                            <span class="rounded px-2 py-0.5 text-[11px] font-semibold" [class]="statusClass(r.status)">{{ r.status }}</span>
+                          </td>
+                          <td class="whitespace-nowrap px-3 py-2 text-right">
+                            @if (r.status === 'PENDING') {
+                              @if (canApprove()) {
+                                <button type="button" class="btn-tertiary btn-sm" (click)="decide(r, 'APPROVED')">Approve</button>
+                                <button type="button" class="btn-tertiary btn-sm" (click)="decide(r, 'REJECTED')">Reject</button>
+                              }
+                              @if (canApply()) {
+                                <button type="button" class="btn-tertiary btn-sm" [disabled]="busy()" (click)="withdraw(r)">Withdraw</button>
+                              }
+                            } @else if (r.decisionRemarks) {
+                              <span class="text-[11px] text-gray-500 dark:text-gray-400">{{ r.decisionRemarks }}</span>
+                            } @else {
+                              <span class="text-gray-400">&mdash;</span>
+                            }
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </div>
+          </mat-tab>
+
+          <!-- ------------------------------ Balances ----------------------------- -->
+          <mat-tab label="Balances">
+            <div class="flex flex-col gap-3 p-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <p class="text-sm text-gray-500 dark:text-gray-400">
+                  Open an employee to see every movement that produced their balance.
+                </p>
+                <label class="flex items-center gap-2 text-sm">
+                  <span class="text-gray-500 dark:text-gray-400">Year</span>
+                  <input class="form-input-sm w-24" type="number" min="2000" max="2100" name="year" [ngModel]="year()" (ngModelChange)="setYear($event)" />
+                </label>
+              </div>
+
+              @if (balancesByEmployee().length === 0) {
+                <div class="rounded border border-dashed border-gray-300 p-8 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
+                  No balances for {{ year() }} yet. Balances appear once entitlement is credited &mdash; run an accrual, or apply an opening adjustment.
+                </div>
+              } @else {
+                <div class="flex flex-col gap-2">
+                  @for (person of balancesByEmployee(); track person.employeeId) {
+                    <div class="rounded border border-gray-100 dark:border-gray-800">
+                      <button
+                        type="button"
+                        class="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-3 text-left hover:bg-gray-50 dark:hover:bg-gray-800/50"
+                        (click)="toggleLedger(person.employeeId)"
+                      >
+                        <span class="flex items-center gap-3">
+                          <mat-icon class="text-gray-400">{{ ledgerFor() === person.employeeId ? 'expand_less' : 'expand_more' }}</mat-icon>
+                          <span>
+                            <span class="font-medium">{{ person.name }}</span>
+                            <span class="block text-[11px] text-gray-500 dark:text-gray-400">{{ person.employeeCode }}</span>
+                          </span>
+                        </span>
+                        <span class="flex flex-wrap gap-4">
+                          @for (b of person.rows; track b.id) {
+                            <span class="text-right">
+                              <span class="block text-[11px] text-gray-500 dark:text-gray-400">{{ b.leaveTypeCode }}</span>
+                              <span class="block font-semibold tabular-nums" [class.text-red-600]="b.available < 0">{{ b.available }}</span>
+                            </span>
+                          }
+                        </span>
+                      </button>
+
+                      @if (ledgerFor() === person.employeeId) {
+                        <div class="border-t border-gray-100 px-4 py-3 dark:border-gray-800">
+                          <!-- The balance, broken out -->
+                          <div class="mb-4 overflow-x-auto">
+                            <table class="w-full text-xs">
+                              <thead class="text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                                <tr>
+                                  <th class="px-2 py-1 text-left">Type</th>
+                                  <th class="px-2 py-1 text-right">Opening</th>
+                                  <th class="px-2 py-1 text-right">Accrued</th>
+                                  <th class="px-2 py-1 text-right">Adjusted</th>
+                                  <th class="px-2 py-1 text-right">Taken</th>
+                                  <th class="px-2 py-1 text-right">Held</th>
+                                  <th class="px-2 py-1 text-right">Available</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                @for (b of person.rows; track b.id) {
+                                  <tr class="border-t border-gray-100 dark:border-gray-800">
+                                    <td class="px-2 py-1">{{ b.leaveTypeName }}</td>
+                                    <td class="px-2 py-1 text-right tabular-nums">{{ b.openingBalance }}</td>
+                                    <td class="px-2 py-1 text-right tabular-nums">{{ b.accrued }}</td>
+                                    <td class="px-2 py-1 text-right tabular-nums">{{ b.adjusted }}</td>
+                                    <td class="px-2 py-1 text-right tabular-nums text-red-600 dark:text-red-400">{{ b.taken }}</td>
+                                    <td class="px-2 py-1 text-right tabular-nums text-amber-700 dark:text-amber-300">{{ b.reserved }}</td>
+                                    <td class="px-2 py-1 text-right font-semibold tabular-nums">{{ b.available }}</td>
+                                  </tr>
+                                }
+                              </tbody>
+                            </table>
+                          </div>
+
+                          <!-- The ledger that explains it -->
+                          <div class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                            Ledger &mdash; {{ year() }}
+                          </div>
+                          @if (ledgerLoading()) {
+                            <div class="flex items-center gap-2 py-3 text-sm text-gray-500">
+                              <mat-spinner diameter="18" />
+                              Loading the ledger...
+                            </div>
+                          } @else if (ledger().length === 0) {
+                            <p class="py-2 text-xs text-gray-500 dark:text-gray-400">No movements recorded.</p>
+                          } @else {
+                            <div class="mt-2 max-h-72 overflow-y-auto">
+                              <table class="w-full text-xs">
+                                <thead class="sticky top-0 bg-white text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:bg-gray-900 dark:text-gray-400">
+                                  <tr>
+                                    <th class="px-2 py-1 text-left">When</th>
+                                    <th class="px-2 py-1 text-left">Type</th>
+                                    <th class="px-2 py-1 text-left">What happened</th>
+                                    <th class="px-2 py-1 text-right">Days</th>
+                                    <th class="px-2 py-1 text-right">Balance</th>
+                                    <th class="px-2 py-1 text-left">Note</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  @for (row of ledger(); track row.id) {
+                                    <tr class="border-t border-gray-50 dark:border-gray-800">
+                                      <td class="whitespace-nowrap px-2 py-1 text-gray-500 dark:text-gray-400">{{ row.createdAt | date: 'dd MMM, HH:mm' }}</td>
+                                      <td class="whitespace-nowrap px-2 py-1">{{ row.leaveTypeName }}</td>
+                                      <td class="whitespace-nowrap px-2 py-1">{{ row.reason }}</td>
+                                      <td
+                                        class="px-2 py-1 text-right font-medium tabular-nums"
+                                        [class]="+row.days >= 0 ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'"
+                                      >
+                                        {{ +row.days >= 0 ? '+' : '' }}{{ row.days }}
+                                      </td>
+                                      <td class="px-2 py-1 text-right tabular-nums">{{ row.balanceAfter }}</td>
+                                      <td class="px-2 py-1 text-gray-500 dark:text-gray-400">{{ row.notes }}</td>
+                                    </tr>
+                                  }
+                                </tbody>
+                              </table>
+                            </div>
+                          }
+                        </div>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </mat-tab>
+
+          <!-- ---------------------------- Leave types ---------------------------- -->
+          <mat-tab label="Leave Types">
+            <div class="flex flex-col gap-3 p-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <p class="text-sm text-gray-500 dark:text-gray-400">
+                  Quota, accrual and the rules that govern each kind of leave.
+                </p>
+                @if (canManagePolicy()) {
+                  <button type="button" class="btn-primary" (click)="openType(null)">
+                    <mat-icon>add</mat-icon>
+                    New Type
+                  </button>
+                }
+              </div>
+
+              @if (types().length === 0) {
+                <div class="rounded border border-dashed border-gray-300 p-8 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
+                  No leave types yet. Nobody can apply for leave until at least one exists.
+                </div>
+              } @else {
+                <div class="overflow-x-auto">
+                  <table class="w-full text-sm">
+                    <thead class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                      <tr class="border-b border-gray-100 dark:border-gray-800">
+                        <th class="px-3 py-2 text-left">Code</th>
+                        <th class="px-3 py-2 text-left">Name</th>
+                        <th class="px-3 py-2 text-left">Paid</th>
+                        <th class="px-3 py-2 text-left">Accrual</th>
+                        <th class="px-3 py-2 text-right">Quota</th>
+                        <th class="px-3 py-2 text-left">Rules</th>
+                        <th class="px-3 py-2 text-left">Status</th>
+                        <th class="px-3 py-2 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (t of types(); track t.id) {
+                        <tr class="border-b border-gray-50 last:border-0 dark:border-gray-800" [class.opacity-60]="!t.isActive">
+                          <td class="px-3 py-2 font-medium">{{ t.code }}</td>
+                          <td class="px-3 py-2">{{ t.name }}</td>
+                          <td class="px-3 py-2">
+                            <span class="rounded px-2 py-0.5 text-[11px] font-semibold"
+                                  [class]="t.isPaid ? 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200' : 'bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300'">
+                              {{ t.isPaid ? 'Paid' : 'Unpaid' }}
+                            </span>
+                          </td>
+                          <td class="whitespace-nowrap px-3 py-2 text-gray-600 dark:text-gray-300">
+                            @switch (t.accrualMethod) {
+                              @case ('MONTHLY_ACCRUAL') { {{ t.accrualPerMonth }} / month }
+                              @case ('ANNUAL_LUMP_SUM') { Annual }
+                              @default { None }
+                            }
+                          </td>
+                          <td class="px-3 py-2 text-right tabular-nums">{{ +t.annualQuota > 0 ? t.annualQuota : '—' }}</td>
+                          <td class="px-3 py-2 text-[11px] text-gray-500 dark:text-gray-400">
+                            @if (t.sandwichWeeklyOff) { <span class="mr-2 rounded bg-amber-100 px-1.5 py-0.5 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">sandwich</span> }
+                            @if (t.maxConsecutiveDays > 0) { <span class="mr-2">max {{ t.maxConsecutiveDays }}d</span> }
+                            @if (t.minNoticeDays > 0) { <span class="mr-2">{{ t.minNoticeDays }}d notice</span> }
+                            @if (t.carryForwardAllowed) { <span class="mr-2">carry-forward</span> }
+                            @if (t.allowNegativeBalance) { <span class="mr-2">can go negative</span> }
+                            @if (t.applicableGender !== 'ANY') { <span class="mr-2">{{ t.applicableGender | lowercase }} only</span> }
+                          </td>
+                          <td class="px-3 py-2">
+                            <span class="rounded px-2 py-0.5 text-[11px] font-semibold"
+                                  [class]="t.isActive ? 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200' : 'bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300'">
+                              {{ t.isActive ? 'Active' : 'Inactive' }}
+                            </span>
+                          </td>
+                          <td class="px-3 py-2 text-right">
+                            @if (canManagePolicy()) {
+                              <button type="button" class="btn-tertiary btn-sm" (click)="openType(t)">Edit</button>
+                            }
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </div>
+          </mat-tab>
+
+          <!-- ------------------------------ Policies ------------------------------ -->
+          <mat-tab label="Policies">
+            <div class="flex flex-col gap-3 p-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <p class="text-sm text-gray-500 dark:text-gray-400">
+                  Which leave types apply to which employee category or grade. A policy-less setup already behaves as if every
+                  employee had a universal policy granting every leave type.
+                </p>
+                @if (canManagePolicy()) {
+                  <button type="button" class="btn-primary" (click)="openPolicy(null)">
+                    <mat-icon>add</mat-icon>
+                    New Policy
+                  </button>
+                }
+              </div>
+
+              @if (policies().length === 0) {
+                <div class="rounded border border-dashed border-gray-300 p-8 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
+                  No leave policies configured — every employee may currently apply for every active leave type.
+                </div>
+              } @else {
+                <div class="overflow-x-auto">
+                  <table class="w-full text-sm">
+                    <thead class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                      <tr class="border-b border-gray-100 dark:border-gray-800">
+                        <th class="px-3 py-2 text-left">Policy</th>
+                        <th class="px-3 py-2 text-left">Category</th>
+                        <th class="px-3 py-2 text-left">Grade</th>
+                        <th class="px-3 py-2 text-left">Leave Types</th>
+                        <th class="px-3 py-2 text-left">Status</th>
+                        <th class="px-3 py-2 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (p of policies(); track p.id) {
+                        <tr class="border-b border-gray-50 last:border-0 dark:border-gray-800" [class.opacity-60]="!p.isActive">
+                          <td class="px-3 py-2">
+                            <div class="font-medium">{{ p.name }}</div>
+                            @if (p.description) { <div class="text-xs text-gray-400">{{ p.description }}</div> }
+                          </td>
+                          <td class="px-3 py-2 text-gray-600 dark:text-gray-300">{{ categoryName(p.employeeCategoryId) }}</td>
+                          <td class="px-3 py-2 text-gray-600 dark:text-gray-300">{{ gradeName(p.gradeId) }}</td>
+                          <td class="max-w-64 px-3 py-2 text-xs text-gray-500 dark:text-gray-400">
+                            {{ p.leaveTypes.map(t => t.leaveTypeName).join(', ') }}
+                          </td>
+                          <td class="px-3 py-2">
+                            <span class="rounded px-2 py-0.5 text-[11px] font-semibold"
+                                  [class]="p.isActive ? 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200' : 'bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300'">
+                              {{ p.isActive ? 'Active' : 'Inactive' }}
+                            </span>
+                          </td>
+                          <td class="px-3 py-2 text-right">
+                            @if (canManagePolicy()) {
+                              <button type="button" class="btn-tertiary btn-sm" (click)="openPolicy(p)">Edit</button>
+                              <button type="button" class="btn-tertiary btn-sm text-red-600!" (click)="removePolicy(p)">Remove</button>
+                            }
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </div>
+          </mat-tab>
+
+          <!-- ------------------------------ Accrual ------------------------------ -->
+          <mat-tab label="Accrual">
+            <div class="flex flex-col gap-4 p-4">
+              <p class="text-sm text-gray-500 dark:text-gray-400">
+                Credits one month of entitlement to everyone the policy covers. A month can only be run once.
+              </p>
+
+              @if (canManagePolicy()) {
+                <div class="flex flex-wrap items-end gap-3 rounded border border-gray-100 p-4 dark:border-gray-800">
+                  <label class="form-field">
+                    <span class="form-label">Month</span>
+                    <select class="form-select w-40" name="accrualMonth" [ngModel]="accrualMonth()" (ngModelChange)="accrualMonth.set($event)">
+                      @for (m of months; track m; let i = $index) {
+                        <option [value]="i + 1">{{ m }}</option>
+                      }
+                    </select>
+                  </label>
+                  <label class="form-field">
+                    <span class="form-label">Year</span>
+                    <input class="form-input w-28" type="number" min="2000" max="2100" name="accrualYear" [ngModel]="accrualYear()" (ngModelChange)="accrualYear.set($event)" />
+                  </label>
+                  <button type="button" class="btn-primary" [disabled]="busy()" (click)="runAccrual()">
+                    <mat-icon>update</mat-icon>
+                    Run Accrual
+                  </button>
+                </div>
+              }
+
+              @if (runs().length === 0) {
+                <p class="py-6 text-center text-sm text-gray-500 dark:text-gray-400">No accrual has been run yet.</p>
+              } @else {
+                <div class="overflow-x-auto">
+                  <table class="w-full text-sm">
+                    <thead class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                      <tr class="border-b border-gray-100 dark:border-gray-800">
+                        <th class="px-3 py-2 text-left">Period</th>
+                        <th class="px-3 py-2 text-right">Employees credited</th>
+                        <th class="px-3 py-2 text-right">Days credited</th>
+                        <th class="px-3 py-2 text-left">Run at</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (r of runs(); track r.id) {
+                        <tr class="border-b border-gray-50 last:border-0 dark:border-gray-800">
+                          <td class="px-3 py-2 font-medium">{{ monthName(r.month) }} {{ r.year }}</td>
+                          <td class="px-3 py-2 text-right tabular-nums">{{ r.employeesCredited }}</td>
+                          <td class="px-3 py-2 text-right tabular-nums">{{ r.daysCredited }}</td>
+                          <td class="px-3 py-2 text-gray-500 dark:text-gray-400">{{ r.runAt | date: 'dd MMM yyyy, HH:mm' }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </div>
+          </mat-tab>
+
+          <!-- --------------------------- Carry-Forward ---------------------------- -->
+          <mat-tab label="Carry-Forward">
+            <div class="flex flex-col gap-4 p-4">
+              <p class="text-sm text-gray-500 dark:text-gray-400">
+                Closes out a year: whatever is still available on each balance carries into next year's opening balance, capped
+                per leave type, and anything past the cap — or belonging to a type that does not carry forward at all — lapses. A
+                year can only be closed once.
+              </p>
+
+              @if (canManagePolicy()) {
+                <div class="flex flex-wrap items-end gap-3 rounded border border-gray-100 p-4 dark:border-gray-800">
+                  <label class="form-field">
+                    <span class="form-label">Close out year</span>
+                    <input class="form-input w-28" type="number" min="2000" max="2100" name="carryForwardYear" [ngModel]="carryForwardYear()" (ngModelChange)="carryForwardYear.set($event)" />
+                  </label>
+                  <button type="button" class="btn-primary" [disabled]="busy()" (click)="runCarryForwardYear()">
+                    <mat-icon>redo</mat-icon>
+                    Close Out Year
+                  </button>
+                </div>
+              }
+
+              @if (carryForwardRuns().length === 0) {
+                <p class="py-6 text-center text-sm text-gray-500 dark:text-gray-400">No year has been closed out yet.</p>
+              } @else {
+                <div class="overflow-x-auto">
+                  <table class="w-full text-sm">
+                    <thead class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                      <tr class="border-b border-gray-100 dark:border-gray-800">
+                        <th class="px-3 py-2 text-left">Year closed</th>
+                        <th class="px-3 py-2 text-right">Employees processed</th>
+                        <th class="px-3 py-2 text-right">Days carried</th>
+                        <th class="px-3 py-2 text-right">Days lapsed</th>
+                        <th class="px-3 py-2 text-left">Run at</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (r of carryForwardRuns(); track r.id) {
+                        <tr class="border-b border-gray-50 last:border-0 dark:border-gray-800">
+                          <td class="px-3 py-2 font-medium">{{ r.fromYear }} &rarr; {{ r.fromYear + 1 }}</td>
+                          <td class="px-3 py-2 text-right tabular-nums">{{ r.employeesProcessed }}</td>
+                          <td class="px-3 py-2 text-right tabular-nums text-green-700 dark:text-green-400">{{ r.daysCarried }}</td>
+                          <td class="px-3 py-2 text-right tabular-nums text-red-600 dark:text-red-400">{{ r.daysLapsed }}</td>
+                          <td class="px-3 py-2 text-gray-500 dark:text-gray-400">{{ r.runAt | date: 'dd MMM yyyy, HH:mm' }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </div>
+          </mat-tab>
+        </mat-tab-group>
+      </div>
+    }
+  }
+</div>

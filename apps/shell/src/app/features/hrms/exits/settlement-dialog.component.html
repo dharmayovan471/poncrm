@@ -1,0 +1,185 @@
+<h2 mat-dialog-title>Full &amp; final — {{ data.employeeName }}</h2>
+
+<mat-dialog-content class="!max-h-[76vh]">
+  @if (errorMessage()) {
+    <div class="mb-4 rounded border-l-4 border-red-500 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-900/20 dark:text-red-200">
+      {{ errorMessage() }}
+    </div>
+  }
+
+  @if (blocked().length > 0) {
+    <div class="mb-4 rounded border-l-4 border-amber-500 bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
+      <div class="font-medium">Clearance is blocked</div>
+      <ul class="mt-1 list-disc pl-5 text-xs">
+        @for (item of blocked(); track item.id) {
+          <li>{{ item.department }} — {{ item.remarks || 'no reason given' }}</li>
+        }
+      </ul>
+      <p class="mt-2 text-xs">The settlement can be worked out, but it cannot be approved until this is resolved.</p>
+    </div>
+  } @else if (pending().length > 0) {
+    <div class="mb-4 rounded border-l-4 border-gray-400 bg-gray-50 p-3 text-xs text-gray-700 dark:bg-gray-800/50 dark:text-gray-300">
+      Still waiting on {{ pending().length }} department(s): {{ pendingNames() }}
+    </div>
+  }
+
+  <div class="grid grid-cols-1 gap-5 lg:grid-cols-[320px_1fr]">
+    <!-- ---- what somebody has to state ---- -->
+    <div class="flex flex-col gap-3">
+      <h3 class="text-sm font-semibold">Figures to enter</h3>
+
+      <label class="form-field">
+        <span class="form-label">Gratuity</span>
+        <input class="form-input" type="number" min="0" step="0.01" name="gratuityAmount" [ngModel]="gratuityAmount()" (ngModelChange)="gratuityAmount.set($event)" />
+        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+          Not computed: the eligibility rule and the formula differ by jurisdiction and by how service is counted.
+        </p>
+      </label>
+
+      <label class="form-field">
+        <span class="form-label">Bonus</span>
+        <input class="form-input" type="number" min="0" step="0.01" name="bonusAmount" [ngModel]="bonusAmount()" (ngModelChange)="bonusAmount.set($event)" />
+      </label>
+
+      <label class="form-field">
+        <span class="form-label">Leave days to encash</span>
+        <input class="form-input" type="number" min="0" step="0.5" name="leaveEncashmentDays" [ngModel]="leaveEncashmentDays()" (ngModelChange)="leaveEncashmentDays.set($event)" />
+        @if (result(); as r) {
+          <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ r.encashableDays }} day(s) available on the ledger.</p>
+        }
+      </label>
+
+      <div class="grid grid-cols-[1fr_110px] gap-2">
+        <label class="form-field">
+          <span class="form-label">Other earning</span>
+          <input class="form-input" name="otherEarningsLabel" placeholder="Label" [ngModel]="otherEarningsLabel()" (ngModelChange)="otherEarningsLabel.set($event)" />
+        </label>
+        <label class="form-field">
+          <span class="form-label">&nbsp;</span>
+          <input class="form-input" type="number" min="0" step="0.01" name="otherEarnings" [ngModel]="otherEarnings()" (ngModelChange)="otherEarnings.set($event)" />
+        </label>
+      </div>
+
+      <div class="grid grid-cols-[1fr_110px] gap-2">
+        <label class="form-field">
+          <span class="form-label">Other deduction</span>
+          <input class="form-input" name="otherDeductionsLabel" placeholder="Label" [ngModel]="otherDeductionsLabel()" (ngModelChange)="otherDeductionsLabel.set($event)" />
+        </label>
+        <label class="form-field">
+          <span class="form-label">&nbsp;</span>
+          <input class="form-input" type="number" min="0" step="0.01" name="otherDeductions" [ngModel]="otherDeductions()" (ngModelChange)="otherDeductions.set($event)" />
+        </label>
+      </div>
+
+      <label class="form-field">
+        <span class="form-label">Remarks</span>
+        <textarea class="form-textarea" rows="2" name="remarks" [ngModel]="remarks()" (ngModelChange)="remarks.set($event)"></textarea>
+      </label>
+
+      <button type="button" class="btn-secondary" (click)="compute()" [disabled]="computing()">
+        @if (computing()) { <mat-spinner diameter="18" /> } @else { <mat-icon>calculate</mat-icon> }
+        Recalculate
+      </button>
+      <p class="text-xs text-gray-500 dark:text-gray-400">
+        Recalculating rebuilds the whole settlement, so a recovery that is no longer owed disappears again. The document number stays the same.
+      </p>
+    </div>
+
+    <!-- ---- the settlement ---- -->
+    <div class="rounded border border-gray-100 dark:border-gray-800">
+      @if (computing() && !result()) {
+        <div class="flex items-center justify-center gap-3 py-16">
+          <mat-spinner diameter="28" />
+          <span class="text-sm">Working it out...</span>
+        </div>
+      } @else if (result(); as r) {
+        <div class="border-b border-gray-100 p-4 dark:border-gray-800">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <div class="font-semibold">{{ r.documentNumber }}</div>
+              <div class="text-xs text-gray-500 dark:text-gray-400">{{ data.employeeCode }} · last worked {{ r.lastWorkingDate }}</div>
+            </div>
+            <span class="rounded-full bg-gray-200 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-700 dark:text-gray-300">
+              {{ r.status }}
+            </span>
+          </div>
+          <dl class="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 text-xs sm:grid-cols-4">
+            <dt class="text-gray-500 dark:text-gray-400">Period</dt>
+            <dd class="tabular-nums">{{ r.periodStart }} → {{ r.periodEnd }}</dd>
+            <dt class="text-gray-500 dark:text-gray-400">Payable days</dt>
+            <dd class="tabular-nums">{{ r.payableDays }} of {{ r.payrollDays }}</dd>
+            <dt class="text-gray-500 dark:text-gray-400">Leave encashed</dt>
+            <dd class="tabular-nums">{{ r.leaveEncashmentDays }} days</dd>
+            <dt class="text-gray-500 dark:text-gray-400">Notice short by</dt>
+            <dd class="tabular-nums">{{ r.noticeShortfallDays }} days</dd>
+          </dl>
+        </div>
+
+        <div class="grid grid-cols-1 divide-y divide-gray-100 md:grid-cols-2 md:divide-x md:divide-y-0 dark:divide-gray-800">
+          <div class="p-4">
+            <h4 class="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Payable</h4>
+            @for (line of earnings(); track line.label) {
+              <div class="flex items-baseline justify-between gap-3 py-1.5 text-sm">
+                <div>
+                  <div>{{ line.label }}</div>
+                  @if (line.calculationNote) {
+                    <div class="text-xs text-gray-500 dark:text-gray-400">{{ line.calculationNote }}</div>
+                  }
+                </div>
+                <span class="font-medium tabular-nums">{{ line.amount | money }}</span>
+              </div>
+            } @empty {
+              <p class="py-2 text-sm text-gray-500 dark:text-gray-400">Nothing payable.</p>
+            }
+            <div class="mt-2 flex items-baseline justify-between border-t border-gray-100 pt-2 text-sm font-semibold dark:border-gray-800">
+              <span>Total</span>
+              <span class="tabular-nums">{{ r.totalEarnings | money }}</span>
+            </div>
+          </div>
+
+          <div class="p-4">
+            <h4 class="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Recovered</h4>
+            @for (line of deductions(); track line.label) {
+              <div class="flex items-baseline justify-between gap-3 py-1.5 text-sm">
+                <div>
+                  <div>{{ line.label }}</div>
+                  @if (line.calculationNote) {
+                    <div class="text-xs text-gray-500 dark:text-gray-400">{{ line.calculationNote }}</div>
+                  }
+                </div>
+                <span class="font-medium tabular-nums">{{ line.amount | money }}</span>
+              </div>
+            } @empty {
+              <p class="py-2 text-sm text-gray-500 dark:text-gray-400">Nothing recovered.</p>
+            }
+            <div class="mt-2 flex items-baseline justify-between border-t border-gray-100 pt-2 text-sm font-semibold dark:border-gray-800">
+              <span>Total</span>
+              <span class="tabular-nums">{{ r.totalDeductions | money }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div
+          class="flex flex-wrap items-baseline justify-between gap-2 border-t p-4"
+          [class]="owesCompany()
+            ? 'border-red-200 bg-red-50 dark:border-red-900/40 dark:bg-red-900/20'
+            : 'border-gray-100 bg-gray-50 dark:border-gray-800 dark:bg-gray-800/50'"
+        >
+          <div>
+            <div class="text-sm font-semibold">{{ owesCompany() ? 'Recoverable from the employee' : 'Net payable' }}</div>
+            @if (owesCompany()) {
+              <div class="text-xs text-red-700 dark:text-red-300">What is recovered outweighs what is owed.</div>
+            }
+          </div>
+          <div class="text-2xl font-bold tabular-nums" [class.text-red-700]="owesCompany()" [class.dark:text-red-300]="owesCompany()">
+            {{ r.netPayable | money }}
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button type="button" class="btn-primary" (click)="done()">Done</button>
+</mat-dialog-actions>

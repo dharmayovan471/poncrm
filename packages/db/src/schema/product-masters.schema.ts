@@ -140,6 +140,12 @@ export const products = pgTable(
     taxGroupId: uuid('tax_group_id').references(() => taxGroups.id),
     hsnSacCode: varchar('hsn_sac_code', { length: 20 }),
     barcode: varchar('barcode', { length: 50 }),
+    /**
+     * Manufacturer Part Number — the maker's own catalogue number, distinct
+     * from `productCode`/`sku` (which are this tenant's internal identifiers).
+     * Buyers quote it verbatim, so Lead and Opportunity search match on it.
+     */
+    mpnNumber: varchar('mpn_number', { length: 100 }),
     imageUrl: varchar('image_url', { length: 500 }),
 
     minimumStock: numeric('minimum_stock', { precision: 14, scale: 4 }).default('0').notNull(),
@@ -180,6 +186,8 @@ export const products = pgTable(
     uniqueIndex('products_tenant_product_code_idx').on(table.tenantId, table.productCode),
     uniqueIndex('products_tenant_sku_idx').on(table.tenantId, table.sku),
     index('products_tenant_barcode_idx').on(table.tenantId, table.barcode),
+    /** Lead/Opportunity search matches product requirement lines by their product's MPN. */
+    index('products_tenant_mpn_idx').on(table.tenantId, table.mpnNumber),
     index('products_tenant_category_idx').on(table.tenantId, table.productCategoryId),
     index('products_tenant_name_idx').on(table.tenantId, table.productName),
     index('products_tenant_crm_product_type_idx').on(table.tenantId, table.crmProductTypeId),

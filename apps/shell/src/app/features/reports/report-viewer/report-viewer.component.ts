@@ -13,8 +13,20 @@ import { ToastService } from '../../../core/notifications/toast.service';
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
 import type { Customer, CustomerDivision } from '../../crm/models/customer.models';
 import { CustomerDivisionService, CustomerService } from '../../crm/services/customer.service';
+import { CrmMasterService } from '../../crm/services/crm-master.service';
+import type { CrmMasterRow } from '../../crm/models/crm-master.models';
 import type { LookupRow, Product, Supplier, Warehouse } from '../../purchase/models/purchase.models';
 import { LookupService, ProductService, SupplierService, WarehouseService } from '../../purchase/services/purchase.service';
+import type { Employee } from '../../hrms/models/employee.models';
+import type { LeaveType } from '../../hrms/models/leave.models';
+import type { PayrollRun } from '../../hrms/models/payroll.models';
+import type { Branch } from '../../hrms/models/employee.models';
+import { BranchService } from '../../hrms/services/branch.service';
+import { EmployeeService } from '../../hrms/services/employee.service';
+import { LeaveService } from '../../hrms/services/leave.service';
+import { PayrollService } from '../../hrms/services/payroll.service';
+import { MasterRegistryService } from '../../settings/setup-master/services/master-registry.service';
+import type { MasterRow } from '../../settings/setup-master/models/setup-master.models';
 import { ReportService, type ReportFilters, type ReportRunResult } from '../services/report.service';
 
 type LoadState = 'loading' | 'ready' | 'error';
@@ -41,6 +53,12 @@ export class ReportViewerComponent {
   private readonly lookupService = inject(LookupService);
   private readonly customerService = inject(CustomerService);
   private readonly divisionService = inject(CustomerDivisionService);
+  private readonly masterService = inject(CrmMasterService);
+  private readonly registryService = inject(MasterRegistryService);
+  private readonly employeeService = inject(EmployeeService);
+  private readonly branchService = inject(BranchService);
+  private readonly leaveService = inject(LeaveService);
+  private readonly payrollService = inject(PayrollService);
   private readonly toast = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -61,6 +79,12 @@ export class ReportViewerComponent {
   protected readonly categories = signal<LookupRow[]>([]);
   protected readonly customers = signal<Customer[]>([]);
   protected readonly divisionsForFilter = signal<CustomerDivision[]>([]);
+  protected readonly salesTeams = signal<CrmMasterRow[]>([]);
+  protected readonly hrEmployees = signal<Employee[]>([]);
+  protected readonly departments = signal<MasterRow[]>([]);
+  protected readonly branches = signal<Branch[]>([]);
+  protected readonly leaveTypes = signal<LeaveType[]>([]);
+  protected readonly payrollRuns = signal<PayrollRun[]>([]);
 
   protected readonly filters = signal<ReportFilters>({ page: 1, pageSize: 50 });
 
@@ -83,6 +107,13 @@ export class ReportViewerComponent {
     if (f.divisionId) parts.push(`Division: ${this.divisionsForFilter().find((d) => d.id === f.divisionId)?.divisionName ?? '—'}`);
     if (f.status) parts.push(`Status: ${String(f.status).replace(/_/g, ' ')}`);
     if (f.days) parts.push(`No movement for: ${f.days} days`);
+    if (f.employeeId) parts.push(`Employee: ${this.hrEmployees().find((e) => e.id === f.employeeId)?.employeeCode ?? '—'}`);
+    if (f.departmentId) parts.push(`Department: ${this.departments().find((d) => d.id === f.departmentId)?.name ?? '—'}`);
+    if (f.branchId) parts.push(`Branch: ${this.branches().find((b) => b.id === f.branchId)?.name ?? '—'}`);
+    if (f.leaveTypeId) parts.push(`Leave type: ${this.leaveTypes().find((t) => t.id === f.leaveTypeId)?.name ?? '—'}`);
+    if (f.payrollRunId) parts.push(`Payroll run: ${this.payrollRuns().find((r) => r.id === f.payrollRunId)?.documentNumber ?? '—'}`);
+    if (f.year) parts.push(`Year: ${f.year}`);
+    if (f.month) parts.push(`Month: ${f.month}`);
     if (f.search) parts.push(`Search: "${f.search}"`);
     return parts.length ? parts.join(' · ') : 'No filters applied';
   });
@@ -115,13 +146,25 @@ export class ReportViewerComponent {
       products: this.productService.list({ pageSize: 100 }),
       categories: this.lookupService.list('product-categories', { pageSize: 100 }),
       customers: this.customerService.list({ pageSize: 200 }),
+      salesTeams: this.masterService.list('sales-teams', { pageSize: 100, isActive: true }),
+      hrEmployees: this.employeeService.list({ pageSize: 500 }),
+      departments: this.registryService.list('departments', { pageSize: 200, isActive: true }),
+      branches: this.branchService.list({ pageSize: 200, isActive: true }),
+      leaveTypes: this.leaveService.types(),
+      payrollRuns: this.payrollService.runs(),
     }).subscribe({
-      next: ({ suppliers, warehouses, products, categories, customers }) => {
+      next: ({ suppliers, warehouses, products, categories, customers, salesTeams, hrEmployees, departments, branches, leaveTypes, payrollRuns }) => {
         if (suppliers.success) this.suppliers.set(suppliers.data.items);
         if (warehouses.success) this.warehouses.set(warehouses.data.items);
         if (products.success) this.products.set(products.data.items);
         if (categories.success) this.categories.set(categories.data.items);
         if (customers.success) this.customers.set(customers.data.items);
+        if (salesTeams.success) this.salesTeams.set(salesTeams.data.items);
+        if (hrEmployees.success) this.hrEmployees.set(hrEmployees.data.items);
+        if (departments.success) this.departments.set(departments.data.items);
+        if (branches.success) this.branches.set(branches.data.items);
+        if (leaveTypes.success) this.leaveTypes.set(leaveTypes.data.items);
+        if (payrollRuns.success) this.payrollRuns.set(payrollRuns.data.items);
       },
       // Filter dropdowns are a convenience — the report still runs unfiltered.
       error: () => undefined,

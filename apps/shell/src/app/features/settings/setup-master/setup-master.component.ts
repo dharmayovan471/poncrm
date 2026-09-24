@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { SETUP_MODULES, SETUP_MODULE_LABELS, type SetupModule } from '@pon/shared';
 
@@ -28,6 +28,7 @@ export class SetupMasterComponent {
   private readonly wizard = inject(SetupWizardService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   protected readonly modules = SETUP_MODULES;
   protected readonly moduleLabels = SETUP_MODULE_LABELS;
@@ -44,12 +45,22 @@ export class SetupMasterComponent {
 
   constructor() {
     this.loadProgress();
-    this.wizard.getLastStep().subscribe((res) => {
-      const step = res.success ? res.data.step : null;
-      if (step && (this.modules as readonly string[]).includes(step)) {
-        this.activeModule.set(step as SetupModule);
-      }
-    });
+
+    // A direct link — e.g. the HRMS nav's Holidays/Salary Components entries —
+    // names the module it wants opened; that always wins over resuming
+    // wherever the wizard was last left.
+    const requestedModule = this.route.snapshot.queryParamMap.get('module');
+    const hasRequestedModule = !!requestedModule && (this.modules as readonly string[]).includes(requestedModule);
+    if (hasRequestedModule) {
+      this.activeModule.set(requestedModule as SetupModule);
+    } else {
+      this.wizard.getLastStep().subscribe((res) => {
+        const step = res.success ? res.data.step : null;
+        if (step && (this.modules as readonly string[]).includes(step)) {
+          this.activeModule.set(step as SetupModule);
+        }
+      });
+    }
   }
 
   protected statusFor(module: SetupModule): StepStatus {

@@ -1,0 +1,83 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'Sales' }, { label: 'Invoices' }]" />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Sales Invoices</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">Customer bills, what has been paid, and what is still owed.</p>
+    </div>
+    <button class="btn-primary" type="button" (click)="createInvoice()">
+      <mat-icon>add</mat-icon>
+      New Invoice
+    </button>
+  </div>
+
+  <app-list-filters
+    [filters]="filterDefs()"
+    [values]="filterValues()"
+    searchPlaceholder="Search by invoice number or customer..."
+    (valuesChange)="onFiltersChange($event)"
+  />
+
+  <div class="flex flex-wrap items-center gap-2">
+    <div class="segmented">
+      <button type="button" class="segmented-btn" [class.segmented-btn-active]="balanceView() === 'ALL'" (click)="setBalanceView('ALL')">All</button>
+      <button type="button" class="segmented-btn" [class.segmented-btn-active]="balanceView() === 'OUTSTANDING'" (click)="setBalanceView('OUTSTANDING')">Outstanding</button>
+      <button type="button" class="segmented-btn" [class.segmented-btn-active]="balanceView() === 'OVERDUE'" (click)="setBalanceView('OVERDUE')">Overdue</button>
+    </div>
+
+    @if (saleOrderId()) {
+      <button type="button" class="btn-secondary btn-sm" (click)="clearSoFilter()">
+        <mat-icon>filter_alt_off</mat-icon>
+        Showing one order — clear
+      </button>
+    }
+  </div>
+
+  <app-data-table
+    [columns]="columns"
+    [rows]="rows()"
+    [loading]="loading()"
+    [total]="total()"
+    [page]="page()"
+    [pageSize]="pageSize()"
+    [rowClickable]="true"
+    [showToolbar]="true"
+    exportName="sales-invoices"
+    emptyIcon="receipt"
+    [emptyMessage]="emptyMessage()"
+    (pageChange)="onPageChange($event)"
+    (sortChange)="onSortChange($event)"
+    (rowClick)="onRowClick($event)"
+    (refresh)="reload()"
+  >
+    <ng-template appDataTableCell="invoiceNumber" let-row>
+      <span class="font-mono text-xs font-medium text-gray-900 dark:text-gray-100">{{ row.invoiceNumber }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="invoiceDate" let-row><span class="whitespace-nowrap">{{ row.invoiceDate | date: 'dd MMM yyyy' }}</span></ng-template>
+    <ng-template appDataTableCell="invoiceTotal" let-row>
+      <span class="font-medium text-gray-900 dark:text-gray-100">{{ row.invoiceTotal | money }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="paidAmount" let-row><span class="text-gray-500 dark:text-gray-400">{{ row.paidAmount | money }}</span></ng-template>
+    <ng-template appDataTableCell="outstandingAmount" let-row>
+      <span class="font-medium" [class.text-red-700]="+row.outstandingAmount > 0" [class.dark:text-red-400]="+row.outstandingAmount > 0">
+        {{ row.outstandingAmount | money }}
+      </span>
+    </ng-template>
+    <ng-template appDataTableCell="dueDate" let-row>
+      @if (row.dueDate) {
+        <span class="flex items-center gap-1" [class.text-red-700]="isOverdue(row)" [class.dark:text-red-400]="isOverdue(row)">
+          {{ row.dueDate | date: 'dd MMM yyyy' }}
+          @if (isOverdue(row)) {
+            <mat-icon class="text-[16px]" aria-label="Overdue">warning</mat-icon>
+          }
+        </span>
+      } @else {
+        <span class="text-gray-400">—</span>
+      }
+    </ng-template>
+    <ng-template appDataTableCell="status" let-row>
+      <app-status-chip [status]="row.status" variant="sales-invoice-status" />
+    </ng-template>
+  </app-data-table>
+</div>

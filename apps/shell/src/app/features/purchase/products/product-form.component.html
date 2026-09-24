@@ -68,6 +68,11 @@
               <label class="form-label" for="barcode">Barcode</label>
               <input id="barcode" class="form-input" formControlName="barcode" />
             </div>
+            <div>
+              <label class="form-label" for="mpnNumber">MPN no.</label>
+              <input id="mpnNumber" class="form-input" formControlName="mpnNumber" placeholder="Manufacturer part number" />
+              <p class="form-helper">Searchable from Lead and Opportunity, alongside model and description.</p>
+            </div>
             <div class="md:col-span-2">
               <label class="form-label" for="description">Description</label>
               <textarea id="description" class="form-textarea" formControlName="description" rows="2"></textarea>
@@ -110,6 +115,18 @@
                   <option [value]="option.id">{{ option.name }}</option>
                 }
               </select>
+            </div>
+            <div>
+              <label class="form-label" for="modelId">Model</label>
+              <select id="modelId" class="form-select" formControlName="modelId">
+                <option value="">Not set</option>
+                @for (option of models(); track option.id) {
+                  <option [value]="option.id">{{ option.name }}</option>
+                }
+              </select>
+              @if (models().length === 0) {
+                <p class="form-helper">No models yet — create them under Setup &rsaquo; Product Models.</p>
+              }
             </div>
             <div>
               <label class="form-label" for="crmProductTypeId">CRM Product Type</label>

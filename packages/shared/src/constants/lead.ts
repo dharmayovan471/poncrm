@@ -4,10 +4,6 @@ export type LeadStatus = (typeof LEAD_STATUSES)[number];
 export const LEAD_TEMPERATURES = ['HOT', 'WARM', 'COLD'] as const;
 export type LeadTemperature = (typeof LEAD_TEMPERATURES)[number];
 
-/** Fixed, not tenant-customisable — unlike Status/Temperature there is no per-tenant master for this. */
-export const LEAD_PRIORITIES = ['LOW', 'MEDIUM', 'HIGH'] as const;
-export type LeadPriority = (typeof LEAD_PRIORITIES)[number];
-
 export const ACTIVITY_TYPES = ['CALL', 'MEETING', 'EMAIL', 'TASK'] as const;
 export type ActivityType = (typeof ACTIVITY_TYPES)[number];
 

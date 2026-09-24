@@ -12,12 +12,13 @@ import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/bread
 import { confirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import type { Currency, ExchangeRateRow, ResolvedRate } from '../models/currency.models';
 import { CurrencyService, ExchangeRateService } from '../services/currency.service';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
 @Component({
   selector: 'app-currencies',
-  imports: [DatePipe, FormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent],
+  imports: [DatePipe, FormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, AutoCapitalizeDirective],
   templateUrl: './currencies.component.html',
 })
 export class CurrenciesComponent {

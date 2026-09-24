@@ -1,0 +1,267 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb
+    [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'Sales' }, { label: 'Customer Prices' }]"
+  />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Customer Prices</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">
+        A rate agreed with one customer for one product. It overrides whichever price list they are on.
+      </p>
+    </div>
+    <button class="btn-primary" type="button" (click)="startAdd()">
+      <mat-icon>add</mat-icon>
+      Agree a Price
+    </button>
+  </div>
+
+  <!-- Editor -->
+  @if (editing(); as mode) {
+    <form class="theme-card bg-white p-5 dark:bg-gray-900" [formGroup]="form" (ngSubmit)="save()">
+      <h2 class="mb-4 text-base font-semibold text-gray-900 dark:text-gray-100">
+        {{ mode === 'new' ? 'Agree a Price' : 'Amend Agreed Price' }}
+      </h2>
+
+      <div class="grid gap-4 md:grid-cols-3">
+        <label class="flex flex-col gap-1">
+          <span class="form-label">Customer <span class="text-red-500">*</span></span>
+          <select class="form-select" formControlName="customerId">
+            <option value="">Select a customer…</option>
+            @for (customer of customers(); track customer.id) {
+              <option [value]="customer.id">{{ customer.customerName }}</option>
+            }
+          </select>
+          @if (mode !== 'new') {
+            <span class="text-xs text-gray-500 dark:text-gray-400">
+              Fixed — withdraw this price and agree a new one to change it.
+            </span>
+          }
+        </label>
+
+        <label class="flex flex-col gap-1">
+          <span class="form-label">Product <span class="text-red-500">*</span></span>
+          <select class="form-select" formControlName="productId" (change)="onProductChosen($any($event.target).value)">
+            <option value="">Select a product…</option>
+            @for (product of products(); track product.id) {
+              <option [value]="product.id">{{ product.productName }} ({{ product.productCode }})</option>
+            }
+          </select>
+          @if (selectedStandardPrice() !== null) {
+            <span class="text-xs text-gray-500 dark:text-gray-400">
+              Standard price: {{ selectedStandardPrice() }}
+            </span>
+          }
+        </label>
+
+        <label class="flex flex-col gap-1">
+          <span class="form-label">Agreed Rate <span class="text-red-500">*</span></span>
+          <input type="number" class="form-input" formControlName="unitPrice" min="0" step="0.01" />
+        </label>
+
+        <label class="flex flex-col gap-1">
+          <span class="form-label">Applies From Quantity</span>
+          <input type="number" class="form-input" formControlName="minQuantity" min="0" step="1" />
+          <span class="text-xs text-gray-500 dark:text-gray-400">0 for every order, or the quantity this rate starts at.</span>
+        </label>
+
+        <label class="flex flex-col gap-1">
+          <span class="form-label">Valid From</span>
+          <input type="date" class="form-input" formControlName="validFrom" />
+        </label>
+
+        <label class="flex flex-col gap-1">
+          <span class="form-label">Valid To</span>
+          <input type="date" class="form-input" formControlName="validTo" />
+          <span class="text-xs text-gray-500 dark:text-gray-400">Leave empty for no expiry.</span>
+        </label>
+
+        <label class="flex flex-col gap-1 md:col-span-2">
+          <span class="form-label">Reference</span>
+          <input
+            type="text"
+            class="form-input"
+            formControlName="reference"
+            maxlength="150"
+            placeholder="Contract or approval reference"
+          />
+          <span class="text-xs text-gray-500 dark:text-gray-400">Why this rate was agreed — worth recording while it is fresh.</span>
+        </label>
+
+        <label class="flex items-end gap-2 pb-2">
+          <input type="checkbox" class="form-checkbox" formControlName="isActive" />
+          <span class="text-sm">Active</span>
+        </label>
+      </div>
+
+      <div class="mt-5 flex items-center justify-end gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
+        <button class="btn-secondary" type="button" (click)="cancelEdit()">Cancel</button>
+        <button class="btn-primary" type="submit" [disabled]="saving()">
+          @if (saving()) {
+            <mat-spinner diameter="16" />
+          }
+          {{ mode === 'new' ? 'Agree Price' : 'Save Changes' }}
+        </button>
+      </div>
+    </form>
+  }
+
+  <!-- Filters -->
+  <div class="theme-card flex flex-col gap-3 bg-white p-4 dark:bg-gray-900 lg:flex-row lg:items-center lg:justify-between">
+    <label class="form-field-icon w-full lg:w-80">
+      <mat-icon>search</mat-icon>
+      <input
+        type="search"
+        class="form-input"
+        placeholder="Search customer, product or reference..."
+        [value]="searchTerm()"
+        (input)="onSearchInput($any($event.target).value)"
+      />
+    </label>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <select
+        class="form-select form-select-sm w-auto"
+        aria-label="Filter by customer"
+        [value]="customerFilter()"
+        (change)="customerFilter.set($any($event.target).value); onFilterChange()"
+      >
+        <option value="">Customer: All</option>
+        @for (customer of customers(); track customer.id) {
+          <option [value]="customer.id">{{ customer.customerName }}</option>
+        }
+      </select>
+
+      <select
+        class="form-select form-select-sm w-auto"
+        aria-label="Filter by status"
+        [value]="isActive()"
+        (change)="isActive.set($any($event.target).value); onFilterChange()"
+      >
+        <option value="">Status: All</option>
+        <option value="true">Active</option>
+        <option value="false">Inactive</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="theme-card overflow-x-auto bg-white dark:bg-gray-900">
+    <table class="w-full text-sm">
+      <thead>
+        <tr class="border-b border-gray-100 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:text-gray-400">
+          <th class="px-4 py-2 font-medium">Customer</th>
+          <th class="px-4 py-2 font-medium">Product</th>
+          <th class="px-4 py-2 font-medium">From Qty</th>
+          <th class="px-4 py-2 text-right font-medium">Agreed Rate</th>
+          <th class="px-4 py-2 text-right font-medium">vs Standard</th>
+          <th class="px-4 py-2 font-medium">Validity</th>
+          <th class="px-4 py-2 font-medium">Reference</th>
+          <th class="px-4 py-2"></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.id) {
+          <tr class="border-b border-gray-100 hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800/50">
+            <td class="px-4 py-2">
+              <div class="font-medium text-gray-900 dark:text-gray-100">{{ row.customerName }}</div>
+              <div class="font-mono text-xs text-gray-500 dark:text-gray-400">{{ row.customerCode }}</div>
+            </td>
+            <td class="px-4 py-2">
+              <div class="text-gray-900 dark:text-gray-100">{{ row.productName }}</div>
+              <div class="font-mono text-xs text-gray-500 dark:text-gray-400">
+                {{ row.productCode }}
+                @if (row.mpnNumber) {
+                  · MPN {{ row.mpnNumber }}
+                }
+              </div>
+            </td>
+            <td class="px-4 py-2 tabular-nums">
+              @if (+row.minQuantity > 0) {
+                {{ qtyLabel(row.minQuantity) }}+
+              } @else {
+                <span class="text-gray-500 dark:text-gray-400">Any</span>
+              }
+            </td>
+            <td class="px-4 py-2 text-right font-medium tabular-nums">{{ row.unitPrice }}</td>
+            <td class="px-4 py-2 text-right tabular-nums">
+              <!-- Null check, not truthiness: 0% means "agreed at standard", which is
+                   a different fact from "no standard price to compare with". -->
+              @if (varianceFromStandard(row) !== null) {
+                <span
+                  [class]="
+                    varianceFromStandard(row)! < 0
+                      ? 'text-red-600 dark:text-red-400'
+                      : varianceFromStandard(row)! > 0
+                        ? 'text-green-700 dark:text-green-400'
+                        : 'text-gray-500 dark:text-gray-400'
+                  "
+                  [matTooltip]="'Standard selling price: ' + row.standardSellingPrice"
+                >
+                  {{ varianceFromStandard(row)! > 0 ? '+' : '' }}{{ varianceFromStandard(row) }}%
+                </span>
+              } @else {
+                <span class="text-gray-400" matTooltip="This product has no standard selling price to compare with">—</span>
+              }
+            </td>
+            <td class="px-4 py-2">
+              <span class="text-xs text-gray-600 dark:text-gray-400">{{ validityLabel(row) }}</span>
+              @if (isExpired(row)) {
+                <span class="ml-1 rounded bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-400">
+                  Expired
+                </span>
+              }
+            </td>
+            <td class="px-4 py-2">
+              <span class="text-xs text-gray-600 dark:text-gray-400">{{ row.reference || '—' }}</span>
+            </td>
+            <td class="px-4 py-2">
+              <div class="flex items-center justify-end gap-1">
+                @if (!row.isActive) {
+                  <span class="mr-1 rounded bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-400">
+                    Inactive
+                  </span>
+                }
+                <button
+                  type="button"
+                  class="flex h-7 w-7 items-center justify-center rounded text-gray-400 hover:bg-gray-100 hover:text-accent dark:hover:bg-gray-800"
+                  matTooltip="Amend this price"
+                  aria-label="Amend this price"
+                  (click)="startEdit(row)"
+                >
+                  <mat-icon class="text-[16px]">edit</mat-icon>
+                </button>
+                <button
+                  type="button"
+                  class="flex h-7 w-7 items-center justify-center rounded text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-gray-800 dark:hover:text-red-400"
+                  matTooltip="Withdraw this price"
+                  aria-label="Withdraw this price"
+                  (click)="withdraw(row)"
+                >
+                  <mat-icon class="text-[16px]">delete</mat-icon>
+                </button>
+              </div>
+            </td>
+          </tr>
+        }
+
+        @if (!rows().length && !loading()) {
+          <tr>
+            <td colspan="8" class="px-4 py-10 text-center">
+              <mat-icon class="text-gray-300 dark:text-gray-600">handshake</mat-icon>
+              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                No customer-specific prices. Everyone is on their price list rate.
+              </p>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    @if (loading()) {
+      <div class="flex justify-center border-t border-gray-100 p-4 dark:border-gray-800">
+        <mat-spinner diameter="24" />
+      </div>
+    }
+  </div>
+</div>

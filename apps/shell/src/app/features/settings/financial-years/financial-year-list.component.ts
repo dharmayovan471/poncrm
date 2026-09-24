@@ -17,13 +17,14 @@ import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/bread
 import { confirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import type { FinancialYear } from '../models/financial-year.models';
 import { FinancialYearService } from '../services/financial-year.service';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
 /** Financial Year Master — one page, inline add/edit form + table (mirrors the CRM masters pattern for a small admin list). */
 @Component({
   selector: 'app-financial-year-list',
-  imports: [DatePipe, ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent],
+  imports: [DatePipe, ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, AutoCapitalizeDirective],
   templateUrl: './financial-year-list.component.html',
 })
 export class FinancialYearListComponent {

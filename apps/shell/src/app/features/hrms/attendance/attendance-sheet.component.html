@@ -1,0 +1,209 @@
+<div class="flex flex-col gap-5">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'HRMS', route: '/hrms/dashboard' }, { label: 'Attendance' }]" />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Attendance</h1>
+      <p class="text-page-subtitle">The register payroll reads. A blank day is not an absence &mdash; it is a day nobody has marked.</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <a class="btn-secondary" routerLink="/hrms/shifts">
+        <mat-icon>schedule</mat-icon>
+        Shifts
+      </a>
+      @if (canRoster() && !activeLock()) {
+        <button type="button" class="btn-secondary" (click)="generateRoster()" [disabled]="busy()">
+          <mat-icon>calendar_month</mat-icon>
+          Generate Month
+        </button>
+      }
+      @if (canLock()) {
+        @if (activeLock()) {
+          <button type="button" class="btn-secondary" (click)="unlockMonth()" [disabled]="busy()">
+            <mat-icon>lock_open</mat-icon>
+            Reopen Month
+          </button>
+        } @else {
+          <button type="button" class="btn-primary" (click)="lockMonth()" [disabled]="busy()">
+            <mat-icon>lock</mat-icon>
+            Lock Month
+          </button>
+        }
+      }
+    </div>
+  </div>
+
+  <!-- Month selector -->
+  <div class="theme-card flex flex-wrap items-center justify-between gap-3 bg-white p-3 dark:bg-gray-900">
+    <div class="flex items-center gap-2">
+      <button type="button" class="btn-tertiary btn-sm" (click)="shiftMonth(-1)" aria-label="Previous month">
+        <mat-icon>chevron_left</mat-icon>
+      </button>
+      <span class="min-w-40 text-center text-section-heading">{{ monthLabel() }}</span>
+      <button type="button" class="btn-tertiary btn-sm" (click)="shiftMonth(1)" aria-label="Next month">
+        <mat-icon>chevron_right</mat-icon>
+      </button>
+      <input class="form-input-sm ml-2 w-40" type="month" [ngModel]="month()" (ngModelChange)="setMonth($event)" name="month" />
+    </div>
+
+    @if (activeLock(); as lock) {
+      <div class="flex items-center gap-2 rounded bg-amber-50 px-3 py-1.5 text-sm text-amber-900 dark:bg-amber-900/20 dark:text-amber-100">
+        <mat-icon class="!h-5 !w-5 !text-[20px]">lock</mat-icon>
+        <span>Locked. Changes need a correction request.</span>
+      </div>
+    }
+  </div>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading the register...</span>
+      </div>
+    }
+
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn-secondary" (click)="load()">Retry</button>
+      </div>
+    }
+
+    @case ('ready') {
+      @if (employees().length === 0) {
+        <div class="theme-card flex flex-col items-center gap-3 bg-white p-12 text-center dark:bg-gray-900">
+          <mat-icon class="!h-10 !w-10 !text-[40px] text-gray-300 dark:text-gray-600">event_busy</mat-icon>
+          <div>
+            <div class="text-section-heading">Nothing recorded for {{ monthLabel() }}</div>
+            <p class="text-sm text-gray-500 dark:text-gray-400">
+              Generate the month to lay out every employee's days, with weekly offs and holidays already filled in.
+            </p>
+          </div>
+          @if (canRoster()) {
+            <button type="button" class="btn-primary" (click)="generateRoster()" [disabled]="busy()">
+              <mat-icon>calendar_month</mat-icon>
+              Generate {{ monthLabel() }}
+            </button>
+          }
+        </div>
+      } @else {
+        <!-- Summary -->
+        <div class="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
+          <div class="theme-card bg-white p-3 dark:bg-gray-900">
+            <div class="text-xs text-gray-500 dark:text-gray-400">Employees</div>
+            <div class="text-xl font-bold tabular-nums">{{ totals().headcount }}</div>
+          </div>
+          <div class="theme-card bg-white p-3 dark:bg-gray-900">
+            <div class="text-xs text-gray-500 dark:text-gray-400">Present</div>
+            <div class="text-xl font-bold tabular-nums text-green-700 dark:text-green-400">{{ totals().present }}</div>
+          </div>
+          <div class="theme-card bg-white p-3 dark:bg-gray-900">
+            <div class="text-xs text-gray-500 dark:text-gray-400">Half days</div>
+            <div class="text-xl font-bold tabular-nums text-amber-700 dark:text-amber-300">{{ totals().halfDays }}</div>
+          </div>
+          <div class="theme-card bg-white p-3 dark:bg-gray-900">
+            <div class="text-xs text-gray-500 dark:text-gray-400">Absent</div>
+            <div class="text-xl font-bold tabular-nums text-red-600 dark:text-red-400">{{ totals().absent }}</div>
+          </div>
+          <div class="theme-card bg-white p-3 dark:bg-gray-900">
+            <div class="text-xs text-gray-500 dark:text-gray-400">On leave</div>
+            <div class="text-xl font-bold tabular-nums text-blue-700 dark:text-blue-300">{{ totals().onLeave }}</div>
+          </div>
+          <div class="theme-card bg-white p-3 dark:bg-gray-900">
+            <div class="text-xs text-gray-500 dark:text-gray-400">Payable days</div>
+            <div class="text-xl font-bold tabular-nums">{{ totals().payableDays }}</div>
+          </div>
+          <div class="theme-card bg-white p-3 dark:bg-gray-900">
+            <div class="text-xs text-gray-500 dark:text-gray-400">Overtime</div>
+            <div class="text-xl font-bold tabular-nums">{{ totals().overtimeHours }}h</div>
+          </div>
+        </div>
+
+        @if (totals().notMarked > 0) {
+          <div class="theme-card border-l-4 border-amber-500 bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-900/20 dark:text-amber-100">
+            <strong>{{ totals().notMarked }} day(s) not marked.</strong>
+            They pay nothing as they stand. Mark them before locking the month, or lock deliberately and accept that they are zero.
+          </div>
+        }
+
+        <!-- The grid -->
+        <div class="theme-card bg-white p-0 dark:bg-gray-900">
+          <div class="attendance-scroll overflow-x-auto">
+            <table class="attendance-grid w-full border-collapse text-sm">
+              <thead>
+                <tr>
+                  <th class="sticky-col bg-gray-50 px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+                    Employee
+                  </th>
+                  @for (date of dates(); track date) {
+                    <th
+                      class="w-9 px-0 py-1 text-center text-[11px] font-semibold"
+                      [class]="isWeekend(date) ? 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400' : 'bg-gray-50 text-gray-600 dark:bg-gray-800/60 dark:text-gray-300'"
+                    >
+                      <span class="block leading-tight">{{ dayNumber(date) }}</span>
+                      <span class="block text-[9px] font-normal opacity-70">{{ weekdayLetter(date) }}</span>
+                    </th>
+                  }
+                  <th class="bg-gray-50 px-3 py-2 text-right text-[11px] font-semibold uppercase tracking-wide text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+                    Days
+                  </th>
+                  <th class="bg-gray-50 px-3 py-2 text-right text-[11px] font-semibold uppercase tracking-wide text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+                    OT
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (employee of employees(); track employee.employeeId) {
+                  <tr class="border-t border-gray-100 dark:border-gray-800">
+                    <td class="sticky-col bg-white px-3 py-1.5 dark:bg-gray-900">
+                      <div class="whitespace-nowrap font-medium">{{ employee.name }}</div>
+                      <div class="text-[11px] text-gray-500 dark:text-gray-400">{{ employee.employeeCode }}</div>
+                    </td>
+                    @for (date of dates(); track date) {
+                      <td class="p-0.5 text-center">
+                        <button
+                          type="button"
+                          class="attendance-cell"
+                          [class]="cellClass(cell(employee, date))"
+                          [class.cursor-default]="!canMark()"
+                          [attr.aria-label]="cellTitle(employee, date)"
+                          [title]="cellTitle(employee, date)"
+                          [disabled]="!canMark()"
+                          (click)="openDay(employee, date)"
+                        >
+                          {{ cellText(cell(employee, date)) }}
+                          @if (cell(employee, date)?.isLocked) {
+                            <span class="attendance-lock" aria-hidden="true"></span>
+                          }
+                        </button>
+                      </td>
+                    }
+                    <td class="px-3 py-1.5 text-right font-semibold tabular-nums">{{ employee.payableDays }}</td>
+                    <td class="px-3 py-1.5 text-right tabular-nums text-gray-600 dark:text-gray-300">
+                      {{ employee.overtimeMinutes > 0 ? (employee.overtimeMinutes / 60 | number: '1.0-1') + 'h' : '—' }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Legend -->
+        <div class="flex flex-wrap items-center gap-3 text-xs text-gray-600 dark:text-gray-300">
+          @for (s of legend; track s) {
+            <span class="flex items-center gap-1.5">
+              <span class="attendance-swatch" [class]="cellClass({ status: s, id: '', payableDays: '0', checkIn: null, checkOut: null, lateMinutes: 0, overtimeMinutes: 0, isLocked: false })">
+                {{ statusCode[s] }}
+              </span>
+              {{ statusLabel[s] }}
+            </span>
+          }
+        </div>
+      }
+    }
+  }
+</div>

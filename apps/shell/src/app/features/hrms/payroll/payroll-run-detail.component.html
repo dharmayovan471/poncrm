@@ -1,0 +1,257 @@
+@switch (state()) {
+  @case ('loading') {
+    <div class="flex items-center justify-center gap-3 py-20">
+      <mat-spinner diameter="32" />
+      <span>Loading the run...</span>
+    </div>
+  }
+
+  @case ('error') {
+    <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+      <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+        <mat-icon>error_outline</mat-icon>
+        <span>{{ errorMessage() }}</span>
+      </div>
+      <button type="button" class="btn-secondary" (click)="load()">Retry</button>
+    </div>
+  }
+
+  @case ('ready') {
+    @if (run(); as r) {
+      <div class="flex flex-col gap-5">
+        <app-breadcrumb
+          [items]="[
+            { label: 'Dashboard', route: '/dashboard' },
+            { label: 'HRMS', route: '/hrms/dashboard' },
+            { label: 'Payroll', route: '/hrms/payroll' },
+            { label: r.documentNumber }
+          ]"
+        />
+
+        <!-- Header and the actions the current status allows -->
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="text-page-title">{{ r.documentNumber }}</h1>
+              <span class="rounded px-2 py-0.5 text-[11px] font-semibold" [class]="statusClass(r.status)">
+                {{ r.status.replace('_', ' ') }}
+              </span>
+            </div>
+            <p class="text-page-subtitle">
+              {{ periodLabel() }} &middot; {{ r.periodStart }} to {{ r.periodEnd }}
+              @if (r.lopBasis) { &middot; day rate on {{ r.lopBasis.replace('_', ' ') | lowercase }} }
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            @if (canProcess() && canRecalculate()) {
+              <button type="button" class="btn-secondary" [disabled]="busy()" (click)="calculate()">
+                @if (busy()) { <mat-spinner diameter="18" /> }
+                <mat-icon>calculate</mat-icon>
+                {{ isCalculated() ? 'Recalculate' : 'Calculate' }}
+              </button>
+            }
+            @if (canApprove() && status() === 'CALCULATED') {
+              <button type="button" class="btn-primary" [disabled]="busy() || !canBeApproved()" (click)="approve()">
+                <mat-icon>check_circle</mat-icon>
+                Approve
+              </button>
+            }
+            @if (canApprove() && status() === 'APPROVED' && !allPayslipsPublished()) {
+              <button type="button" class="btn-secondary" [disabled]="busy()" (click)="reopen()">
+                <mat-icon>lock_open</mat-icon>
+                Reopen
+              </button>
+            }
+            @if (canApprove() && status() === 'APPROVED' && !allPayslipsPublished()) {
+              <button type="button" class="btn-secondary" [disabled]="busy()" (click)="publish()">
+                <mat-icon>publish</mat-icon>
+                Publish Payslips
+              </button>
+            }
+            @if (canPay() && status() === 'APPROVED') {
+              <button type="button" class="btn-primary" [disabled]="busy()" (click)="markPaid()">
+                <mat-icon>paid</mat-icon>
+                Mark Paid
+              </button>
+            }
+            @if (canProcess() && status() !== 'PAID' && status() !== 'CANCELLED') {
+              <button type="button" class="btn-destructive" [disabled]="busy()" (click)="cancel()">Cancel Run</button>
+            }
+          </div>
+        </div>
+
+        <!-- Totals -->
+        <div class="grid grid-cols-2 gap-3 md:grid-cols-5">
+          <div class="theme-card bg-white p-4 dark:bg-gray-900">
+            <div class="text-xs text-gray-500 dark:text-gray-400">Employees</div>
+            <div class="text-xl font-bold tabular-nums">{{ r.employeeCount }}</div>
+          </div>
+          <div class="theme-card bg-white p-4 dark:bg-gray-900">
+            <div class="text-xs text-gray-500 dark:text-gray-400">Gross earnings</div>
+            <div class="text-xl font-bold tabular-nums">{{ r.grossEarnings | money }}</div>
+          </div>
+          <div class="theme-card bg-white p-4 dark:bg-gray-900">
+            <div class="text-xs text-gray-500 dark:text-gray-400">Deductions</div>
+            <div class="text-xl font-bold tabular-nums text-red-600 dark:text-red-400">{{ r.totalDeductions | money }}</div>
+          </div>
+          <div class="theme-card bg-white p-4 dark:bg-gray-900">
+            <div class="text-xs text-gray-500 dark:text-gray-400">Employer cost</div>
+            <div class="text-xl font-bold tabular-nums">{{ r.employerContributions | money }}</div>
+          </div>
+          <div class="theme-card bg-white p-4 dark:bg-gray-900">
+            <div class="text-xs text-gray-500 dark:text-gray-400">Net payable</div>
+            <div class="text-xl font-bold tabular-nums text-green-700 dark:text-green-400">{{ r.netPayable | money }}</div>
+          </div>
+        </div>
+
+        <!-- Validation -->
+        @if (!isCalculated()) {
+          <div class="theme-card border-l-4 border-blue-500 bg-blue-50 p-4 text-sm text-blue-800 dark:bg-blue-900/20 dark:text-blue-200">
+            This run has not been calculated yet. Calculating works out every payslip and reports anything that would stop the run
+            being approved &mdash; it changes nothing that cannot be recalculated.
+          </div>
+        } @else if (errors().length > 0) {
+          <div class="theme-card border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+            <div class="mb-2 flex items-center gap-2 font-semibold text-red-700 dark:text-red-300">
+              <mat-icon>error_outline</mat-icon>
+              {{ errors().length }} issue{{ errors().length === 1 ? '' : 's' }} must be resolved before this run can be approved
+            </div>
+            <ul class="ml-6 list-disc text-sm text-gray-700 dark:text-gray-200">
+              @for (issue of errors(); track issue.code + (issue.employeeId ?? '')) {
+                <li class="py-0.5">{{ issueLabel(issue) }}</li>
+              }
+            </ul>
+            <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">
+              Fix these where they live &mdash; the register, the salary structures, or the statutory rates &mdash; then recalculate.
+            </p>
+          </div>
+        } @else {
+          <div class="theme-card border-l-4 border-green-500 bg-white p-4 text-sm dark:bg-gray-900">
+            <div class="flex items-center gap-2 font-semibold text-green-700 dark:text-green-400">
+              <mat-icon>check_circle</mat-icon>
+              Nothing is blocking approval
+            </div>
+          </div>
+        }
+
+        @if (warnings().length > 0) {
+          <div class="theme-card border-l-4 border-amber-500 bg-white p-4 dark:bg-gray-900">
+            <div class="mb-2 flex items-center gap-2 font-semibold text-amber-700 dark:text-amber-300">
+              <mat-icon>info</mat-icon>
+              {{ warnings().length }} thing{{ warnings().length === 1 ? '' : 's' }} to be aware of
+            </div>
+            <ul class="ml-6 list-disc text-sm text-gray-700 dark:text-gray-200">
+              @for (issue of warnings(); track issue.code + (issue.employeeId ?? '')) {
+                <li class="py-0.5">{{ issueLabel(issue) }}</li>
+              }
+            </ul>
+            <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">
+              These do not stop the run. They are judgements for whoever approves it.
+            </p>
+          </div>
+        }
+
+        <!-- Payslips -->
+        @if (r.payslips.length > 0) {
+          <div class="theme-card bg-white p-0 dark:bg-gray-900">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 p-4 dark:border-gray-800">
+              <div>
+                <h2 class="text-section-heading">Payslips</h2>
+                <p class="text-xs text-gray-500 dark:text-gray-400">
+                  @if (canViewPayslip()) { Open one to see every line and how each figure was worked out. }
+                  @else { You do not have permission to open individual payslips. }
+                </p>
+              </div>
+              @if (withoutBank() > 0) {
+                <span class="rounded bg-amber-100 px-2 py-1 text-[11px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+                  {{ withoutBank() }} without a bank account
+                </span>
+              }
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm">
+                <thead class="bg-gray-50 text-[11px] font-semibold uppercase tracking-wide text-gray-600 dark:bg-gray-800/60 dark:text-gray-300">
+                  <tr>
+                    <th class="px-4 py-2 text-left">Payslip</th>
+                    <th class="px-4 py-2 text-left">Employee</th>
+                    <th class="px-4 py-2 text-right">Payable days</th>
+                    <th class="px-4 py-2 text-right">LOP</th>
+                    <th class="px-4 py-2 text-right">Overtime</th>
+                    <th class="px-4 py-2 text-right">Gross</th>
+                    <th class="px-4 py-2 text-right">Deductions</th>
+                    <th class="px-4 py-2 text-right">Net pay</th>
+                    <th class="px-4 py-2 text-left">Bank</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (slip of r.payslips; track slip.id) {
+                    <tr
+                      class="border-t border-gray-100 dark:border-gray-800"
+                      [class.cursor-pointer]="canViewPayslip()"
+                      [class.hover:bg-gray-50]="canViewPayslip()"
+                      [class.dark:hover:bg-gray-800/50]="canViewPayslip()"
+                      (click)="openPayslip(slip)"
+                    >
+                      <td class="whitespace-nowrap px-4 py-2 font-medium">
+                        {{ slip.documentNumber ?? '—' }}
+                        @if (slip.isPublished) {
+                          <span class="ml-1 text-[10px] font-normal text-teal-700 dark:text-teal-300">published</span>
+                        }
+                      </td>
+                      <td class="px-4 py-2">
+                        <div class="whitespace-nowrap">{{ slip.employeeName }}</div>
+                        <div class="text-[11px] text-gray-500 dark:text-gray-400">
+                          {{ slip.employeeCode }}@if (slip.designation) { &middot; {{ slip.designation }} }
+                        </div>
+                      </td>
+                      <td class="px-4 py-2 text-right tabular-nums">{{ slip.payableDays }} / {{ slip.payrollDays }}</td>
+                      <td class="px-4 py-2 text-right tabular-nums" [class.text-red-600]="+slip.lopDays > 0">
+                        {{ +slip.lopDays > 0 ? slip.lopDays : '—' }}
+                      </td>
+                      <td class="px-4 py-2 text-right tabular-nums text-gray-500 dark:text-gray-400">{{ minutesLabel(slip.overtimeMinutes) }}</td>
+                      <td class="px-4 py-2 text-right tabular-nums">{{ slip.grossEarnings | money }}</td>
+                      <td class="px-4 py-2 text-right tabular-nums text-red-600 dark:text-red-400">{{ slip.totalDeductions | money }}</td>
+                      <td class="px-4 py-2 text-right font-semibold tabular-nums">{{ slip.netPay | money }}</td>
+                      <td class="whitespace-nowrap px-4 py-2 text-[11px] text-gray-500 dark:text-gray-400">
+                        @if (slip.bankAccountNumber) {
+                          {{ slip.bankIfsc }}
+                        } @else {
+                          <span class="text-amber-700 dark:text-amber-300">none on record</span>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
+
+        @if (r.approvedAt || r.paidAt) {
+          <div class="theme-card bg-white p-4 text-sm dark:bg-gray-900">
+            <h3 class="text-section-heading">History</h3>
+            <dl class="mt-2 grid grid-cols-1 gap-2 md:grid-cols-3">
+              <div>
+                <dt class="text-xs text-gray-500 dark:text-gray-400">Calculated</dt>
+                <dd>{{ r.calculatedAt ? (r.calculatedAt | date: 'dd MMM yyyy, HH:mm') : '—' }}</dd>
+              </div>
+              <div>
+                <dt class="text-xs text-gray-500 dark:text-gray-400">Approved</dt>
+                <dd>{{ r.approvedAt ? (r.approvedAt | date: 'dd MMM yyyy, HH:mm') : '—' }}</dd>
+              </div>
+              <div>
+                <dt class="text-xs text-gray-500 dark:text-gray-400">Paid</dt>
+                <dd>{{ r.paidAt ? (r.paidAt | date: 'dd MMM yyyy, HH:mm') : '—' }}</dd>
+              </div>
+            </dl>
+            @if (r.remarks) {
+              <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">Remarks: {{ r.remarks }}</p>
+            }
+          </div>
+        }
+      </div>
+    }
+  }
+}

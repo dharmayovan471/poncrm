@@ -11,6 +11,7 @@ import { ToastService } from '../../../core/notifications/toast.service';
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
 import type { StockCount, StockCountItem } from '../models/stock-count.models';
 import { StockCountService } from '../services/stock-count.service';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
@@ -25,7 +26,7 @@ const STATUS_CLASS: Record<string, string> = {
 
 @Component({
   selector: 'app-stock-count-detail',
-  imports: [DatePipe, FormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent],
+  imports: [DatePipe, FormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, AutoCapitalizeDirective],
   templateUrl: './stock-count-detail.component.html',
 })
 export class StockCountDetailComponent {

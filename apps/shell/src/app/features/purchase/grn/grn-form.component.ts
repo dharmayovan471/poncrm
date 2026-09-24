@@ -13,6 +13,7 @@ import { applyZodErrors, fieldError, zodValidate } from '../../../core/validatio
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
 import type { Product, PurchaseOrderListRow, ReceivableLine, Warehouse } from '../models/purchase.models';
 import { GrnService, ProductService, PurchaseOrderService, WarehouseService } from '../services/purchase.service';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 type LoadState = 'selecting-po' | 'loading' | 'ready' | 'error';
 
@@ -20,7 +21,7 @@ const round = (value: number) => Math.round(value * 100) / 100;
 
 @Component({
   selector: 'app-grn-form',
-  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent],
+  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, AutoCapitalizeDirective],
   templateUrl: './grn-form.component.html',
 })
 export class GrnFormComponent {

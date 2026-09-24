@@ -1,0 +1,190 @@
+<h2 mat-dialog-title>{{ data.shift ? 'Edit Shift' : 'New Shift' }}</h2>
+
+<mat-dialog-content class="!max-h-[72vh]">
+  @if (errorMessage()) {
+    <div class="mb-4 rounded border-l-4 border-red-500 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-900/20 dark:text-red-200">
+      {{ errorMessage() }}
+    </div>
+  }
+
+  @if (data.shift) {
+    <div class="mb-4 rounded border-l-4 border-blue-500 bg-blue-50 p-3 text-sm text-blue-800 dark:bg-blue-900/20 dark:text-blue-200">
+      Changes apply to days marked from now on. Attendance already recorded keeps the timings it was judged against.
+    </div>
+  }
+
+  <div class="flex flex-col gap-5">
+    <!-- Identity -->
+    <section class="flex flex-col gap-3">
+      <h3 class="text-section-heading">Shift</h3>
+      <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <label class="form-field">
+          <span class="form-label">Code <span class="form-required">*</span></span>
+          <input class="form-input" type="text" name="code" placeholder="GEN" [ngModel]="code()" (ngModelChange)="code.set($event)" />
+        </label>
+        <label class="form-field md:col-span-2">
+          <span class="form-label">Name <span class="form-required">*</span></span>
+          <input class="form-input" type="text" name="name" placeholder="General Shift" [ngModel]="name()" (ngModelChange)="name.set($event)" />
+        </label>
+      </div>
+      <label class="form-field">
+        <span class="form-label">Description</span>
+        <input class="form-input" type="text" name="description" [ngModel]="description()" (ngModelChange)="description.set($event)" />
+      </label>
+    </section>
+
+    <!-- Timings -->
+    <section class="flex flex-col gap-3">
+      <h3 class="text-section-heading">Timings</h3>
+      <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <label class="form-field">
+          <span class="form-label">Starts <span class="form-required">*</span></span>
+          <input class="form-input" type="time" name="startTime" [ngModel]="startTime()" (ngModelChange)="startTime.set($event)" />
+        </label>
+        <label class="form-field">
+          <span class="form-label">Ends <span class="form-required">*</span></span>
+          <input class="form-input" type="time" name="endTime" [ngModel]="endTime()" (ngModelChange)="endTime.set($event)" />
+          @if (crossesMidnight()) {
+            <span class="form-helper">Runs past midnight &mdash; ends the next day.</span>
+          }
+        </label>
+        <label class="form-field">
+          <span class="form-label">Unpaid break (minutes)</span>
+          <input class="form-input" type="number" min="0" name="breakMinutes" [ngModel]="breakMinutes()" (ngModelChange)="breakMinutes.set($event)" />
+        </label>
+      </div>
+      <p class="text-xs text-gray-500 dark:text-gray-400">
+        Scheduled working time: <strong>{{ hours(scheduledMinutes()) }}</strong> per day, break excluded.
+      </p>
+    </section>
+
+    <!-- What counts as a day -->
+    <section class="flex flex-col gap-3">
+      <h3 class="text-section-heading">What counts as a day</h3>
+      <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <label class="form-field">
+          <span class="form-label">Full day at or above (minutes)</span>
+          <input class="form-input" type="number" min="1" name="fullDayMinutes" [ngModel]="fullDayMinutes()" (ngModelChange)="fullDayMinutes.set($event)" />
+          <span class="form-helper">{{ hours(fullDayMinutes()) }} worked</span>
+        </label>
+        <label class="form-field">
+          <span class="form-label">Half day at or above (minutes)</span>
+          <input class="form-input" type="number" min="1" name="halfDayMinutes" [ngModel]="halfDayMinutes()" (ngModelChange)="halfDayMinutes.set($event)" />
+          <span class="form-helper">{{ hours(halfDayMinutes()) }} worked &mdash; below this the day does not pay</span>
+        </label>
+      </div>
+      @if (halfDayMinutes() >= fullDayMinutes()) {
+        <p class="form-error-text">The half-day threshold must be below the full-day threshold.</p>
+      }
+      @if (thresholdWarning(); as warning) {
+        <div class="rounded border-l-4 border-amber-500 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-900/20 dark:text-amber-100">
+          {{ warning }}
+        </div>
+      }
+    </section>
+
+    <!-- Tolerances -->
+    <section class="flex flex-col gap-3">
+      <h3 class="text-section-heading">Tolerances</h3>
+      <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <label class="form-field">
+          <span class="form-label">Late grace (minutes)</span>
+          <input class="form-input" type="number" min="0" name="graceLateMinutes" [ngModel]="graceLateMinutes()" (ngModelChange)="graceLateMinutes.set($event)" />
+        </label>
+        <label class="form-field">
+          <span class="form-label">Early-exit grace (minutes)</span>
+          <input class="form-input" type="number" min="0" name="graceEarlyMinutes" [ngModel]="graceEarlyMinutes()" (ngModelChange)="graceEarlyMinutes.set($event)" />
+        </label>
+        <label class="form-field">
+          <span class="form-label">Overtime only past (minutes)</span>
+          <input class="form-input" type="number" min="0" name="overtimeAfterMinutes" [ngModel]="overtimeAfterMinutes()" (ngModelChange)="overtimeAfterMinutes.set($event)" />
+          <span class="form-helper">Beyond the shift end, before overtime starts counting</span>
+        </label>
+      </div>
+    </section>
+
+    <!-- Weekly offs -->
+    <section class="flex flex-col gap-3">
+      <h3 class="text-section-heading">Weekly offs</h3>
+      <div class="flex flex-wrap gap-2">
+        @for (day of weekdays; track day.value) {
+          <button
+            type="button"
+            class="rounded border px-3 py-1.5 text-sm font-medium transition-colors"
+            [class]="
+              weeklyOffDays().includes(day.value)
+                ? 'border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-200'
+                : 'border-gray-200 text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800'
+            "
+            [attr.aria-pressed]="weeklyOffDays().includes(day.value)"
+            (click)="toggleWeeklyOff(day.value)"
+          >
+            {{ day.label }}
+          </button>
+        }
+      </div>
+
+      <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <label class="form-field">
+          <span class="form-label">Alternate off day</span>
+          <select class="form-select" name="alternateOffDay" [ngModel]="alternateOffDay()" (ngModelChange)="setAlternateOffDay($event)">
+            <option [ngValue]="null">None</option>
+            @for (day of weekdays; track day.value) {
+              <option [ngValue]="day.value">{{ day.label }}</option>
+            }
+          </select>
+          <span class="form-helper">For a six-day week where some Saturdays are off</span>
+        </label>
+
+        @if (alternateOffDay() !== null) {
+          <div class="form-field">
+            <span class="form-label">Off on which occurrences</span>
+            <div class="flex flex-wrap gap-2">
+              @for (week of occurrences; track week) {
+                <button
+                  type="button"
+                  class="rounded border px-3 py-1.5 text-sm font-medium transition-colors"
+                  [class]="
+                    alternateOffWeeks().includes(week)
+                      ? 'border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-200'
+                      : 'border-gray-200 text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800'
+                  "
+                  [attr.aria-pressed]="alternateOffWeeks().includes(week)"
+                  (click)="toggleOccurrence(week)"
+                >
+                  {{ week }}{{ week === 1 ? 'st' : week === 2 ? 'nd' : week === 3 ? 'rd' : 'th' }}
+                </button>
+              }
+            </div>
+            @if (alternateOffWeeks().length === 0) {
+              <span class="form-helper">Pick at least one, or set the alternate day back to None.</span>
+            }
+          </div>
+        }
+      </div>
+    </section>
+
+    <!-- Status -->
+    <section class="flex flex-wrap gap-6">
+      <label class="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="isDefault" [ngModel]="isDefault()" (ngModelChange)="isDefault.set($event)" />
+        <span>
+          Default shift
+          <span class="block text-xs text-gray-500 dark:text-gray-400">Used for employees with no shift assigned</span>
+        </span>
+      </label>
+      <label class="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="isActive" [ngModel]="isActive()" (ngModelChange)="isActive.set($event)" />
+        <span>Active</span>
+      </label>
+    </section>
+  </div>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button type="button" class="btn-tertiary" (click)="cancel()" [disabled]="saving()">Cancel</button>
+  <button type="button" class="btn-primary" (click)="save()" [disabled]="!valid() || saving()">
+    @if (saving()) { <mat-spinner diameter="18" /> }
+    {{ data.shift ? 'Save Shift' : 'Create Shift' }}
+  </button>
+</mat-dialog-actions>

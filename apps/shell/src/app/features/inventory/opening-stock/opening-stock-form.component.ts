@@ -16,6 +16,7 @@ import { confirmDialog } from '../../../shared/components/confirm-dialog/confirm
 import type { Product, Warehouse } from '../../purchase/models/purchase.models';
 import { ProductService, WarehouseService } from '../../purchase/services/purchase.service';
 import { OpeningStockService } from '../services/stock-operations.service';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
@@ -23,7 +24,7 @@ const round = (value: number) => Math.round(value * 100) / 100;
 
 @Component({
   selector: 'app-opening-stock-form',
-  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent],
+  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, AutoCapitalizeDirective],
   templateUrl: './opening-stock-form.component.html',
 })
 export class OpeningStockFormComponent {

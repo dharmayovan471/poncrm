@@ -23,8 +23,57 @@ export const saleOrderItemSchema = z.object({
 });
 export type SaleOrderItemInput = z.infer<typeof saleOrderItemSchema>;
 
+/** A Bill-To / Ship-To block as printed on the order. */
+export const partyBlockSchema = z.object({
+  name: z.string().min(1, 'Party name is required').max(255),
+  address: z.string().max(1000).default(''),
+  gstNumber: z.string().max(20).optional(),
+  pocName: z.string().max(150).optional(),
+  contactNumber: z.string().max(30).optional(),
+  email: z.string().max(255).optional(),
+});
+export type PartyBlockInput = z.infer<typeof partyBlockSchema>;
+
+/**
+ * The contractual/commercial fields that appear on a printed sale order but
+ * drive no calculation — customer PO references, compliance flags, schedule
+ * wording. Shared by create and update so the two cannot drift.
+ */
+const saleOrderDocumentFields = {
+  billToParty: partyBlockSchema.optional(),
+  shipToParty: partyBlockSchema.optional(),
+  customerPoNumber: z.string().max(100).optional(),
+  customerPoDate: z.string().optional(),
+  enquiryNumber: z.string().max(100).optional(),
+  enquiryDate: z.string().optional(),
+  amendmentReference: z.string().max(100).optional(),
+  deliveryTypeId: z.string().uuid().optional(),
+  poScheduleDate: z.string().max(200).optional(),
+  commitmentDate: z.string().optional(),
+  deliveryTerm: z.string().max(200).optional(),
+  pbgPsdRequired: z.boolean().default(false),
+  ldApplicable: z.boolean().default(false),
+  rmClearanceRequired: z.boolean().default(false),
+  pdiRequired: z.boolean().default(false),
+  faiRequired: z.boolean().default(false),
+  warrantyTerms: z.string().max(200).optional(),
+  drawingApprovalDate: z.string().optional(),
+  swoNumber: z.string().max(100).optional(),
+  swoScheduleDate: z.string().optional(),
+  pwoNumber: z.string().max(100).optional(),
+  pwoScheduleDate: z.string().optional(),
+  dapNumber: z.string().max(100).optional(),
+  /** Freight as a percent of the goods subtotal; the server derives the amount into `shippingCharge`. */
+  freightPercent: z.number().min(0).max(100).optional(),
+  freightTaxPercent: z.number().min(0).max(100).optional(),
+  proformaInvoiceNumber: z.string().max(100).optional(),
+  proformaInvoiceDate: z.string().optional(),
+  checkedBy: z.string().uuid().optional(),
+};
+
 export const createSaleOrderSchema = z
   .object({
+    ...saleOrderDocumentFields,
     orderDate: z.string().min(1, 'Order date is required'),
     expectedDeliveryDate: z.string().optional(),
     customerId: z.string().uuid('Select a customer'),
@@ -32,6 +81,14 @@ export const createSaleOrderSchema = z
     contactId: z.string().uuid().optional(),
     sourceQuotationId: z.string().uuid().optional(),
     sourceOpportunityId: z.string().uuid().optional(),
+    /**
+     * Every enquiry this order fulfils. Several separate enquiries from one
+     * customer are routinely shipped together, and the single
+     * `sourceOpportunityId` above cannot express that — it is kept in step
+     * with the first entry here. All of them must belong to the order's own
+     * customer, which the server enforces.
+     */
+    sourceOpportunityIds: z.array(z.string().uuid()).max(50, 'Too many enquiries linked to one order').optional(),
     /** Setup-Master classification only — optional. */
     orderTypeId: z.string().uuid().optional(),
     salesTeamId: z.string().uuid().optional(),
@@ -55,6 +112,12 @@ export const createSaleOrderSchema = z
 export type CreateSaleOrderInput = z.infer<typeof createSaleOrderSchema>;
 
 export const updateSaleOrderSchema = z.object({
+  ...saleOrderDocumentFields,
+  pbgPsdRequired: z.boolean().optional(),
+  ldApplicable: z.boolean().optional(),
+  rmClearanceRequired: z.boolean().optional(),
+  pdiRequired: z.boolean().optional(),
+  faiRequired: z.boolean().optional(),
   orderDate: z.string().min(1).optional(),
   expectedDeliveryDate: z.string().optional(),
   customerId: z.string().uuid().optional(),
@@ -88,24 +151,12 @@ export const cancelSaleOrderSchema = z.object({
 });
 export type CancelSaleOrderInput = z.infer<typeof cancelSaleOrderSchema>;
 
-export const dispatchSaleOrderItemSchema = z.object({
-  saleOrderItemId: z.string().uuid(),
-  dispatchQuantity: z.number().min(0, 'Dispatch quantity cannot be negative'),
-  /** Required only when the source warehouse has bin tracking enabled — otherwise the pick task carries no bin at all. */
-  binId: z.string().uuid().optional(),
-});
-
-export const dispatchSaleOrderSchema = z.object({
-  dispatchDate: z.string().min(1, 'Dispatch date is required'),
-  items: z.array(dispatchSaleOrderItemSchema).min(1, 'Nothing to dispatch'),
-});
-export type DispatchSaleOrderInput = z.infer<typeof dispatchSaleOrderSchema>;
-
 export const saleOrderListQuerySchema = z.object({
   search: z.string().max(255).optional(),
   status: z.enum(SALE_ORDER_STATUSES).optional(),
   customerId: z.string().uuid().optional(),
   warehouseId: z.string().uuid().optional(),
+  sourceOpportunityId: z.string().uuid().optional(),
   dateFrom: z.string().optional(),
   dateTo: z.string().optional(),
   page: z.coerce.number().int().positive().default(1),

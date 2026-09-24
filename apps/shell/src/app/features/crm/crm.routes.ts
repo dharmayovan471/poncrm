@@ -116,10 +116,12 @@ export const CRM_ROUTES: Routes = [
   },
   // 'new' and ':id/edit' precede ':id' so the detail route does not swallow them.
   {
+    // The multi-step create page, mirroring the Lead wizard's own capture.
+    // Edit keeps the simpler single-page form below, exactly as Lead does.
     path: 'opportunities/new',
     canActivate: [permissionGuard],
     data: { permission: PERMISSIONS.OPPORTUNITY_CREATE },
-    loadComponent: () => import('./opportunities/opportunity-form.component').then((m) => m.OpportunityFormComponent),
+    loadComponent: () => import('./opportunities/opportunity-form-page.component').then((m) => m.OpportunityFormPageComponent),
   },
   {
     path: 'opportunities/:id/edit',

@@ -12,15 +12,18 @@ import { applyZodErrors, fieldError, zodValidate } from '../../../../core/valida
 import { confirmDialog } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import type { LeadDocument } from '../../models/lead.models';
 import { LeadDocumentService } from '../../services/lead-document.service';
+import { AutoCapitalizeDirective } from '../../../../shared/directives/auto-capitalize.directive';
 
 /** Documents tab: metadata-only file list (fileName + fileUrl, no upload) + delete. */
 @Component({
   selector: 'app-documents-tab',
-  imports: [DatePipe, ReactiveFormsModule, MatIconModule, MatProgressSpinnerModule],
+  imports: [DatePipe, ReactiveFormsModule, MatIconModule, MatProgressSpinnerModule, AutoCapitalizeDirective],
   templateUrl: './documents-tab.component.html',
 })
 export class DocumentsTabComponent implements OnChanges {
-  @Input({ required: true }) leadId = '';
+  @Input() leadId = '';
+  /** Pass exactly one of `leadId` / `opportunityId` — this tab serves both. */
+  @Input() opportunityId = '';
 
   private readonly documentService = inject(LeadDocumentService);
   private readonly toast = inject(ToastService);
@@ -37,7 +40,7 @@ export class DocumentsTabComponent implements OnChanges {
   });
 
   ngOnChanges(): void {
-    if (this.leadId) {
+    if (this.leadId || this.opportunityId) {
       this.load();
     }
   }
@@ -59,7 +62,10 @@ export class DocumentsTabComponent implements OnChanges {
     applyZodErrors(this.form, undefined);
     this.saving.set(true);
 
-    this.documentService.create(this.leadId, validation.data).subscribe({
+    const create$ = this.leadId
+      ? this.documentService.create(this.leadId, validation.data)
+      : this.documentService.createForOpportunity(this.opportunityId, validation.data);
+    create$.subscribe({
       next: (res) => {
         this.saving.set(false);
         if (res.success) {
@@ -93,7 +99,10 @@ export class DocumentsTabComponent implements OnChanges {
     }).subscribe((confirmed) => {
       if (!confirmed) return;
 
-      this.documentService.delete(this.leadId, doc.id).subscribe({
+      const delete$ = this.leadId
+        ? this.documentService.delete(this.leadId, doc.id)
+        : this.documentService.deleteForOpportunity(this.opportunityId, doc.id);
+      delete$.subscribe({
         next: (res) => {
           if (res.success) {
             this.toast.success('Document removed.');
@@ -109,7 +118,8 @@ export class DocumentsTabComponent implements OnChanges {
 
   private load(): void {
     this.loading.set(true);
-    this.documentService.list(this.leadId).subscribe({
+    const list$ = this.leadId ? this.documentService.list(this.leadId) : this.documentService.listForOpportunity(this.opportunityId);
+    list$.subscribe({
       next: (res) => {
         this.loading.set(false);
         if (res.success) {

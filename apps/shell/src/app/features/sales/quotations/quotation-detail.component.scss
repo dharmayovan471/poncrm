@@ -1,0 +1,114 @@
+:host {
+  display: block;
+}
+
+/* The A4 document is hidden on screen and revealed only for print — same pattern as purchase/invoices/invoice-detail.component.scss. */
+.doc-copy {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm 12mm 16mm;
+  }
+
+  .screen-only {
+    display: none !important;
+  }
+
+  .doc-copy {
+    display: block;
+    color: #000;
+    background: #fff;
+    font-size: 10pt;
+    line-height: 1.35;
+  }
+
+  /*
+    Tailwind's preflight strips list markers globally, so the numbered
+    STANDARD TERMS list would print as an unnumbered block. Numbering is
+    restored with a counter rather than `list-style` so the separator matches
+    the customer's existing documents ("1 .", "2 .") exactly.
+  */
+  .doc-clauses {
+    counter-reset: clause;
+    list-style: none;
+    padding-left: 0;
+  }
+  .doc-clauses > li {
+    counter-increment: clause;
+    padding-left: 8mm;
+    text-indent: -8mm;
+  }
+  .doc-clauses > li::before {
+    content: counter(clause) ' . ';
+    font-weight: 600;
+  }
+
+  .doc-items thead {
+    display: table-header-group;
+  }
+  .doc-items tr {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  .doc-totals,
+  .doc-signature {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  .doc-page-footer {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    font-size: 8pt;
+    color: #444;
+    border-top: 0.4pt solid #999;
+    padding-top: 2mm;
+    display: flex;
+    justify-content: space-between;
+  }
+  a {
+    text-decoration: none;
+    color: inherit;
+  }
+}
+
+.doc-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.doc-table th,
+.doc-table td {
+  border: 0.4pt solid #666;
+  padding: 1.6mm 2mm;
+  vertical-align: top;
+}
+
+.doc-table th {
+  background: #f1f1f1;
+  font-weight: 600;
+  text-align: left;
+  font-size: 9pt;
+}
+
+.doc-box {
+  border: 0.4pt solid #666;
+  padding: 2.5mm 3mm;
+}
+
+.doc-heading {
+  font-size: 15pt;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

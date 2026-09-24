@@ -1,0 +1,156 @@
+<h2 mat-dialog-title>{{ title }}</h2>
+
+<mat-dialog-content>
+  @if (errorMessage()) {
+    <div class="mb-4 rounded border-l-4 border-red-500 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-900/20 dark:text-red-200">
+      {{ errorMessage() }}
+    </div>
+  }
+
+  <div class="flex flex-col gap-4">
+    <label class="form-field">
+      <span class="form-label">Employee <span class="form-required">*</span></span>
+      <select class="form-select" name="employeeId" [ngModel]="employeeId()" (ngModelChange)="onEmployeeChange($event)">
+        @for (e of data.employees; track e.id) {
+          <option [value]="e.id">{{ employeeName(e) }}</option>
+        }
+      </select>
+    </label>
+
+    @switch (data.kind) {
+      @case ('ON_DUTY') {
+        <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <label class="form-field">
+            <span class="form-label">From <span class="form-required">*</span></span>
+            <input class="form-input" type="date" name="fromDate" [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" />
+          </label>
+          <label class="form-field">
+            <span class="form-label">To <span class="form-required">*</span></span>
+            <input class="form-input" type="date" name="toDate" [min]="fromDate()" [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" />
+          </label>
+        </div>
+
+        @if (isSingleDay()) {
+          <label class="form-field">
+            <span class="form-label">Portion of the day</span>
+            <select class="form-select" name="dayPortion" [ngModel]="dayPortion()" (ngModelChange)="dayPortion.set($event)">
+              @for (p of portions; track p) {
+                <option [value]="p">{{ portionLabel(p) }}</option>
+              }
+            </select>
+            <span class="form-helper">A half day pays half; the other half is graded by the register as usual.</span>
+          </label>
+        } @else {
+          <p class="text-xs text-gray-500 dark:text-gray-400">
+            A date range is always full days. Weekly offs and holidays inside the range are skipped.
+          </p>
+        }
+
+        <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <label class="form-field">
+            <span class="form-label">Purpose</span>
+            <select class="form-select" name="purpose" [ngModel]="purpose()" (ngModelChange)="purpose.set($event)">
+              @for (p of purposes; track p) {
+                <option [value]="p">{{ purposeLabel(p) }}</option>
+              }
+            </select>
+          </label>
+          <label class="form-field">
+            <span class="form-label">Location</span>
+            <input class="form-input" type="text" name="location" placeholder="e.g. Chennai" [ngModel]="location()" (ngModelChange)="location.set($event)" />
+          </label>
+        </div>
+      }
+
+      @case ('PERMISSION') {
+        <label class="form-field">
+          <span class="form-label">Date <span class="form-required">*</span></span>
+          <input class="form-input" type="date" name="permissionDate" [ngModel]="permissionDate()" (ngModelChange)="onPermissionDateChange($event)" />
+        </label>
+
+        <div class="grid grid-cols-2 gap-3">
+          <label class="form-field">
+            <span class="form-label">From <span class="form-required">*</span></span>
+            <input class="form-input" type="time" name="fromTime" [ngModel]="fromTime()" (ngModelChange)="fromTime.set($event)" />
+          </label>
+          <label class="form-field">
+            <span class="form-label">To <span class="form-required">*</span></span>
+            <input class="form-input" type="time" name="toTime" [ngModel]="toTime()" (ngModelChange)="toTime.set($event)" />
+          </label>
+        </div>
+
+        @if (permissionMinutes() > 0) {
+          <p class="text-sm">
+            <strong>{{ permissionMinutes() }} minutes</strong> away from the shift.
+          </p>
+        } @else {
+          <p class="form-error-text">The end time must be after the start time.</p>
+        }
+
+        @if (usage(); as u) {
+          <div class="rounded bg-gray-50 p-3 text-xs text-gray-600 dark:bg-gray-800/50 dark:text-gray-300">
+            This month: <strong>{{ u.used }} of {{ u.maxPerMonth || '∞' }}</strong> permissions used,
+            <strong>{{ u.minutesUsed }} of {{ u.maxMinutesPerMonth || '∞' }}</strong> minutes.
+            A single request may run to {{ u.maxMinutesPerRequest || '∞' }} minutes.
+          </div>
+        }
+        @if (permissionWarning(); as warning) {
+          <div class="rounded border-l-4 border-amber-500 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-900/20 dark:text-amber-100">
+            {{ warning }}
+          </div>
+        }
+      }
+
+      @case ('OVERTIME') {
+        <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <label class="form-field">
+            <span class="form-label">Date <span class="form-required">*</span></span>
+            <input class="form-input" type="date" name="overtimeDate" [ngModel]="overtimeDate()" (ngModelChange)="overtimeDate.set($event)" />
+          </label>
+          <label class="form-field">
+            <span class="form-label">Minutes claimed <span class="form-required">*</span></span>
+            <input class="form-input" type="number" min="1" step="15" name="claimedMinutes" [ngModel]="claimedMinutes()" (ngModelChange)="claimedMinutes.set($event)" />
+          </label>
+        </div>
+
+        <label class="form-field">
+          <span class="form-label">Overtime type <span class="form-required">*</span></span>
+          @if (data.overtimeTypes.length === 0) {
+            <div class="rounded border-l-4 border-amber-500 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-900/20 dark:text-amber-100">
+              No overtime types have been set up yet. Add one on the Overtime Rates tab so claims have a rate to be paid at.
+            </div>
+          } @else {
+            <select class="form-select" name="overtimeTypeId" [ngModel]="overtimeTypeId()" (ngModelChange)="overtimeTypeId.set($event)">
+              @for (t of data.overtimeTypes; track t.id) {
+                <option [value]="t.id">
+                  {{ t.name }}
+                  @if (t.calculationBasis === 'MULTIPLIER_OF_HOURLY') { (×{{ t.multiplier }}) } @else { (flat {{ t.flatRatePerHour }}/hr) }
+                </option>
+              }
+            </select>
+          }
+        </label>
+
+        <p class="text-xs text-gray-500 dark:text-gray-400">
+          The minutes the register measured for that day are attached to the claim automatically, so the approver can see any difference.
+        </p>
+      }
+    }
+
+    <label class="form-field">
+      <span class="form-label">
+        Reason
+        @if (data.kind !== 'OVERTIME') { <span class="form-required">*</span> }
+      </span>
+      <textarea class="form-textarea" rows="3" name="reason" [ngModel]="reason()" (ngModelChange)="reason.set($event)"></textarea>
+    </label>
+  </div>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button type="button" class="btn-tertiary" (click)="cancel()" [disabled]="saving()">Cancel</button>
+  <button type="button" class="btn-primary" (click)="save()" [disabled]="!valid() || saving()">
+    @if (saving()) { <mat-spinner diameter="18" /> }
+    Submit Request
+  </button>
+</mat-dialog-actions>

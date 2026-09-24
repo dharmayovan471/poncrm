@@ -352,3 +352,208 @@
 :host-context(.dark-mode) .mega-link-description {
   color: #94a3b8;
 }
+
+/* ========================================================================
+   Mobile drawer (spec §17)
+
+   Below lg the horizontally scrolling pill row is hidden entirely: with the
+   scrollbar suppressed there was no sign that more modules existed, and the
+   mega panels are shaped for a desktop pointer.
+   ======================================================================== */
+
+.nav-burger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 0;
+  border-radius: var(--app-radius, 0.5rem);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+
+  &:hover {
+    background: rgb(255 255 255 / 0.1);
+  }
+}
+
+@media (min-width: 1024px) {
+  .nav-burger {
+    display: none;
+  }
+}
+
+@media (max-width: 1023px) {
+  .nav-row {
+    display: none;
+  }
+}
+
+.nav-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgb(15 23 42 / 0.45);
+}
+
+.nav-drawer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 61;
+  width: min(20rem, 86vw);
+  padding: 0.75rem 0.5rem 2rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #fff;
+  box-shadow: 0 10px 40px -10px rgb(15 23 42 / 0.4);
+  animation: drawer-in 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:host-context(.dark-mode) .nav-drawer {
+  background: #1e293b;
+  color: #e2e8f0;
+}
+
+@keyframes drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-drawer {
+    animation: none;
+  }
+}
+
+.drawer-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.7rem 0.75rem;
+  border: 0;
+  border-radius: var(--app-radius, 0.5rem);
+  background: transparent;
+  color: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+
+  mat-icon {
+    font-size: 1.25rem;
+    height: 1.25rem;
+    width: 1.25rem;
+    flex: none;
+    color: #64748b;
+  }
+
+  &:hover {
+    background: #f1f5f9;
+  }
+}
+
+:host-context(.dark-mode) .drawer-row:hover {
+  background: #334155;
+}
+
+.drawer-row-active {
+  color: var(--app-accent);
+
+  mat-icon {
+    color: var(--app-accent);
+  }
+}
+
+.drawer-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.drawer-caret {
+  transition: transform 0.18s ease;
+}
+
+.drawer-caret-open {
+  transform: rotate(180deg);
+}
+
+.drawer-row-disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.drawer-soon {
+  font-size: 0.625rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+}
+
+.drawer-children {
+  padding: 0.15rem 0 0.5rem 0.5rem;
+  margin-left: 1.35rem;
+  border-left: 1px solid #e2e8f0;
+}
+
+:host-context(.dark-mode) .drawer-children {
+  border-left-color: #334155;
+}
+
+.drawer-group-title {
+  margin: 0.6rem 0 0.2rem 0.65rem;
+  font-size: 0.625rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+}
+
+.drawer-child {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: var(--app-radius, 0.5rem);
+  font-size: 0.875rem;
+  color: inherit;
+  text-decoration: none;
+
+  mat-icon {
+    font-size: 1.05rem;
+    height: 1.05rem;
+    width: 1.05rem;
+    flex: none;
+    color: #94a3b8;
+  }
+
+  &:hover {
+    background: #f1f5f9;
+  }
+}
+
+:host-context(.dark-mode) .drawer-child:hover {
+  background: #334155;
+}
+
+.drawer-child-active {
+  color: var(--app-accent);
+  font-weight: 600;
+
+  mat-icon {
+    color: var(--app-accent);
+  }
+}
+
+.drawer-child-overview {
+  font-weight: 600;
+}

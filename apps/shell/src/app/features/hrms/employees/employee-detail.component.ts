@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -7,8 +7,10 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTabsModule } from '@angular/material/tabs';
 import { ActivatedRoute, Router } from '@angular/router';
+import { PERMISSIONS } from '@pon/shared';
 
 import { extractApiError } from '../../../core/api/api-error.util';
+import { PermissionService } from '../../../core/auth/permission.service';
 import { ToastService } from '../../../core/notifications/toast.service';
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
 import { confirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
@@ -22,13 +24,14 @@ import type {
 } from '../models/employee.models';
 import { EmployeeService } from '../services/employee.service';
 import { EmployeeFormComponent } from './employee-form.component';
+import { SalaryTabComponent } from '../salary/salary-tab.component';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
 @Component({
   selector: 'app-employee-detail',
-  imports: [
-    DatePipe,
+  imports: [DatePipe,
     FormsModule,
     MatButtonModule,
     MatIconModule,
@@ -36,7 +39,7 @@ type LoadState = 'loading' | 'ready' | 'error';
     MatTabsModule,
     BreadcrumbComponent,
     EmployeeFormComponent,
-  ],
+    SalaryTabComponent, AutoCapitalizeDirective],
   templateUrl: './employee-detail.component.html',
 })
 export class EmployeeDetailComponent {
@@ -45,6 +48,7 @@ export class EmployeeDetailComponent {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly dialog = inject(MatDialog);
+  private readonly permissions = inject(PermissionService);
 
   protected readonly id = this.route.snapshot.paramMap.get('id') ?? '';
 
@@ -53,6 +57,14 @@ export class EmployeeDetailComponent {
   protected readonly busy = signal(false);
   protected readonly employee = signal<Employee | null>(null);
   protected readonly selectedTabIndex = signal(0);
+
+  /** Seeing an employee's record is not the same as seeing what they are paid. */
+  protected readonly canViewSalary = computed(() => this.permissions.has(PERMISSIONS.SALARY_VIEW));
+
+  protected readonly employeeName = computed(() => {
+    const e = this.employee();
+    return e ? [e.firstName, e.lastName].filter(Boolean).join(' ') : '';
+  });
 
   protected readonly onboarding = signal<OnboardingProgress | null>(null);
 
@@ -120,15 +132,15 @@ export class EmployeeDetailComponent {
     });
   }
 
-  protected onTabChange(index: number): void {
-    if (index === 1 && !this.bankLoaded()) this.loadBankAccounts();
-    if (index === 2 && !this.documentsLoaded()) this.loadDocuments();
-    if (index === 3 && !this.contactsLoaded()) this.loadEmergencyContacts();
-    if (index === 4 && !this.historyLoaded()) this.loadHistory();
-  }
-
-  protected goToOverviewTab(): void {
-    this.selectedTabIndex.set(0);
+  /**
+   * Keyed on the tab's label rather than its index: the Salary tab only renders
+   * for users who may see pay, so the indices shift from one user to the next.
+   */
+  protected onTabChange(label: string): void {
+    if (label === 'Bank' && !this.bankLoaded()) this.loadBankAccounts();
+    if (label === 'Documents' && !this.documentsLoaded()) this.loadDocuments();
+    if (label === 'Emergency Contacts' && !this.contactsLoaded()) this.loadEmergencyContacts();
+    if (label === 'Timeline' && !this.historyLoaded()) this.loadHistory();
   }
 
   protected onEmployeeSaved(employee: Employee): void {
@@ -295,6 +307,28 @@ export class EmployeeDetailComponent {
       EXPIRING_SOON: 'bg-amber-50 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
       EXPIRED: 'bg-red-50 text-red-700 dark:bg-red-900/40 dark:text-red-300',
     }[status ?? ''] ?? 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300';
+  }
+
+  protected verificationStatusClass(status: string): string {
+    return {
+      VERIFIED: 'bg-green-50 text-green-700 dark:bg-green-900/40 dark:text-green-300',
+      REJECTED: 'bg-red-50 text-red-700 dark:bg-red-900/40 dark:text-red-300',
+      PENDING: 'bg-amber-50 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
+    }[status] ?? 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300';
+  }
+
+  protected verifyDocument(doc: EmployeeDocument, verificationStatus: 'VERIFIED' | 'REJECTED'): void {
+    this.employeeService.verifyDocument(this.id, doc.id, verificationStatus).subscribe({
+      next: (res) => {
+        if (res.success) {
+          this.toast.success(verificationStatus === 'VERIFIED' ? 'Document verified.' : 'Document rejected.');
+          this.loadDocuments();
+        } else {
+          this.toast.error(res.error.message);
+        }
+      },
+      error: (err: unknown) => this.toast.error(extractApiError(err).message),
+    });
   }
 
   protected removeDocument(doc: EmployeeDocument): void {

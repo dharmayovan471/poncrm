@@ -1,5 +1,8 @@
 node_modules/
 dist/
+# Assembled IIS deployment bundle — build output, not source. `dist/` above
+# does not cover it, and it carries the API's node_modules.
+dist-iis/
 build/
 .next/
 .angular/
@@ -9,6 +12,8 @@ release/
 .env
 .env.local
 .env.*.local
+.env.production
+.env.*.production
 
 npm-debug.log*
 

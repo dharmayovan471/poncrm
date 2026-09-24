@@ -36,6 +36,7 @@ export const employeeGenderEnum = pgEnum('employee_gender', ['MALE', 'FEMALE', '
 export const employeeMaritalStatusEnum = pgEnum('employee_marital_status', ['SINGLE', 'MARRIED', 'OTHER']);
 /** IN_PROGRESS until every onboarding step (Personal/Employment/Bank/Documents/Salary) is complete and activateEmployee() is called. */
 export const employeeOnboardingStatusEnum = pgEnum('employee_onboarding_status', ['IN_PROGRESS', 'ACTIVE']);
+export const documentVerificationStatusEnum = pgEnum('employee_document_verification_status', ['PENDING', 'VERIFIED', 'REJECTED']);
 
 /**
  * The core HR employee record — deliberately separate from `users` (a pure
@@ -58,6 +59,8 @@ export const employees = pgTable(
     middleName: varchar('middle_name', { length: 100 }),
     lastName: varchar('last_name', { length: 100 }),
     displayName: varchar('display_name', { length: 200 }),
+    /** Required on several state Shops & Establishments payslip formats (e.g. Tamil Nadu Form-T) — otherwise unused. */
+    fatherName: varchar('father_name', { length: 200 }),
     photoUrl: varchar('photo_url', { length: 1024 }),
     dateOfBirth: date('date_of_birth'),
     gender: employeeGenderEnum('gender'),
@@ -74,6 +77,34 @@ export const employees = pgTable(
     stateId: uuid('state_id').references(() => states.id),
     districtId: uuid('district_id').references(() => districts.id),
     postalCode: varchar('postal_code', { length: 20 }),
+
+    /** Permanent address, kept separate from the current-address block above — `permanentSameAsCurrent` lets the UI collapse the second form when they match instead of duplicating data entry. */
+    permanentSameAsCurrent: boolean('permanent_same_as_current').default(true).notNull(),
+    permanentAddressLine1: varchar('permanent_address_line1', { length: 255 }),
+    permanentCountryId: uuid('permanent_country_id').references(() => countries.id),
+    permanentStateId: uuid('permanent_state_id').references(() => states.id),
+    permanentDistrictId: uuid('permanent_district_id').references(() => districts.id),
+    permanentPostalCode: varchar('permanent_postal_code', { length: 20 }),
+
+    /** Comma-separated day codes (SUN, MON, ...) — the days this employee is not expected to be marked present. Read by attendance/payroll's week-off day count, not by a separate roster table (no shift/roster master exists yet). */
+    weeklyOff: varchar('weekly_off', { length: 50 }),
+
+    /*
+     * Statutory identifiers (spec §35, §38).
+     *
+     * Needed by the payslip and by the PF, ESI and TDS returns. Nullable
+     * because an employee can be hired and paid before their numbers come
+     * through — the payroll run reports a missing one as a warning rather than
+     * refusing to pay anybody.
+     */
+    /** Permanent Account Number, for TDS. */
+    panNumber: varchar('pan_number', { length: 20 }),
+    /** Universal Account Number, for provident fund. */
+    uanNumber: varchar('uan_number', { length: 30 }),
+    /** Insured Person number, for ESI. */
+    esicNumber: varchar('esic_number', { length: 30 }),
+    /** Stored as-is (same precedent as bank account number); masked at the API response layer by default, same pattern as `employeeBankAccounts.accountNumber`. */
+    aadhaarNumber: varchar('aadhaar_number', { length: 20 }),
 
     /* Employment / organization */
     employeeTypeId: uuid('employee_type_id').references(() => employeeTypes.id),
@@ -207,6 +238,9 @@ export const employeeDocuments = pgTable(
     issueDate: date('issue_date'),
     expiryDate: date('expiry_date'),
     uploadedBy: uuid('uploaded_by'),
+    verificationStatus: documentVerificationStatusEnum('verification_status').default('PENDING').notNull(),
+    verifiedBy: uuid('verified_by'),
+    verifiedAt: timestamp('verified_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
   },

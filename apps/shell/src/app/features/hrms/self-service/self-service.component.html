@@ -1,0 +1,427 @@
+<div class="flex flex-col gap-5">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'HRMS', route: '/hrms/dashboard' }, { label: 'My Workspace' }]" />
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading...</span>
+      </div>
+    }
+
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn-secondary" (click)="load()">Retry</button>
+      </div>
+    }
+
+    @case ('ready') {
+      @if (profile(); as me) {
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 class="text-page-title">{{ fullName() }}</h1>
+            <p class="text-page-subtitle">
+              {{ me.employeeCode }}@if (me.designation) { · {{ me.designation }} }@if (me.department) { · {{ me.department }} }
+            </p>
+          </div>
+          @if (shift(); as today) {
+            <div class="rounded border border-gray-100 px-3 py-2 text-right dark:border-gray-800">
+              <div class="text-xs text-gray-500 dark:text-gray-400">Today</div>
+              @if (today.status === 'WEEKLY_OFF') {
+                <div class="text-sm font-medium">Weekly off</div>
+              } @else if (today.status === 'HOLIDAY') {
+                <div class="text-sm font-medium">Holiday</div>
+              } @else {
+                <div class="text-sm font-medium tabular-nums">
+                  {{ today.shiftStartTime || '—' }} – {{ today.shiftEndTime || '—' }}
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        @if (me.exit; as exit) {
+          <div class="theme-card border-l-4 border-amber-500 bg-white p-4 dark:bg-gray-900">
+            <div class="flex items-center gap-2 text-sm font-medium text-amber-800 dark:text-amber-200">
+              <mat-icon>logout</mat-icon>
+              Your exit is being processed
+            </div>
+            <p class="mt-1 text-xs text-gray-600 dark:text-gray-300">
+              Notice given {{ exit.noticeDate | date: 'dd MMM yyyy' }}, last working day {{ exit.lastWorkingDate | date: 'dd MMM yyyy' }}.
+              Your final settlement is shared with you once it has been approved.
+            </p>
+          </div>
+        }
+
+        <div class="grid grid-cols-1 gap-3 md:grid-cols-4">
+          <div class="theme-card bg-white p-3 dark:bg-gray-900">
+            <div class="text-xs text-gray-500 dark:text-gray-400">Leave available</div>
+            <div class="text-xl font-bold tabular-nums">{{ me.leaveSummary.available }}</div>
+          </div>
+          <div class="theme-card bg-white p-3 dark:bg-gray-900">
+            <div class="text-xs text-gray-500 dark:text-gray-400">Leave awaiting a decision</div>
+            <div class="text-xl font-bold tabular-nums">{{ pendingLeave() }}</div>
+          </div>
+          <div class="theme-card bg-white p-3 dark:bg-gray-900">
+            <div class="text-xs text-gray-500 dark:text-gray-400">Last net pay</div>
+            <div class="text-xl font-bold tabular-nums">
+              {{ latestPayslip() ? (latestPayslip()!.netPay | money) : '—' }}
+            </div>
+          </div>
+          <div class="theme-card bg-white p-3 dark:bg-gray-900">
+            <div class="text-xs text-gray-500 dark:text-gray-400">Loan outstanding</div>
+            <div class="text-xl font-bold tabular-nums">{{ money()?.outstanding ?? 0 | money }}</div>
+          </div>
+        </div>
+
+        <div class="theme-card bg-white dark:bg-gray-900">
+          <mat-tab-group animationDuration="0ms">
+            <!-- ------------------------------ Profile ----------------------------- -->
+            <mat-tab label="Profile">
+              <div class="grid grid-cols-1 gap-6 p-4 md:grid-cols-2">
+                <div>
+                  <h3 class="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">You</h3>
+                  <dl class="grid grid-cols-[150px_1fr] gap-y-2 text-sm">
+                    <dt class="text-gray-500 dark:text-gray-400">Employee code</dt>
+                    <dd class="tabular-nums">{{ me.employeeCode }}</dd>
+                    <dt class="text-gray-500 dark:text-gray-400">Date of birth</dt>
+                    <dd>{{ me.dateOfBirth ? (me.dateOfBirth | date: 'dd MMM yyyy') : '—' }}</dd>
+                    <dt class="text-gray-500 dark:text-gray-400">Work email</dt>
+                    <dd class="break-all">{{ me.officialEmail || '—' }}</dd>
+                    <dt class="text-gray-500 dark:text-gray-400">Personal email</dt>
+                    <dd class="break-all">{{ me.personalEmail || '—' }}</dd>
+                    <dt class="text-gray-500 dark:text-gray-400">Mobile</dt>
+                    <dd>{{ me.mobile || '—' }}</dd>
+                  </dl>
+                </div>
+                <div>
+                  <h3 class="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Your role</h3>
+                  <dl class="grid grid-cols-[150px_1fr] gap-y-2 text-sm">
+                    <dt class="text-gray-500 dark:text-gray-400">Designation</dt>
+                    <dd>{{ me.designation || '—' }}</dd>
+                    <dt class="text-gray-500 dark:text-gray-400">Department</dt>
+                    <dd>{{ me.department || '—' }}</dd>
+                    <dt class="text-gray-500 dark:text-gray-400">Grade</dt>
+                    <dd>{{ me.grade || '—' }}</dd>
+                    <dt class="text-gray-500 dark:text-gray-400">Branch</dt>
+                    <dd>{{ me.branch || '—' }}</dd>
+                    <dt class="text-gray-500 dark:text-gray-400">Joined</dt>
+                    <dd>{{ me.joiningDate ? (me.joiningDate | date: 'dd MMM yyyy') : '—' }}</dd>
+                    <dt class="text-gray-500 dark:text-gray-400">Confirmed</dt>
+                    <dd>{{ me.confirmationDate ? (me.confirmationDate | date: 'dd MMM yyyy') : '—' }}</dd>
+                    <dt class="text-gray-500 dark:text-gray-400">Status</dt>
+                    <dd>{{ me.employmentStatus || '—' }}</dd>
+                  </dl>
+                </div>
+              </div>
+              <p class="px-4 pb-4 text-xs text-gray-500 dark:text-gray-400">
+                Something wrong here? These details are maintained by HR — ask them to correct your record.
+              </p>
+            </mat-tab>
+
+            <!-- ---------------------------- Attendance ---------------------------- -->
+            <mat-tab label="Attendance">
+              <div class="flex flex-col gap-4 p-4">
+                <div class="flex flex-wrap items-center gap-2">
+                  <select class="form-select-sm w-36" name="month" [ngModel]="month()" (ngModelChange)="setMonth($event)">
+                    @for (m of months; track m; let i = $index) {
+                      <option [value]="i + 1">{{ m }}</option>
+                    }
+                  </select>
+                  <input
+                    class="form-input-sm w-24"
+                    type="number"
+                    min="2000"
+                    max="2100"
+                    name="year"
+                    [ngModel]="year()"
+                    (ngModelChange)="setYear($event)"
+                  />
+                  @if (attendanceLoading()) { <mat-spinner diameter="18" /> }
+                </div>
+
+                @if (attendance(); as sheet) {
+                  <div class="grid grid-cols-2 gap-3 md:grid-cols-5">
+                    <div class="rounded border border-gray-100 p-3 dark:border-gray-800">
+                      <div class="text-xs text-gray-500 dark:text-gray-400">Payable days</div>
+                      <div class="text-lg font-bold tabular-nums">{{ sheet.summary.payableDays }}</div>
+                    </div>
+                    <div class="rounded border border-gray-100 p-3 dark:border-gray-800">
+                      <div class="text-xs text-gray-500 dark:text-gray-400">Working days</div>
+                      <div class="text-lg font-bold tabular-nums">{{ sheet.summary.workingDays }}</div>
+                    </div>
+                    <div class="rounded border border-gray-100 p-3 dark:border-gray-800">
+                      <div class="text-xs text-gray-500 dark:text-gray-400">Present</div>
+                      <div class="text-lg font-bold tabular-nums">{{ sheet.summary.present }}</div>
+                    </div>
+                    <div class="rounded border border-gray-100 p-3 dark:border-gray-800">
+                      <div class="text-xs text-gray-500 dark:text-gray-400">Absent</div>
+                      <div class="text-lg font-bold tabular-nums">{{ sheet.summary.absent }}</div>
+                    </div>
+                    <div class="rounded border border-gray-100 p-3 dark:border-gray-800">
+                      <div class="text-xs text-gray-500 dark:text-gray-400">Late</div>
+                      <div class="text-lg font-bold tabular-nums">{{ hours(sheet.summary.lateMinutes) }}</div>
+                    </div>
+                  </div>
+
+                  @if (sheet.days.length === 0) {
+                    <p class="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+                      No roster has been generated for this month yet.
+                    </p>
+                  } @else {
+                    <div class="overflow-x-auto">
+                      <table class="w-full text-sm">
+                        <thead class="text-left text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                          <tr class="border-b border-gray-100 dark:border-gray-800">
+                            <th class="py-2 pr-3">Date</th>
+                            <th class="py-2 pr-3">Status</th>
+                            <th class="py-2 pr-3">Shift</th>
+                            <th class="py-2 pr-3">In</th>
+                            <th class="py-2 pr-3">Out</th>
+                            <th class="py-2 pr-3">Worked</th>
+                            <th class="py-2 pr-3 text-right">Payable</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          @for (day of sheet.days; track day.id) {
+                            <tr class="border-b border-gray-50 dark:border-gray-800/50">
+                              <td class="py-1.5 pr-3 tabular-nums">{{ day.attendanceDate | date: 'dd MMM, EEE' }}</td>
+                              <td class="py-1.5 pr-3">
+                                <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [class]="dayClass(day.status)">
+                                  {{ day.status }}
+                                </span>
+                              </td>
+                              <td class="py-1.5 pr-3 tabular-nums text-xs">
+                                @if (day.shiftStartTime) {
+                                  {{ day.shiftStartTime }}–{{ day.shiftEndTime }}
+                                } @else {
+                                  —
+                                }
+                              </td>
+                              <td class="py-1.5 pr-3 tabular-nums text-xs">{{ time(day.checkIn) }}</td>
+                              <td class="py-1.5 pr-3 tabular-nums text-xs">{{ time(day.checkOut) }}</td>
+                              <td class="py-1.5 pr-3 tabular-nums text-xs">{{ hours(day.workedMinutes) }}</td>
+                              <td class="py-1.5 pr-3 text-right tabular-nums">{{ day.payableDays }}</td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                  }
+                }
+              </div>
+            </mat-tab>
+
+            <!-- ------------------------------- Leave ------------------------------ -->
+            <mat-tab>
+              <ng-template mat-tab-label>
+                Leave
+                @if (pendingLeave() > 0) {
+                  <span class="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+                    {{ pendingLeave() }}
+                  </span>
+                }
+              </ng-template>
+
+              <div class="flex flex-col gap-4 p-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <h3 class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                    Your balance for {{ leave()?.year }}
+                  </h3>
+                  <button type="button" class="btn-primary" (click)="applyLeave()">
+                    <mat-icon>event_available</mat-icon>
+                    Apply for Leave
+                  </button>
+                </div>
+
+                @if (liveBalances().length === 0) {
+                  <p class="text-sm text-gray-500 dark:text-gray-400">
+                    No leave has been credited to you for this year yet.
+                  </p>
+                } @else {
+                  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    @for (b of liveBalances(); track b.leaveTypeId) {
+                      <div class="rounded border border-gray-100 p-3 dark:border-gray-800">
+                        <div class="text-xs text-gray-500 dark:text-gray-400">
+                          {{ b.name }}@if (!b.isPaid) { <span class="ml-1">(unpaid)</span> }
+                        </div>
+                        <div class="text-xl font-bold tabular-nums">{{ b.available }}</div>
+                        <div class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                          {{ b.taken }} taken@if (+b.reserved > 0) { · {{ b.reserved }} held }
+                        </div>
+                      </div>
+                    }
+                  </div>
+                }
+
+                <h3 class="mt-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Your requests</h3>
+                @if ((leave()?.requests ?? []).length === 0) {
+                  <p class="py-6 text-center text-sm text-gray-500 dark:text-gray-400">You have not applied for any leave this year.</p>
+                } @else {
+                  <div class="flex flex-col gap-2">
+                    @for (r of leave()!.requests; track r.id) {
+                      <div class="flex flex-wrap items-center gap-3 rounded border border-gray-100 p-3 dark:border-gray-800">
+                        <div class="min-w-[180px] flex-1">
+                          <div class="text-sm font-medium">{{ r.leaveTypeName }}</div>
+                          <div class="text-xs text-gray-500 dark:text-gray-400">{{ r.documentNumber }} · {{ r.reason }}</div>
+                        </div>
+                        <div class="min-w-[170px] text-xs">
+                          <div class="text-gray-500 dark:text-gray-400">Dates</div>
+                          <div class="tabular-nums">
+                            {{ r.fromDate | date: 'dd MMM' }} – {{ r.toDate | date: 'dd MMM yyyy' }}
+                          </div>
+                        </div>
+                        <div class="min-w-[70px] text-xs">
+                          <div class="text-gray-500 dark:text-gray-400">Days</div>
+                          <div class="tabular-nums">{{ r.totalDays }}</div>
+                        </div>
+                        <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [class]="requestClass(r.status)">
+                          {{ r.status }}
+                        </span>
+                        @if (r.status === 'PENDING') {
+                          <button type="button" class="btn-tertiary" (click)="withdrawLeave(r)" [disabled]="busy()">Withdraw</button>
+                        }
+                        @if (r.decisionRemarks) {
+                          <p class="w-full text-xs text-gray-500 dark:text-gray-400">{{ r.decisionRemarks }}</p>
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            </mat-tab>
+
+            <!-- ------------------------------ Payslips ---------------------------- -->
+            <mat-tab label="Payslips">
+              <div class="flex flex-col gap-3 p-4">
+                @if (payslips().length === 0) {
+                  <p class="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+                    No payslips have been issued to you yet. One appears here once a payroll run is published.
+                  </p>
+                } @else {
+                  @for (p of payslips(); track p.id) {
+                    <button
+                      type="button"
+                      class="flex flex-wrap items-center gap-3 rounded border border-gray-100 p-3 text-left hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800/50"
+                      (click)="openPayslip(p)"
+                    >
+                      <div class="min-w-[160px] flex-1">
+                        <div class="font-medium">{{ periodLabel(p) }}</div>
+                        <div class="text-xs text-gray-500 dark:text-gray-400">{{ p.documentNumber }}</div>
+                      </div>
+                      <div class="min-w-[90px] text-xs">
+                        <div class="text-gray-500 dark:text-gray-400">Days</div>
+                        <div class="tabular-nums">{{ p.payableDays }}</div>
+                      </div>
+                      <div class="min-w-[110px] text-xs">
+                        <div class="text-gray-500 dark:text-gray-400">Gross</div>
+                        <div class="tabular-nums">{{ p.grossEarnings | money }}</div>
+                      </div>
+                      <div class="min-w-[110px] text-xs">
+                        <div class="text-gray-500 dark:text-gray-400">Deductions</div>
+                        <div class="tabular-nums">{{ p.totalDeductions | money }}</div>
+                      </div>
+                      <div class="min-w-[120px] text-right">
+                        <div class="text-xs text-gray-500 dark:text-gray-400">Net pay</div>
+                        <div class="font-semibold tabular-nums">{{ p.netPay | money }}</div>
+                      </div>
+                      <mat-icon class="text-gray-400">chevron_right</mat-icon>
+                    </button>
+                  }
+                }
+              </div>
+            </mat-tab>
+
+            <!-- ------------------------- Loans & Claims --------------------------- -->
+            <mat-tab label="Loans &amp; Claims">
+              <div class="flex flex-col gap-5 p-4">
+                <div>
+                  <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Loans &amp; advances</h3>
+                  @if ((money()?.loans ?? []).length === 0) {
+                    <p class="text-sm text-gray-500 dark:text-gray-400">You have no loans or advances on record.</p>
+                  } @else {
+                    <div class="flex flex-col gap-2">
+                      @for (l of money()!.loans; track l.id) {
+                        <div class="flex flex-wrap items-center gap-3 rounded border border-gray-100 p-3 dark:border-gray-800">
+                          <div class="min-w-[160px] flex-1">
+                            <div class="text-sm font-medium">{{ l.kind === 'SALARY_ADVANCE' ? 'Salary advance' : 'Loan' }}</div>
+                            <div class="text-xs text-gray-500 dark:text-gray-400">{{ l.documentNumber }}</div>
+                          </div>
+                          <div class="min-w-[110px] text-xs">
+                            <div class="text-gray-500 dark:text-gray-400">Borrowed</div>
+                            <div class="tabular-nums">{{ l.principalAmount | money }}</div>
+                          </div>
+                          <div class="min-w-[110px] text-xs">
+                            <div class="text-gray-500 dark:text-gray-400">Per month</div>
+                            <div class="tabular-nums">{{ l.emiAmount | money }}</div>
+                          </div>
+                          <div class="min-w-[120px] text-right">
+                            <div class="text-xs text-gray-500 dark:text-gray-400">Still owed</div>
+                            <div class="font-semibold tabular-nums">{{ l.outstandingPrincipal | money }}</div>
+                          </div>
+                          <span class="rounded-full bg-gray-200 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-700 dark:text-gray-300">
+                            {{ l.status }}
+                          </span>
+                        </div>
+                      }
+                    </div>
+                  }
+                </div>
+
+                <div>
+                  <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Expense claims</h3>
+                    <button type="button" class="btn-primary" (click)="raiseClaim()">
+                      <mat-icon>receipt</mat-icon>
+                      New Claim
+                    </button>
+                  </div>
+
+                  @if ((money()?.claims ?? []).length === 0) {
+                    <p class="text-sm text-gray-500 dark:text-gray-400">You have not claimed any expenses.</p>
+                  } @else {
+                    <div class="flex flex-col gap-2">
+                      @for (c of money()!.claims; track c.id) {
+                        <div class="flex flex-wrap items-center gap-3 rounded border border-gray-100 p-3 dark:border-gray-800">
+                          <div class="min-w-[180px] flex-1">
+                            <div class="text-sm font-medium">{{ c.category }}</div>
+                            <div class="text-xs text-gray-500 dark:text-gray-400">{{ c.documentNumber }} · {{ c.description }}</div>
+                          </div>
+                          <div class="min-w-[110px] text-xs">
+                            <div class="text-gray-500 dark:text-gray-400">Spent on</div>
+                            <div class="tabular-nums">{{ c.expenseDate | date: 'dd MMM yyyy' }}</div>
+                          </div>
+                          <div class="min-w-[110px] text-xs">
+                            <div class="text-gray-500 dark:text-gray-400">Claimed</div>
+                            <div class="tabular-nums">{{ c.claimedAmount | money }}</div>
+                          </div>
+                          <div class="min-w-[110px] text-right">
+                            <div class="text-xs text-gray-500 dark:text-gray-400">Allowed</div>
+                            <div class="font-semibold tabular-nums">{{ c.approvedAmount ? (c.approvedAmount | money) : '—' }}</div>
+                          </div>
+                          <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [class]="claimClass(c.status)">
+                            {{ c.status }}
+                          </span>
+                          @if (c.status === 'PENDING') {
+                            <button type="button" class="btn-tertiary" (click)="withdrawClaim(c)" [disabled]="busy()">Withdraw</button>
+                          }
+                          @if (c.decisionRemarks) {
+                            <p class="w-full text-xs text-gray-500 dark:text-gray-400">{{ c.decisionRemarks }}</p>
+                          }
+                        </div>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+            </mat-tab>
+          </mat-tab-group>
+        </div>
+      }
+    }
+  }
+</div>

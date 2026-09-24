@@ -16,8 +16,15 @@
     </div>
   </div>
 
-  <!-- Compact global filter bar -->
+  <!-- Compact global filter bar — the six filters people reach for constantly (spec's own suggestion); everything else lives in Advanced Filters below. -->
   <div class="theme-card flex flex-wrap items-end gap-3 bg-white p-3 dark:bg-gray-900">
+    <div>
+      <label class="form-label" for="dateBasis">Date Based On</label>
+      <select id="dateBasis" class="form-select form-select-sm" [ngModel]="dateBasis()" (ngModelChange)="dateBasis.set($event); onFilterChange()">
+        <option value="CREATED">Create Date</option>
+        <option value="FOLLOW_UP">Follow-up Date</option>
+      </select>
+    </div>
     <div>
       <label class="form-label" for="range">Date Range</label>
       <select id="range" class="form-select form-select-sm" [ngModel]="range()" (ngModelChange)="range.set($event); onFilterChange()">
@@ -28,43 +35,169 @@
     </div>
     @if (range() === 'CUSTOM') {
       <div>
-        <label class="form-label" for="customFrom">From</label>
+        <label class="form-label" for="customFrom">From Date</label>
         <input id="customFrom" type="date" class="form-input form-input-sm" [ngModel]="customFrom()" (ngModelChange)="customFrom.set($event); onFilterChange()" />
       </div>
       <div>
-        <label class="form-label" for="customTo">To</label>
+        <label class="form-label" for="customTo">To Date</label>
         <input id="customTo" type="date" class="form-input form-input-sm" [ngModel]="customTo()" (ngModelChange)="customTo.set($event); onFilterChange()" />
       </div>
     }
-    <div>
-      <label class="form-label" for="salesTeamFilter">Sales Person</label>
-      <select id="salesTeamFilter" class="form-select form-select-sm" [ngModel]="salesTeamId()" (ngModelChange)="salesTeamId.set($event); onFilterChange()">
-        <option value="">All teams</option>
-        @for (t of salesTeams(); track t.id) { <option [value]="t.id">{{ t.name }}</option> }
-      </select>
+    <div class="w-48">
+      <label class="form-label" for="customerTypeFilter">Customer Type</label>
+      <app-multi-select
+        [options]="customerTypeOptions()"
+        [selected]="customerTypeIds()"
+        placeholder="All types"
+        (selectedChange)="customerTypeIds.set($event); onFilterChange()"
+      />
     </div>
-    <div>
-      <label class="form-label" for="ownerFilter">Lead Owner</label>
-      <select id="ownerFilter" class="form-select form-select-sm" [ngModel]="assignedTo()" (ngModelChange)="assignedTo.set($event); onFilterChange()">
-        <option value="">Everyone</option>
-        @for (u of users(); track u.id) { <option [value]="u.id">{{ u.firstName }} {{ u.lastName }}</option> }
-      </select>
+    <div class="w-48">
+      <label class="form-label" for="salesPersonFilter">Sales Person</label>
+      <app-multi-select
+        [options]="userOptions()"
+        [selected]="assignedToIds()"
+        placeholder="Everyone"
+        (selectedChange)="assignedToIds.set($event); onFilterChange()"
+      />
     </div>
-    <div>
-      <label class="form-label" for="sourceFilter">Lead Source</label>
-      <select id="sourceFilter" class="form-select form-select-sm" [ngModel]="leadSourceId()" (ngModelChange)="leadSourceId.set($event); onFilterChange()">
-        <option value="">All sources</option>
-        @for (s of leadSources(); track s.id) { <option [value]="s.id">{{ s.name }}</option> }
-      </select>
-    </div>
-    <div>
-      <label class="form-label" for="industryFilter">Industry</label>
-      <select id="industryFilter" class="form-select form-select-sm" [ngModel]="industryId()" (ngModelChange)="industryId.set($event); onFilterChange()">
-        <option value="">All industries</option>
-        @for (i of industries(); track i.id) { <option [value]="i.id">{{ i.name }}</option> }
-      </select>
+    <label class="form-field-icon w-full sm:w-64" for="commonSearch">
+      <mat-icon>search</mat-icon>
+      <input
+        id="commonSearch"
+        type="search"
+        class="form-input form-input-sm"
+        placeholder="Search company, contact, mobile, email, lead or opportunity no..."
+        [ngModel]="search()"
+        (ngModelChange)="search.set($event)"
+        (keydown.enter)="onFilterChange()"
+        (blur)="onFilterChange()"
+      />
+    </label>
+
+    <div class="ml-auto flex flex-wrap items-center gap-2">
+      <button type="button" class="btn-secondary btn-sm" [attr.aria-expanded]="advancedOpen()" (click)="toggleAdvanced()">
+        <mat-icon>tune</mat-icon>
+        Advanced Filters
+        @if (advancedCount() > 0) {
+          <span class="ml-1 rounded-full bg-[var(--app-accent)] px-1.5 text-[11px] font-semibold text-white">{{ advancedCount() }}</span>
+        }
+      </button>
+      <button type="button" class="btn-tertiary btn-sm" (click)="saveCurrentFilter()">
+        <mat-icon>bookmark_add</mat-icon>
+        Save Filter
+      </button>
     </div>
   </div>
+
+  <!-- Saved views — a name click replays it exactly as captured; × deletes it. -->
+  @if (savedFilters().length > 0) {
+    <div class="flex flex-wrap items-center gap-1.5 px-1">
+      <span class="text-xs text-gray-400 dark:text-gray-500">Saved views:</span>
+      @for (f of savedFilters(); track f.id) {
+        <span class="filter-chip">
+          <button type="button" class="hover:underline" (click)="loadSavedFilter(f)">{{ f.name }}</button>
+          <button type="button" [attr.aria-label]="'Delete ' + f.name" (click)="deleteSavedFilter(f, $event)">
+            <mat-icon class="text-[14px]">close</mat-icon>
+          </button>
+        </span>
+      }
+    </div>
+  }
+
+  <!-- Advanced Filters — collapsed by default; Apply/Reset only affect these, so ticking several boxes costs one request. -->
+  @if (advancedOpen()) {
+    <div class="theme-card flex flex-col gap-3 bg-white p-4 dark:bg-gray-900">
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div>
+          <label class="form-label" for="companyNameFilter">Customer / Company Name</label>
+          <input id="companyNameFilter" type="text" class="form-input" placeholder="Contains..." [ngModel]="companyName()" (ngModelChange)="companyName.set($event)" />
+        </div>
+        <div>
+          <label class="form-label" for="customerStatusFilter">Customer Status</label>
+          <select id="customerStatusFilter" class="form-select" [ngModel]="customerStatus()" (ngModelChange)="customerStatus.set($event)">
+            <option value="">All statuses</option>
+            @for (s of customerStatuses; track s) { <option [value]="s">{{ s }}</option> }
+          </select>
+        </div>
+        <div>
+          <label class="form-label" for="salesTeamFilter">Sales Team</label>
+          <select id="salesTeamFilter" class="form-select" [ngModel]="salesTeamId()" (ngModelChange)="salesTeamId.set($event)">
+            <option value="">All teams</option>
+            @for (t of salesTeams(); track t.id) { <option [value]="t.id">{{ t.name }}</option> }
+          </select>
+        </div>
+        <div>
+          <label class="form-label" for="sourceFilter">Lead Source</label>
+          <select id="sourceFilter" class="form-select" [ngModel]="leadSourceId()" (ngModelChange)="leadSourceId.set($event)">
+            <option value="">All sources</option>
+            @for (s of leadSources(); track s.id) { <option [value]="s.id">{{ s.name }}</option> }
+          </select>
+        </div>
+        <div>
+          <label class="form-label" for="industryFilter">Industry</label>
+          <select id="industryFilter" class="form-select" [ngModel]="industryId()" (ngModelChange)="industryId.set($event)">
+            <option value="">All industries</option>
+            @for (i of industries(); track i.id) { <option [value]="i.id">{{ i.name }}</option> }
+          </select>
+        </div>
+        <div>
+          <label class="form-label" for="productTypeFilter">Product Type</label>
+          <app-multi-select [options]="productTypeOptions()" [selected]="productTypeIds()" placeholder="All product types" (selectedChange)="productTypeIds.set($event)" />
+        </div>
+        <div>
+          <label class="form-label" for="productFilter">Product / Material</label>
+          <select id="productFilter" class="form-select" [ngModel]="productId()" (ngModelChange)="productId.set($event)">
+            <option value="">All products</option>
+            @for (p of products(); track p.id) { <option [value]="p.id">{{ p.productName }}</option> }
+          </select>
+        </div>
+        <div>
+          <label class="form-label" for="requirementStatusFilter">Requirement Status</label>
+          <select id="requirementStatusFilter" class="form-select" [ngModel]="requirementStatus()" (ngModelChange)="requirementStatus.set($event)">
+            <option value="">All</option>
+            @for (s of feasibilityStatuses; track s) { <option [value]="s">{{ s.replace('_', ' ') }}</option> }
+          </select>
+        </div>
+        <div>
+          <label class="form-label" for="followUpStatusFilter">Follow-up Status</label>
+          <select id="followUpStatusFilter" class="form-select" [ngModel]="followUpStatus()" (ngModelChange)="followUpStatus.set($event)">
+            <option value="">All</option>
+            @for (s of followUpStatuses; track s) { <option [value]="s">{{ s }}</option> }
+          </select>
+        </div>
+        <div>
+          <label class="form-label" for="followUpTypeFilter">Follow-up Type</label>
+          <select id="followUpTypeFilter" class="form-select" [ngModel]="followUpType()" (ngModelChange)="followUpType.set($event)">
+            <option value="">All</option>
+            @for (t of followUpTypes; track t) { <option [value]="t">{{ t.replace('_', ' ') }}</option> }
+          </select>
+        </div>
+        <div>
+          <label class="form-label" for="followUpEmployeeFilter">Follow-up Employee</label>
+          <select id="followUpEmployeeFilter" class="form-select" [ngModel]="followUpAssignedTo()" (ngModelChange)="followUpAssignedTo.set($event)">
+            <option value="">Anyone</option>
+            @for (u of users(); track u.id) { <option [value]="u.id">{{ u.firstName }} {{ u.lastName }}</option> }
+          </select>
+        </div>
+        <div>
+          <label class="form-label" for="nextFollowUpDateFilter">Next Follow-up Date</label>
+          <input id="nextFollowUpDateFilter" type="date" class="form-input" [ngModel]="nextFollowUpDate()" (ngModelChange)="nextFollowUpDate.set($event)" />
+        </div>
+        <div class="flex items-end">
+          <label class="flex items-center gap-2 pb-2 text-sm">
+            <input type="checkbox" class="h-4 w-4 accent-[var(--app-accent)]" [ngModel]="overdueFollowUpsOnly()" (ngModelChange)="overdueFollowUpsOnly.set($event)" />
+            Overdue Follow-ups Only
+          </label>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 border-t border-gray-100 pt-3 dark:border-gray-800">
+        <button type="button" class="btn-tertiary" (click)="resetAdvanced()">Reset</button>
+        <button type="button" class="btn-primary" (click)="applyAdvanced()">Apply</button>
+      </div>
+    </div>
+  }
 
   @switch (state()) {
     @case ('loading') {
@@ -165,7 +298,7 @@
           <button type="button" class="theme-card stat-card kpi-card cursor-pointer bg-white text-left dark:bg-gray-900" (click)="goToLeadsByBehaviour('CONVERTED')">
             <span class="flex items-center gap-2">
               <span class="stat-icon bg-green-100 text-green-600 dark:bg-green-900/40 dark:text-green-300"><mat-icon class="!text-[16px]">emoji_events</mat-icon></span>
-              <span class="text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Won</span>
+              <span class="text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Converted</span>
             </span>
             <span class="mt-1.5 block text-xl font-semibold leading-tight tabular-nums text-gray-900 dark:text-gray-100">{{ d.kpis.won.value }}</span>
             <span class="mt-0.5 block text-[11px] font-medium text-green-600 dark:text-green-400">{{ formatCompactCurrency(d.kpis.wonValue) }}</span>
@@ -183,13 +316,38 @@
             </span>
           </button>
 
-          <button type="button" class="theme-card stat-card kpi-card cursor-pointer bg-white text-left dark:bg-gray-900" (click)="goToLeads({})">
+          <button type="button" class="theme-card stat-card kpi-card cursor-pointer bg-white text-left dark:bg-gray-900" (click)="goToLeadsByBehaviour('PIPELINE')">
             <span class="flex items-center gap-2">
               <span class="stat-icon bg-primary/10 text-primary"><mat-icon class="!text-[16px]">trending_up</mat-icon></span>
               <span class="text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Pipeline Value</span>
             </span>
             <span class="mt-1.5 block text-xl font-semibold leading-tight tabular-nums text-gray-900 dark:text-gray-100">{{ formatCompactCurrency(d.kpis.pipelineValue.value) }}</span>
             <span class="mt-0.5 block text-[11px] text-gray-500 dark:text-gray-400">Across active leads</span>
+          </button>
+        </div>
+
+        <!-- ================= CUSTOMER TYPE ================= -->
+        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+          <button type="button" class="theme-card stat-card kpi-card cursor-pointer bg-white text-left dark:bg-gray-900" (click)="goToLeadsByCustomerCategory('NEW_CUSTOMER')">
+            <span class="flex items-center gap-2">
+              <span class="stat-icon bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300"><mat-icon class="!text-[16px]">person_add_alt</mat-icon></span>
+              <span class="text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">New Customer</span>
+            </span>
+            <span class="mt-1.5 block text-xl font-semibold leading-tight tabular-nums text-gray-900 dark:text-gray-100">{{ d.kpis.newCustomer }}</span>
+          </button>
+          <button type="button" class="theme-card stat-card kpi-card cursor-pointer bg-white text-left dark:bg-gray-900" (click)="goToLeadsByCustomerCategory('EX_CUSTOMER')">
+            <span class="flex items-center gap-2">
+              <span class="stat-icon bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300"><mat-icon class="!text-[16px]">history</mat-icon></span>
+              <span class="text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Ex-Customer</span>
+            </span>
+            <span class="mt-1.5 block text-xl font-semibold leading-tight tabular-nums text-gray-900 dark:text-gray-100">{{ d.kpis.exCustomer }}</span>
+          </button>
+          <button type="button" class="theme-card stat-card kpi-card cursor-pointer bg-white text-left dark:bg-gray-900" (click)="goToLeadsByCustomerCategory('REPEAT_LEAD')">
+            <span class="flex items-center gap-2">
+              <span class="stat-icon bg-teal-100 text-teal-600 dark:bg-teal-900/40 dark:text-teal-300"><mat-icon class="!text-[16px]">repeat</mat-icon></span>
+              <span class="text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Repeat Lead</span>
+            </span>
+            <span class="mt-1.5 block text-xl font-semibold leading-tight tabular-nums text-gray-900 dark:text-gray-100">{{ d.kpis.repeatLead }}</span>
           </button>
         </div>
 
@@ -207,8 +365,12 @@
               </div>
             } @else {
               <div class="flex flex-col gap-2.5 pt-1">
-                @for (stage of d.funnel; track stage.stageName) {
-                  <div class="flex items-center gap-3">
+                @for (stage of d.funnel; track stage.stageId) {
+                  <button
+                    type="button"
+                    class="flex w-full items-center gap-3 rounded p-1 text-left hover:bg-gray-50 dark:hover:bg-gray-800/60"
+                    (click)="goToLeadsByStage(stage)"
+                  >
                     <span class="w-32 shrink-0 truncate text-sm text-gray-700 dark:text-gray-300">{{ stage.stageName }}</span>
                     <div class="h-6 flex-1 overflow-hidden rounded bg-gray-100 dark:bg-gray-800">
                       <div
@@ -221,7 +383,7 @@
                     </div>
                     <span class="w-12 shrink-0 text-right text-xs text-gray-500 dark:text-gray-400">{{ stage.percent }}%</span>
                     <span class="w-20 shrink-0 text-right text-xs font-medium text-gray-900 dark:text-gray-100">{{ formatCompactCurrency(stage.value) }}</span>
-                  </div>
+                  </button>
                 }
               </div>
             }
@@ -249,7 +411,7 @@
             <div class="flex items-center gap-4 text-xs text-gray-500 dark:text-gray-400">
               <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full" style="background:var(--app-accent)"></span>Created</span>
               <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-purple-500"></span>Qualified</span>
-              <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-green-500"></span>Won</span>
+              <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-green-500"></span>Converted</span>
             </div>
             @if (trendLoading()) {
               <div class="flex h-48 items-center justify-center"><mat-spinner diameter="24" /></div>
@@ -289,7 +451,7 @@
             } @else {
               <div class="flex flex-col gap-2.5 pt-1">
                 @for (row of d.sourcePerformance; track row.source) {
-                  <button type="button" class="flex items-center gap-3 rounded p-1 text-left hover:bg-gray-50 dark:hover:bg-gray-800/60" (click)="goToLeadsBySource(row.source)">
+                  <button type="button" class="flex items-center gap-3 rounded p-1 text-left hover:bg-gray-50 dark:hover:bg-gray-800/60" (click)="goToLeadsBySource(row)">
                     <span class="w-24 shrink-0 truncate text-sm text-gray-700 dark:text-gray-300">{{ row.source }}</span>
                     <div class="h-2.5 flex-1 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
                       <div class="chart-bar h-full" [style.width.%]="row.percent"></div>
@@ -323,14 +485,26 @@
             } @else {
               <div class="flex flex-col gap-2.5 pt-1">
                 @for (row of d.statusDistribution; track row.status) {
-                  <div class="flex items-center gap-3">
-                    <span class="h-2.5 w-2.5 shrink-0 rounded-full" [style.background-color]="row.colour || '#9ca3af'"></span>
-                    <span class="w-28 shrink-0 truncate text-sm text-gray-700 dark:text-gray-300">{{ row.status }}</span>
-                    <div class="h-2.5 flex-1 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
-                      <div class="h-full rounded-full" [style.width.%]="row.percent" [style.background-color]="row.colour || '#9ca3af'"></div>
+                  @if (row.statusId) {
+                    <button type="button" class="flex w-full items-center gap-3 rounded p-1 text-left hover:bg-gray-50 dark:hover:bg-gray-800/60" (click)="goToLeadsByStatus(row)">
+                      <span class="h-2.5 w-2.5 shrink-0 rounded-full" [style.background-color]="row.colour || '#9ca3af'"></span>
+                      <span class="w-28 shrink-0 truncate text-sm text-gray-700 dark:text-gray-300">{{ row.status }}</span>
+                      <div class="h-2.5 flex-1 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                        <div class="h-full rounded-full" [style.width.%]="row.percent" [style.background-color]="row.colour || '#9ca3af'"></div>
+                      </div>
+                      <span class="w-20 shrink-0 text-right text-xs font-medium text-gray-900 dark:text-gray-100">{{ row.count }} ({{ row.percent }}%)</span>
+                    </button>
+                  } @else {
+                    <!-- "Unspecified" — no status id to filter Lead List by, so this bucket is shown but not clickable. -->
+                    <div class="flex items-center gap-3 p-1" title="No status set on these leads">
+                      <span class="h-2.5 w-2.5 shrink-0 rounded-full" [style.background-color]="row.colour || '#9ca3af'"></span>
+                      <span class="w-28 shrink-0 truncate text-sm text-gray-500 dark:text-gray-400">{{ row.status }}</span>
+                      <div class="h-2.5 flex-1 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                        <div class="h-full rounded-full" [style.width.%]="row.percent" [style.background-color]="row.colour || '#9ca3af'"></div>
+                      </div>
+                      <span class="w-20 shrink-0 text-right text-xs font-medium text-gray-500 dark:text-gray-400">{{ row.count }} ({{ row.percent }}%)</span>
                     </div>
-                    <span class="w-20 shrink-0 text-right text-xs font-medium text-gray-900 dark:text-gray-100">{{ row.count }} ({{ row.percent }}%)</span>
-                  </div>
+                  }
                 }
               </div>
             }
@@ -375,22 +549,22 @@
             Follow-up Activity
           </h2>
           <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div class="rounded-md border border-gray-100 p-3 dark:border-gray-800">
+            <button type="button" class="rounded-md border border-gray-100 p-3 text-left hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800/60" (click)="goToLeadsByFollowUp('today')">
               <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Due Today</p>
               <p class="text-xl font-semibold tabular-nums text-gray-900 dark:text-gray-100">{{ d.followUpActivity.dueToday }}</p>
-            </div>
-            <div class="rounded-md border border-gray-100 p-3 dark:border-gray-800">
+            </button>
+            <button type="button" class="rounded-md border border-gray-100 p-3 text-left hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800/60" (click)="goToLeadsByFollowUp('overdue')">
               <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Overdue</p>
               <p class="text-xl font-semibold tabular-nums text-red-600 dark:text-red-400">{{ d.followUpActivity.overdue }}</p>
-            </div>
-            <div class="rounded-md border border-gray-100 p-3 dark:border-gray-800">
+            </button>
+            <button type="button" class="rounded-md border border-gray-100 p-3 text-left hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800/60" (click)="goToLeadsByFollowUp('completed')">
               <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Completed</p>
               <p class="text-xl font-semibold tabular-nums text-green-600 dark:text-green-400">{{ d.followUpActivity.completed }}</p>
-            </div>
-            <div class="rounded-md border border-gray-100 p-3 dark:border-gray-800">
+            </button>
+            <button type="button" class="rounded-md border border-gray-100 p-3 text-left hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800/60" (click)="goToLeadsByFollowUp('upcoming')">
               <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Upcoming</p>
               <p class="text-xl font-semibold tabular-nums text-gray-900 dark:text-gray-100">{{ d.followUpActivity.upcoming }}</p>
-            </div>
+            </button>
           </div>
           @if (d.followUpTrend.length > 0) {
             <div class="mt-1 flex h-24 items-end gap-1.5">
@@ -435,7 +609,7 @@
                       <th class="pb-2 pr-3 font-medium">Sales Person</th>
                       <th class="pb-2 pr-3 text-right font-medium">Leads</th>
                       <th class="pb-2 pr-3 text-right font-medium">Qualified</th>
-                      <th class="pb-2 pr-3 text-right font-medium">Won</th>
+                      <th class="pb-2 pr-3 text-right font-medium">Converted</th>
                       <th class="pb-2 pr-3 text-right font-medium">Conversion</th>
                       <th class="pb-2 text-right font-medium">Value</th>
                     </tr>
@@ -484,7 +658,7 @@
                     </span>
                     <div class="flex min-w-0 flex-1 flex-col">
                       <span class="truncate text-sm font-medium text-gray-900 dark:text-gray-100">{{ row.ownerName }}</span>
-                      <span class="text-xs text-gray-500 dark:text-gray-400">Won: {{ row.won }} &middot; {{ formatCompactCurrency(row.wonValue) }}</span>
+                      <span class="text-xs text-gray-500 dark:text-gray-400">Converted: {{ row.won }} &middot; {{ formatCompactCurrency(row.wonValue) }}</span>
                     </div>
                   </button>
                 }
@@ -629,7 +803,7 @@
                 <p class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-100">{{ formatCompactCurrency(d.pipelineValueBreakdown.expected) }}</p>
               </div>
               <div>
-                <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Won</p>
+                <p class="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Converted</p>
                 <p class="text-lg font-semibold tabular-nums text-green-600 dark:text-green-400">{{ formatCompactCurrency(d.pipelineValueBreakdown.won) }}</p>
               </div>
               <div>
@@ -681,7 +855,7 @@
                     <th class="pb-2 pr-3 font-medium">Division</th>
                     <th class="pb-2 pr-3 text-right font-medium">Leads</th>
                     <th class="pb-2 pr-3 text-right font-medium">Qualified</th>
-                    <th class="pb-2 pr-3 text-right font-medium">Won</th>
+                    <th class="pb-2 pr-3 text-right font-medium">Converted</th>
                     <th class="pb-2 text-right font-medium">Pipeline Value</th>
                   </tr>
                 </thead>

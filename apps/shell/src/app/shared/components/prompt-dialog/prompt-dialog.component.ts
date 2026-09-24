@@ -2,8 +2,6 @@ import { Component, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import type { Observable } from 'rxjs';
 
 export interface PromptDialogData {
@@ -18,20 +16,33 @@ export interface PromptDialogData {
 /** Generic single-textarea prompt dialog - used wherever an action needs one free-text reason (mark lost, cancel follow-up). */
 @Component({
   selector: 'app-prompt-dialog',
-  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatFormFieldModule, MatInputModule],
+  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule],
   template: `
     <h2 mat-dialog-title>{{ data.title }}</h2>
     <mat-dialog-content>
       @if (data.message) {
         <p class="mb-3 text-sm text-gray-700 dark:text-gray-300">{{ data.message }}</p>
       }
-      <mat-form-field appearance="outline" class="w-full">
-        <mat-label>{{ data.label }}</mat-label>
-        <textarea matInput rows="3" [formControl]="control" [maxlength]="data.maxLength ?? 500" cdkFocusInitial></textarea>
+      <div>
+        <label class="form-label" for="promptDialogField">
+          {{ data.label }}
+          @if (data.required !== false) {
+            <span class="form-required">*</span>
+          }
+        </label>
+        <textarea
+          id="promptDialogField"
+          class="form-textarea"
+          [class.has-error]="control.invalid && control.touched"
+          rows="3"
+          [formControl]="control"
+          [maxlength]="data.maxLength ?? 500"
+          cdkFocusInitial
+        ></textarea>
         @if (control.invalid && control.touched) {
-          <mat-error>This field is required.</mat-error>
+          <p class="form-error-text">This field is required.</p>
         }
-      </mat-form-field>
+      </div>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button mat-button type="button" (click)="dialogRef.close(null)">Cancel</button>

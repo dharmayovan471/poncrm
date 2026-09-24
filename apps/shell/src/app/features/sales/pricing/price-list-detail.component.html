@@ -1,0 +1,303 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb
+    [items]="[
+      { label: 'Dashboard', route: '/dashboard' },
+      { label: 'Sales' },
+      { label: 'Price Lists', route: '/sales/price-lists' },
+      { label: list()?.name ?? 'Price List' },
+    ]"
+  />
+
+  @if (state() === 'loading') {
+    <div class="flex justify-center p-12"><mat-spinner diameter="36" /></div>
+  } @else if (state() === 'error') {
+    <div class="theme-card flex flex-col items-center gap-3 bg-white p-10 text-center dark:bg-gray-900">
+      <mat-icon class="text-gray-400">error_outline</mat-icon>
+      <p class="text-sm text-gray-600 dark:text-gray-400">That price list could not be loaded.</p>
+      <button class="btn-secondary" type="button" (click)="load()">Try again</button>
+    </div>
+  } @else if (list(); as pl) {
+    <!-- Header -->
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div class="flex flex-col gap-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-page-title">{{ pl.name }}</h1>
+          @if (pl.isDefault) {
+            <span
+              class="rounded bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-950 dark:text-blue-300"
+              matTooltip="Applies to every customer with no list of their own"
+            >
+              Default
+            </span>
+          }
+          @if (!pl.isActive) {
+            <span class="rounded bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-400">
+              Inactive
+            </span>
+          }
+        </div>
+        <p class="text-sm text-gray-500 dark:text-gray-400">
+          <span class="font-mono text-xs">{{ pl.code }}</span>
+          · {{ validityLabel(pl) }}
+          @if (pl.currencyCode) {
+            · {{ pl.currencyCode }}
+          }
+          · {{ pl.customerCount }} customer(s) on this list
+        </p>
+        @if (pl.description) {
+          <p class="max-w-2xl text-sm text-gray-600 dark:text-gray-400">{{ pl.description }}</p>
+        }
+      </div>
+      <div class="flex items-center gap-2">
+        <button class="btn-secondary" type="button" (click)="back()">
+          <mat-icon>arrow_back</mat-icon>
+          All Price Lists
+        </button>
+        <button class="btn-secondary" type="button" (click)="editList()">
+          <mat-icon>edit</mat-icon>
+          Edit Details
+        </button>
+        <button class="btn-primary" type="button" (click)="startAdd()">
+          <mat-icon>add</mat-icon>
+          Add Price
+        </button>
+      </div>
+    </div>
+
+    @if (!pl.isActive) {
+      <div class="rounded border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
+        This list is inactive, so none of the rates below are applied when pricing an order.
+      </div>
+    }
+
+    <!-- Rates -->
+    <div class="theme-card flex flex-col bg-white dark:bg-gray-900">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 p-4 dark:border-gray-800">
+        <div>
+          <h2 class="text-base font-semibold text-gray-900 dark:text-gray-100">Rates</h2>
+          <p class="text-xs text-gray-500 dark:text-gray-400">
+            A minimum quantity of 0 is the base rate; a higher one is the rate from that quantity upward.
+          </p>
+        </div>
+        <label class="form-field-icon w-full lg:w-72">
+          <mat-icon>search</mat-icon>
+          <input
+            type="search"
+            class="form-input"
+            placeholder="Search product, code or MPN..."
+            [value]="search()"
+            (input)="onSearchInput($any($event.target).value)"
+          />
+        </label>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="border-b border-gray-100 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:text-gray-400">
+              <th class="px-4 py-2 font-medium">Product</th>
+              <th class="px-4 py-2 font-medium">Min Qty</th>
+              <th class="px-4 py-2 text-right font-medium">List Rate</th>
+              <th class="px-4 py-2 text-right font-medium">Disc %</th>
+              <th class="px-4 py-2 text-right font-medium">Net Rate</th>
+              <th class="px-4 py-2 text-right font-medium">vs Standard</th>
+              <th class="px-4 py-2"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <!-- Add row -->
+            @if (showAddRow()) {
+              <tr class="border-b border-gray-100 bg-blue-50/40 dark:border-gray-800 dark:bg-blue-950/20" [formGroup]="form">
+                <td class="px-4 py-2">
+                  <select
+                    class="form-select form-select-sm w-full"
+                    formControlName="productId"
+                    aria-label="Product"
+                    (change)="onProductChosen($any($event.target).value)"
+                  >
+                    <option value="">Select a product…</option>
+                    @for (product of selectableProducts(); track product.id) {
+                      <option [value]="product.id">{{ product.productName }} ({{ product.productCode }})</option>
+                    }
+                  </select>
+                </td>
+                <td class="px-4 py-2">
+                  <input type="number" class="form-input form-input-sm w-24" formControlName="minQuantity" min="0" step="1" aria-label="Minimum quantity" />
+                </td>
+                <td class="px-4 py-2 text-right">
+                  <input type="number" class="form-input form-input-sm w-28 text-right" formControlName="unitPrice" min="0" step="0.01" aria-label="List rate" />
+                </td>
+                <td class="px-4 py-2 text-right">
+                  <input type="number" class="form-input form-input-sm w-20 text-right" formControlName="discountPercent" min="0" max="100" step="0.01" aria-label="Discount percent" />
+                </td>
+                <td class="px-4 py-2 text-right font-medium tabular-nums">{{ netPreview() }}</td>
+                <td class="px-4 py-2"></td>
+                <td class="px-4 py-2">
+                  <div class="flex items-center justify-end gap-1">
+                    <button
+                      type="button"
+                      class="flex h-7 w-7 items-center justify-center rounded text-green-600 hover:bg-green-50 dark:text-green-400 dark:hover:bg-gray-800"
+                      matTooltip="Save"
+                      aria-label="Save price"
+                      [disabled]="saving()"
+                      (click)="saveRow()"
+                    >
+                      <mat-icon class="text-[16px]">check</mat-icon>
+                    </button>
+                    <button
+                      type="button"
+                      class="flex h-7 w-7 items-center justify-center rounded text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
+                      matTooltip="Cancel"
+                      aria-label="Cancel"
+                      (click)="cancelEdit()"
+                    >
+                      <mat-icon class="text-[16px]">close</mat-icon>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+
+            @for (item of items(); track item.id) {
+              @if (editingId() === item.id) {
+                <!-- Inline edit -->
+                <tr class="border-b border-gray-100 bg-blue-50/40 dark:border-gray-800 dark:bg-blue-950/20" [formGroup]="form">
+                  <td class="px-4 py-2">
+                    <select class="form-select form-select-sm w-full" formControlName="productId" aria-label="Product">
+                      <option value="">Select a product…</option>
+                      @for (product of selectableProducts(); track product.id) {
+                        <option [value]="product.id">{{ product.productName }} ({{ product.productCode }})</option>
+                      }
+                    </select>
+                  </td>
+                  <td class="px-4 py-2">
+                    <input type="number" class="form-input form-input-sm w-24" formControlName="minQuantity" min="0" step="1" aria-label="Minimum quantity" />
+                  </td>
+                  <td class="px-4 py-2 text-right">
+                    <input type="number" class="form-input form-input-sm w-28 text-right" formControlName="unitPrice" min="0" step="0.01" aria-label="List rate" />
+                  </td>
+                  <td class="px-4 py-2 text-right">
+                    <input type="number" class="form-input form-input-sm w-20 text-right" formControlName="discountPercent" min="0" max="100" step="0.01" aria-label="Discount percent" />
+                  </td>
+                  <td class="px-4 py-2 text-right font-medium tabular-nums">{{ netPreview() }}</td>
+                  <td class="px-4 py-2"></td>
+                  <td class="px-4 py-2">
+                    <div class="flex items-center justify-end gap-1">
+                      <button
+                        type="button"
+                        class="flex h-7 w-7 items-center justify-center rounded text-green-600 hover:bg-green-50 dark:text-green-400 dark:hover:bg-gray-800"
+                        matTooltip="Save"
+                        aria-label="Save price"
+                        [disabled]="saving()"
+                        (click)="saveRow()"
+                      >
+                        <mat-icon class="text-[16px]">check</mat-icon>
+                      </button>
+                      <button
+                        type="button"
+                        class="flex h-7 w-7 items-center justify-center rounded text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
+                        matTooltip="Cancel"
+                        aria-label="Cancel"
+                        (click)="cancelEdit()"
+                      >
+                        <mat-icon class="text-[16px]">close</mat-icon>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              } @else {
+                <tr class="border-b border-gray-100 hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800/50">
+                  <td class="px-4 py-2">
+                    <div class="font-medium text-gray-900 dark:text-gray-100">{{ item.productName }}</div>
+                    <div class="font-mono text-xs text-gray-500 dark:text-gray-400">
+                      {{ item.productCode }}
+                      @if (item.mpnNumber) {
+                        · MPN {{ item.mpnNumber }}
+                      }
+                    </div>
+                  </td>
+                  <td class="px-4 py-2 tabular-nums">
+                    @if (item.minQuantity && +item.minQuantity > 0) {
+                      {{ qtyLabel(item.minQuantity) }}{{ item.uomCode ? ' ' + item.uomCode : '' }}+
+                    } @else {
+                      <span class="text-gray-500 dark:text-gray-400">Base</span>
+                    }
+                  </td>
+                  <td class="px-4 py-2 text-right tabular-nums">{{ item.unitPrice }}</td>
+                  <td class="px-4 py-2 text-right tabular-nums">
+                    {{ +item.discountPercent > 0 ? item.discountPercent + '%' : '—' }}
+                  </td>
+                  <td class="px-4 py-2 text-right font-medium tabular-nums">{{ netRate(item) }}</td>
+                  <td class="px-4 py-2 text-right tabular-nums">
+                    <!-- Checked against null, not truthiness: a variance of exactly 0
+                         is a real reading ("priced at standard") and must not fall
+                         through to the "no standard price" dash. -->
+                    @if (varianceFromStandard(item) !== null) {
+                      <span
+                        [class]="
+                          varianceFromStandard(item)! < 0
+                            ? 'text-red-600 dark:text-red-400'
+                            : varianceFromStandard(item)! > 0
+                              ? 'text-green-700 dark:text-green-400'
+                              : 'text-gray-500 dark:text-gray-400'
+                        "
+                        [matTooltip]="'Standard selling price: ' + item.standardSellingPrice"
+                      >
+                        {{ varianceFromStandard(item)! > 0 ? '+' : '' }}{{ varianceFromStandard(item) }}%
+                      </span>
+                    } @else {
+                      <span class="text-gray-400" matTooltip="This product has no standard selling price to compare with">—</span>
+                    }
+                  </td>
+                  <td class="px-4 py-2">
+                    <div class="flex items-center justify-end gap-1">
+                      <button
+                        type="button"
+                        class="flex h-7 w-7 items-center justify-center rounded text-gray-400 hover:bg-gray-100 hover:text-accent dark:hover:bg-gray-800"
+                        matTooltip="Edit this rate"
+                        aria-label="Edit this rate"
+                        (click)="startEdit(item)"
+                      >
+                        <mat-icon class="text-[16px]">edit</mat-icon>
+                      </button>
+                      <button
+                        type="button"
+                        class="flex h-7 w-7 items-center justify-center rounded text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-gray-800 dark:hover:text-red-400"
+                        matTooltip="Remove this rate"
+                        aria-label="Remove this rate"
+                        (click)="deleteRow(item)"
+                      >
+                        <mat-icon class="text-[16px]">delete</mat-icon>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              }
+            }
+
+            @if (!items().length && !showAddRow() && !itemsLoading()) {
+              <tr>
+                <td colspan="7" class="px-4 py-10 text-center">
+                  <mat-icon class="text-gray-300 dark:text-gray-600">sell</mat-icon>
+                  <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                    @if (search()) {
+                      No product on this list matches “{{ search() }}”.
+                    } @else {
+                      No rates on this list yet. Add one to start pricing.
+                    }
+                  </p>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (itemsLoading()) {
+        <div class="flex justify-center border-t border-gray-100 p-4 dark:border-gray-800">
+          <mat-spinner diameter="24" />
+        </div>
+      }
+    </div>
+  }
+</div>

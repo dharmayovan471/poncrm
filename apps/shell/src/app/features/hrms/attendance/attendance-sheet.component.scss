@@ -1,0 +1,83 @@
+/*
+ * Component-scoped, following the codebase idiom: these class names only mean
+ * anything inside the attendance grid, and a global definition would leak into
+ * every other table.
+ */
+
+.attendance-scroll {
+  /* The grid is the one thing on the page allowed to scroll sideways — a month
+     of 31 columns cannot fit a phone, and squeezing it would make the cells
+     unreadable rather than merely off-screen. */
+  max-width: 100%;
+}
+
+.sticky-col {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  min-width: 11rem;
+  /* Carries its own right edge so the name column stays legible as the dates
+     scroll underneath it. */
+  box-shadow: 1px 0 0 0 var(--color-border);
+}
+
+.attendance-grid thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.attendance-grid thead th.sticky-col {
+  z-index: 3;
+}
+
+.attendance-cell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 0.25rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid transparent;
+  transition:
+    border-color 0.12s ease,
+    transform 0.12s ease;
+}
+
+.attendance-cell:not(:disabled):hover {
+  border-color: var(--color-primary, #2563eb);
+  transform: scale(1.08);
+}
+
+.attendance-cell:focus-visible {
+  outline: 2px solid var(--color-primary, #2563eb);
+  outline-offset: 1px;
+}
+
+/* A small corner mark rather than an icon: at this size an icon would cover the
+   status letter it is meant to annotate. */
+.attendance-lock {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background: currentColor;
+  opacity: 0.55;
+}
+
+.attendance-swatch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 0.25rem;
+  font-size: 0.625rem;
+  font-weight: 600;
+}

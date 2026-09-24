@@ -1,5 +1,7 @@
+import { sql } from 'drizzle-orm';
 import { date, index, numeric, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import {
+  customerCategoryEnum,
   industries,
   leadSources,
   leadStages,
@@ -13,7 +15,14 @@ import { countries, districts, states } from './geo.schema';
 import { tenants } from './tenants.schema';
 import { users } from './users.schema';
 
-/** Fixed classification, not tenant-customisable — unlike Status/Temperature there is no per-tenant master for this. */
+/**
+ * @deprecated Priority was standardised away in favour of Temperature
+ * (Hot/Warm/Cold), which covers the same "how urgent/important is this"
+ * classification without maintaining two overlapping fields. No app code
+ * reads or writes this column or type any more — kept only so the existing,
+ * nullable `priority` columns on `leads`/`opportunities` don't require a
+ * destructive `DROP COLUMN`/`DROP TYPE` migration against real tenant data.
+ */
 export const leadPriorityEnum = pgEnum('lead_priority', ['LOW', 'MEDIUM', 'HIGH']);
 
 export const leads = pgTable(
@@ -36,6 +45,7 @@ export const leads = pgTable(
     leadStatusId: uuid('lead_status_id').references(() => leadStatuses.id),
     leadStageId: uuid('lead_stage_id').references(() => leadStages.id),
     leadTemperatureId: uuid('lead_temperature_id').references(() => leadTemperatures.id),
+    /** @deprecated Superseded by `leadTemperatureId` — see `leadPriorityEnum`. Column kept, unused by app code. */
     priority: leadPriorityEnum('priority'),
     industryId: uuid('industry_id').references(() => industries.id),
     territoryId: uuid('territory_id').references(() => territories.id),
@@ -56,6 +66,10 @@ export const leads = pgTable(
      * two schema files circular. Validated in the service layer instead.
      */
     customerId: uuid('customer_id'),
+    // The shared new/ex/repeat classification - same enum and column name on
+    // `opportunities`, deliberately, so a lead's value carries across on
+    // conversion and dashboard counts never disagree.
+    customerCategory: customerCategoryEnum('customer_category'),
     divisionId: uuid('division_id'),
     assignedTo: uuid('assigned_to').references(() => users.id),
     productInterest: varchar('product_interest', { length: 255 }),
@@ -106,7 +120,10 @@ export const leads = pgTable(
     index('leads_assigned_to_idx').on(table.assignedTo),
     index('leads_tenant_customer_idx').on(table.tenantId, table.customerId),
     index('leads_tenant_division_idx').on(table.tenantId, table.divisionId),
-    uniqueIndex('leads_tenant_lead_number_idx').on(table.tenantId, table.leadNumber),
+    // Partial (deleted_at is null), matching opportunities/customers' own
+    // number index — otherwise a manually-typed lead number could be
+    // permanently blocked by a long-since-deleted lead's old number.
+    uniqueIndex('leads_tenant_lead_number_idx').on(table.tenantId, table.leadNumber).where(sql`deleted_at is null`),
     index('leads_tenant_email_idx').on(table.tenantId, table.email),
     index('leads_tenant_mobile_idx').on(table.tenantId, table.mobile),
   ],

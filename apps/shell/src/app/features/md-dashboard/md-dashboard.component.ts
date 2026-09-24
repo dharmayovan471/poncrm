@@ -38,7 +38,7 @@ type RangeCode = (typeof RANGE_PRESETS)[number]['code'];
 
 @Component({
   selector: 'app-md-dashboard',
-  imports: [FormsModule, DecimalPipe, KeyValuePipe, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent],
+  imports: [FormsModule, DecimalPipe, KeyValuePipe, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent,],
   templateUrl: './md-dashboard.component.html',
 })
 export class MdDashboardComponent {

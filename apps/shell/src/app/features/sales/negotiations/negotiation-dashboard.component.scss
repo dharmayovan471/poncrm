@@ -1,0 +1,36 @@
+:host {
+  display: block;
+}
+
+.stat-card {
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+
+  &:hover {
+    transform: translateY(-2px);
+  }
+}
+
+.stat-icon {
+  display: flex;
+  height: 2.75rem;
+  width: 2.75rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--app-radius, 0.5rem);
+}
+
+.chart-bar-vertical {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--app-accent) 70%, white 30%), var(--app-accent));
+  transition: height 0.4s ease;
+  min-height: 4px;
+}
+
+.chart-bar-h {
+  height: 0.5rem;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, var(--app-accent), color-mix(in oklab, var(--app-accent) 70%, white 30%));
+  transition: width 0.4s ease;
+}

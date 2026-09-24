@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { boolean, date, index, numeric, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { currencies, paymentTermsMaster } from './currency.schema';
-import { customerTypes, industries, territories } from './crm-masters.schema';
+import { customerOrigins, customerSectors, customerTypes, industries, territories } from './crm-masters.schema';
 import { countries, districts, states } from './geo.schema';
 import { leads } from './leads.schema';
 import { tenants } from './tenants.schema';
@@ -37,6 +37,10 @@ export const customers = pgTable(
 
     customerTypeId: uuid('customer_type_id').references(() => customerTypes.id),
     industryId: uuid('industry_id').references(() => industries.id),
+    /** Government / Private / Export — who is ultimately paying. */
+    originId: uuid('origin_id').references(() => customerOrigins.id),
+    /** The unit or segment inside that origin, finer-grained than industry. */
+    sectorId: uuid('sector_id').references(() => customerSectors.id),
     companyName: varchar('company_name', { length: 255 }),
 
     email: varchar('email', { length: 255 }),
@@ -94,6 +98,8 @@ export const customers = pgTable(
 
     paymentTermId: uuid('payment_term_id').references(() => paymentTermsMaster.id),
     currencyId: uuid('currency_id').references(() => currencies.id),
+    /** The price list this customer buys on. Plain uuid, not an FK — pricing.schema imports this file for `customers`, so a reverse reference would be circular. Validated in the service. */
+    priceListId: uuid('price_list_id'),
     creditLimit: numeric('credit_limit', { precision: 14, scale: 2 }),
 
     status: customerStatusEnum('status').default('ACTIVE').notNull(),
@@ -142,6 +148,13 @@ export const contacts = pgTable(
       .references(() => tenants.id),
     customerId: uuid('customer_id').references(() => customers.id, { onDelete: 'cascade' }),
     leadId: uuid('lead_id').references(() => leads.id, { onDelete: 'cascade' }),
+    /**
+     * A contact held directly on an Opportunity — the deal's own people, before
+     * (or without) a Customer account existing. Plain uuid rather than an FK:
+     * `opportunities.schema.ts` already imports this file for `contacts`, so a
+     * reverse reference would make the two circular. Validated in the service.
+     */
+    opportunityId: uuid('opportunity_id'),
     /** Optional narrowing of a customer contact to one specific division — still requires `customerId` to be set (service-validated: the division's own customerId must match). Null means "applies broadly", not division-specific. */
     divisionId: uuid('division_id').references(() => customerDivisions.id, { onDelete: 'cascade' }),
 
@@ -173,6 +186,7 @@ export const contacts = pgTable(
     index('contacts_tenant_id_idx').on(table.tenantId),
     index('contacts_customer_idx').on(table.tenantId, table.customerId),
     index('contacts_lead_idx').on(table.tenantId, table.leadId),
+    index('contacts_opportunity_idx').on(table.tenantId, table.opportunityId),
     index('contacts_division_idx').on(table.tenantId, table.divisionId),
     index('contacts_tenant_email_idx').on(table.tenantId, table.email),
     /** At most one primary contact per customer, separately at most one per lead, and separately at most one per division. */
@@ -183,6 +197,10 @@ export const contacts = pgTable(
     uniqueIndex('contacts_lead_primary_idx')
       .on(table.leadId)
       .where(sql`is_primary = true and deleted_at is null and lead_id is not null`),
+    /** An opportunity's own contacts compete in their own primary pool, exactly as a lead's do. */
+    uniqueIndex('contacts_opportunity_primary_idx')
+      .on(table.opportunityId)
+      .where(sql`is_primary = true and deleted_at is null and opportunity_id is not null`),
     uniqueIndex('contacts_division_primary_idx')
       .on(table.divisionId)
       .where(sql`is_primary = true and deleted_at is null and division_id is not null`),

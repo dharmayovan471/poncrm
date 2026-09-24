@@ -20,11 +20,12 @@ import type { AnswerValue, ProductQuestion, ProductRequirement, ProductRequireme
 import type { AttachmentParent } from '../services/attachment.service';
 import { ProductRequirementService } from '../services/product-requirement.service';
 import { ProductQuestionFieldsComponent } from './product-question-fields.component';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 /** Products & Attachments tab, shared by Lead Detail and Opportunity Detail — pass exactly one of `leadId` / `opportunityId`. */
 @Component({
   selector: 'app-products-tab',
-  imports: [FormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, FileUploadComponent, StatusChipComponent, ProductQuestionFieldsComponent],
+  imports: [FormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, FileUploadComponent, StatusChipComponent, ProductQuestionFieldsComponent, AutoCapitalizeDirective],
   templateUrl: './products-tab.component.html',
 })
 export class ProductsTabComponent implements OnChanges {
@@ -123,6 +124,11 @@ export class ProductsTabComponent implements OnChanges {
   protected productLabel(r: ProductRequirement): string {
     if (r.productName) return r.productCode ? `${r.productName} (${r.productCode})` : r.productName;
     return r.productTypeName ? `${r.productTypeName} (type)` : 'Unknown';
+  }
+
+  /** Looks up a product's own SKU / Case Model No. — used to auto-populate the read-only field while the add/edit forms are open, before the row is reloaded from the server. */
+  protected productSku(productId: string): string | null {
+    return this.products().find((p) => p.id === productId)?.sku ?? null;
   }
 
   /** Recomputed live from `r` every time it renders — refreshing `r` (e.g. after an edit save) recalculates this immediately, with no separate stored total to drift out of sync. */

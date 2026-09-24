@@ -1,4 +1,4 @@
-import { Component, HostListener, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, HostListener, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -14,6 +14,8 @@ interface NavChild {
   icon: string;
   /** Omitted for screens that are specced but not built yet — rendered disabled. */
   route?: string;
+  /** Deep-links into a shared screen — e.g. opening Setup Master straight to its HRMS step. */
+  queryParams?: Record<string, string>;
   /** Hidden entirely when the user lacks this. Advertising a screen they cannot open is noise. */
   permission?: PermissionCode;
 }
@@ -39,6 +41,11 @@ interface NavItem {
  * Horizontal primary navigation with mega-menu panels, rendered inside the
  * shell's top bar. Panels only link to routes that actually exist today -
  * modules still to be built stay disabled rather than advertising dead links.
+ *
+ * Panels open and close on click/tap only — never on hover, mouseenter, or
+ * focus, so brushing past the bar cannot pop one open. Clicking an open
+ * item's own pill closes it again; clicking a different item swaps straight
+ * to that one; clicking anywhere outside the nav closes whatever is open.
  */
 @Component({
   selector: 'app-top-nav',
@@ -209,6 +216,55 @@ export class TopNavComponent {
       ],
     },
     {
+      label: 'Sales',
+      icon: 'point_of_sale',
+      route: '/sales/dashboard',
+      groups: [
+        {
+          title: 'Overview',
+          children: [
+            { label: 'Sales Dashboard', description: 'Quotations, orders and fulfillment at a glance', icon: 'dashboard', route: '/sales/dashboard', permission: PERMISSIONS.SO_VIEW },
+            { label: 'Negotiation Dashboard', description: 'Where price is being conceded, and to whom', icon: 'handshake', route: '/sales/negotiations/dashboard', permission: PERMISSIONS.NEGOTIATION_VIEW },
+          ],
+        },
+        {
+          title: 'Quotations',
+          children: [
+            { label: 'All Quotations', description: 'Raise, send and track quotations', icon: 'request_quote', route: '/sales/quotations', permission: PERMISSIONS.SQ_VIEW },
+            { label: 'New Quotation', description: 'Quote a customer', icon: 'add_circle', route: '/sales/quotations/new', permission: PERMISSIONS.SQ_CREATE },
+          ],
+        },
+        {
+          title: 'Orders',
+          children: [
+            { label: 'All Orders', description: 'Confirm, approve and fulfill orders', icon: 'point_of_sale', route: '/sales/orders', permission: PERMISSIONS.SO_VIEW },
+            { label: 'New Order', description: 'Raise a sale order directly', icon: 'add_circle', route: '/sales/orders/new', permission: PERMISSIONS.SO_CREATE },
+          ],
+        },
+        {
+          title: 'Deliveries',
+          children: [
+            { label: 'All Deliveries', description: 'Shipments against sale orders', icon: 'local_shipping', route: '/sales/deliveries', permission: PERMISSIONS.DELIVERY_VIEW },
+            { label: 'New Delivery', description: 'Ship against a confirmed order', icon: 'add_circle', route: '/sales/deliveries/new', permission: PERMISSIONS.DELIVERY_CREATE },
+          ],
+        },
+        {
+          title: 'Invoices',
+          children: [
+            { label: 'All Invoices', description: 'Customer bills, payments and outstanding', icon: 'receipt', route: '/sales/invoices', permission: PERMISSIONS.SI_VIEW },
+            { label: 'New Invoice', description: 'Bill a posted delivery', icon: 'add_circle', route: '/sales/invoices/new', permission: PERMISSIONS.SI_CREATE },
+          ],
+        },
+        {
+          title: 'Pricing',
+          children: [
+            { label: 'Price Lists', description: 'Named rate sets applied to groups of customers', icon: 'sell', route: '/sales/price-lists', permission: PERMISSIONS.PRICE_LIST_VIEW },
+            { label: 'Customer Prices', description: 'Rates agreed with one customer, overriding their list', icon: 'handshake', route: '/sales/customer-prices', permission: PERMISSIONS.CUSTOMER_PRICE_VIEW },
+          ],
+        },
+      ],
+    },
+    {
       label: 'Inventory',
       icon: 'warehouse',
       route: '/inventory/dashboard',
@@ -249,27 +305,79 @@ export class TopNavComponent {
     {
       label: 'HRMS',
       icon: 'badge',
-      route: '/hrms/employees',
+      route: '/hrms/dashboard',
       groups: [
+        {
+          title: 'Overview',
+          children: [
+            { label: 'HR Dashboard', description: 'Headcount, attendance and pending approvals', icon: 'insights', route: '/hrms/dashboard', permission: PERMISSIONS.HR_DASHBOARD_VIEW },
+            { label: 'Approval Center', description: 'Leave, OD, overtime and payroll awaiting you', icon: 'fact_check', route: '/hrms/approvals', permission: PERMISSIONS.LEAVE_APPROVE },
+          ],
+        },
         {
           title: 'People',
           children: [
             { label: 'Employees', description: 'Employee master and 360 profile', icon: 'badge', route: '/hrms/employees', permission: PERMISSIONS.EMPLOYEE_VIEW },
+            { label: 'Employee Movement', description: 'Promotions, transfers and grade changes', icon: 'swap_horiz', route: '/hrms/movements', permission: PERMISSIONS.EMPLOYEE_MOVEMENT_MANAGE },
+            { label: 'Exit Management', description: 'Resignation, clearance and settlement', icon: 'logout', route: '/hrms/exits', permission: PERMISSIONS.EXIT_MANAGE },
           ],
         },
         {
-          title: 'Organization',
+          title: 'Attendance',
           children: [
+            { label: 'Daily Attendance', description: 'In/out, worked hours and status by day', icon: 'schedule', route: '/hrms/attendance', permission: PERMISSIONS.ATTENDANCE_VIEW },
+            { label: 'Shift & Roster', description: 'Shift timings, grace periods and weekly offs', icon: 'calendar_view_week', route: '/hrms/shifts', permission: PERMISSIONS.SHIFT_VIEW },
+            { label: 'OD / On Duty', description: 'Official work away from the office', icon: 'directions_car', route: '/hrms/requests', permission: PERMISSIONS.OD_VIEW },
+            { label: 'Permission', description: 'Short-duration time off within a shift', icon: 'timer', route: '/hrms/requests', permission: PERMISSIONS.PERMISSION_VIEW },
+            { label: 'Overtime', description: 'Extra hours worked and their rate', icon: 'more_time', route: '/hrms/requests', permission: PERMISSIONS.OVERTIME_VIEW },
+            { label: 'Holidays', description: 'The holiday calendar payroll works from', icon: 'event', route: '/settings/setup-master', queryParams: { module: 'hrms' }, permission: PERMISSIONS.ATTENDANCE_VIEW },
+          ],
+        },
+        {
+          title: 'Leave',
+          children: [
+            { label: 'Leave Requests', description: 'Apply, track and approve leave', icon: 'event_busy', route: '/hrms/leave', permission: PERMISSIONS.LEAVE_VIEW },
+            { label: 'Leave Balance', description: 'Entitlement, taken and remaining', icon: 'account_balance_wallet', route: '/hrms/leave', permission: PERMISSIONS.LEAVE_VIEW },
+            { label: 'Leave Policies', description: 'Types, accrual, carry-forward and rules', icon: 'policy', route: '/hrms/leave', permission: PERMISSIONS.LEAVE_POLICY_MANAGE },
+          ],
+        },
+        {
+          title: 'Payroll',
+          children: [
+            { label: 'Payroll Dashboard', description: 'Gross, net, deductions and contributions', icon: 'payments', route: '/hrms/payroll/dashboard', permission: PERMISSIONS.PAYROLL_VIEW },
+            { label: 'Employee Salary Configuration', description: 'What each employee is paid, effective-dated', icon: 'request_quote', route: '/hrms/payroll/employee-salary', permission: PERMISSIONS.SALARY_VIEW },
+            { label: 'Payroll Process', description: 'Calculate, validate, approve and lock a month', icon: 'settings_suggest', route: '/hrms/payroll', permission: PERMISSIONS.PAYROLL_VIEW },
+            { label: 'Payslips', description: 'Issued payslips and their line-by-line breakdown', icon: 'receipt_long', route: '/hrms/payroll', permission: PERMISSIONS.PAYSLIP_VIEW },
+            { label: 'Loans & Advances', description: 'Principal, EMI and outstanding balance', icon: 'savings', route: '/hrms/loans', permission: PERMISSIONS.LOAN_VIEW },
+            { label: 'Reimbursements', description: 'Expense claims paid through payroll', icon: 'receipt', route: '/hrms/loans', permission: PERMISSIONS.REIMBURSEMENT_VIEW },
+            { label: 'Full & Final', description: 'What is owed when somebody leaves', icon: 'exit_to_app', route: '/hrms/exits', permission: PERMISSIONS.FNF_PROCESS },
+          ],
+        },
+        {
+          title: 'Compliance & Setup',
+          children: [
+            { label: 'Statutory Configuration', description: 'PF, ESI, PT, TDS rules and applicable forms, with effective dates', icon: 'gavel', route: '/hrms/payroll/setup', permission: PERMISSIONS.STATUTORY_VIEW },
+            { label: 'Statutory Reports', description: 'Only the forms and registers configured as applicable to you', icon: 'fact_check', route: '/hrms/reports/statutory', permission: PERMISSIONS.HR_REPORT_VIEW },
+            { label: 'Salary Components', description: 'Earnings and deductions available to structures', icon: 'tune', route: '/settings/setup-master', queryParams: { module: 'hrms' }, permission: PERMISSIONS.SALARY_VIEW },
             { label: 'Branches', description: 'Company branches employees map to', icon: 'apartment', route: '/hrms/organization/branches', permission: PERMISSIONS.ORG_STRUCTURE_MANAGE },
+            { label: 'HR Reports', description: 'Employee, attendance, leave and payroll reports', icon: 'summarize', route: '/reports', permission: PERMISSIONS.HR_REPORT_VIEW },
+          ],
+        },
+        {
+          title: 'Self Service',
+          children: [
+            { label: 'My Profile', description: 'Your own employee record', icon: 'person', route: '/hrms/me', permission: PERMISSIONS.HR_SELF_SERVICE },
+            { label: 'My Attendance', description: 'Your days, hours and corrections', icon: 'event_available', route: '/hrms/me', permission: PERMISSIONS.HR_SELF_SERVICE },
+            { label: 'My Payslips', description: 'Download any payslip issued to you', icon: 'description', route: '/hrms/me', permission: PERMISSIONS.HR_SELF_SERVICE },
           ],
         },
       ],
     },
     { label: 'Reports', icon: 'insights', route: '/reports', permission: PERMISSIONS.REPORT_VIEW },
     // Notifications lives on the bell icon in the header, so it is not
-    // duplicated here. Sales and Production are unbuilt, and greying out two
-    // full-width pills to advertise nothing cost the bar ~200px it needed for
-    // the modules that do exist — they sit under More until they ship.
+    // duplicated here. Production is unbuilt, and greying out a full-width
+    // pill to advertise nothing cost the bar ~200px it needed for the
+    // modules that do exist — it sits under More until it ships.
     {
       label: 'More',
       icon: 'more_horiz',
@@ -289,12 +397,13 @@ export class TopNavComponent {
             { label: 'Roles', description: 'What each role can do', icon: 'badge', route: '/settings/roles', permission: PERMISSIONS.ROLE_VIEW },
             { label: 'Financial Years', description: 'Fiscal periods used across document numbering', icon: 'calendar_month', route: '/settings/financial-years', permission: PERMISSIONS.FINANCIAL_YEAR_VIEW },
             { label: 'Document Numbering', description: 'Prefix, customer code, FY and reset rules', icon: 'tag', route: '/settings/document-numbering', permission: PERMISSIONS.NUMBER_CONFIG_VIEW },
+            { label: 'Terms & Conditions', description: 'Reusable clause and special-term sets for printed documents', icon: 'gavel', route: '/settings/terms-conditions', permission: PERMISSIONS.TERMS_SET_VIEW },
+            { label: 'Template Configuration', description: 'Design the printed layout of quotations, orders and invoices', icon: 'design_services', route: '/settings/document-templates', permission: PERMISSIONS.DOC_TEMPLATE_VIEW },
           ],
         },
         {
           title: 'Coming soon',
           children: [
-            { label: 'Sales', description: 'Quotations, orders and invoicing', icon: 'point_of_sale' },
             { label: 'Production', description: 'Work orders and shop-floor tracking', icon: 'precision_manufacturing' },
           ],
         },
@@ -329,13 +438,7 @@ export class TopNavComponent {
   /** Label of the item whose mega panel is open, or null when all are closed. */
   protected readonly openMenu = signal<string | null>(null);
 
-  /**
-   * Closing is deferred slightly so a diagonal sweep toward the panel, or a
-   * moment spent over the gap between pill and panel, does not snap it shut.
-   * Re-entering within the grace period cancels the pending close.
-   */
-  private closeTimer: ReturnType<typeof setTimeout> | null = null;
-  private static readonly CLOSE_GRACE_MS = 180;
+  private readonly elementRef = inject(ElementRef);
 
   constructor() {
     // A mega panel left open across a navigation would cover the page it just
@@ -345,47 +448,68 @@ export class TopNavComponent {
         filter((event) => event instanceof NavigationEnd),
         takeUntilDestroyed(),
       )
-      .subscribe(() => this.closeMenu());
+      .subscribe(() => {
+        this.closeMenu();
+        this.closeDrawer();
+      });
   }
 
+  // ---------------------------------------------------------------- drawer
+  /**
+   * Below `lg` the pill row is replaced by a drawer (spec §17).
+   *
+   * The horizontally scrolling row technically fitted, but with the scrollbar
+   * hidden there was nothing to say more modules existed, and the mega panels
+   * are shaped for a desktop pointer. The drawer reuses the same nav tree.
+   */
+  protected readonly drawerOpen = signal(false);
+  /** Which module's links are expanded in the drawer; one at a time keeps it scannable. */
+  protected readonly drawerSection = signal<string | null>(null);
+
+  protected toggleDrawer(): void {
+    this.drawerOpen.update((open) => !open);
+    if (!this.drawerOpen()) this.drawerSection.set(null);
+  }
+
+  protected closeDrawer(): void {
+    this.drawerOpen.set(false);
+    this.drawerSection.set(null);
+  }
+
+  protected toggleDrawerSection(label: string): void {
+    this.drawerSection.update((current) => (current === label ? null : label));
+  }
+
+  /** Click/tap only: opens the panel if closed, closes it if the same item is clicked again. */
   protected toggleMenu(label: string): void {
-    this.cancelPendingClose();
     this.openMenu.update((current) => (current === label ? null : label));
   }
 
-  protected openMenuFor(label: string): void {
-    this.cancelPendingClose();
-    this.openMenu.set(label);
-  }
-
-  /** Used on mouseleave — gives the pointer a moment to reach the panel. */
-  protected scheduleClose(): void {
-    this.cancelPendingClose();
-    this.closeTimer = setTimeout(() => {
-      this.openMenu.set(null);
-      this.closeTimer = null;
-    }, TopNavComponent.CLOSE_GRACE_MS);
+  /**
+   * A grouped item's pill is a plain toggle button now, not a routed link —
+   * it still shows the same "you're in this module" highlight a routed pill
+   * would via `routerLinkActive`, matching that directive's own default
+   * (non-exact, prefix) match so the highlight behaves identically to before.
+   */
+  protected isModuleActive(item: NavItem): boolean {
+    if (!item.route) return false;
+    const url = this.router.url.split('?')[0].split('#')[0];
+    return url === item.route || url.startsWith(`${item.route}/`);
   }
 
   protected closeMenu(): void {
-    this.cancelPendingClose();
     this.openMenu.set(null);
-  }
-
-  /** Re-entering the nav cancels a close that was already scheduled. */
-  protected cancelClose(): void {
-    this.cancelPendingClose();
-  }
-
-  private cancelPendingClose(): void {
-    if (this.closeTimer !== null) {
-      clearTimeout(this.closeTimer);
-      this.closeTimer = null;
-    }
   }
 
   @HostListener('document:keydown.escape')
   protected onEscape(): void {
     this.closeMenu();
+    this.closeDrawer();
+  }
+
+  /** Click/tap outside the nav (pill or panel) closes whatever is open — the only other way the menu closes besides Escape or picking a link. */
+  @HostListener('document:click', ['$event'])
+  protected onDocumentClick(event: MouseEvent): void {
+    if (this.openMenu() !== null && !this.elementRef.nativeElement.contains(event.target)) this.closeMenu();
   }
 }

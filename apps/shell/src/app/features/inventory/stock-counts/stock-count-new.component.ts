@@ -15,12 +15,13 @@ import { WarehouseService } from '../../purchase/services/purchase.service';
 import type { BinListRow, ZoneListRow } from '../models/location.models';
 import { LocationService } from '../services/location.service';
 import { StockCountService } from '../services/stock-count.service';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
 @Component({
   selector: 'app-stock-count-new',
-  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent],
+  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, AutoCapitalizeDirective],
   templateUrl: './stock-count-new.component.html',
 })
 export class StockCountNewComponent {

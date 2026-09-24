@@ -111,6 +111,25 @@ export const PERMISSIONS = {
   FINANCIAL_YEAR_MANAGE: 'FINANCIAL_YEAR_MANAGE',
   NUMBER_CONFIG_VIEW: 'NUMBER_CONFIG_VIEW',
   NUMBER_CONFIG_MANAGE: 'NUMBER_CONFIG_MANAGE',
+  // `NUMBER_CONFIG_VIEW`/`MANAGE` above are the all-modules superset (Tenant
+  // Admin holds every permission, so it keeps configuring every document
+  // type through these). The module-scoped pairs below are what a team
+  // restricted to one module actually gets — a CRM-only user configures
+  // Lead/Opportunity/Customer numbering via `NUMBER_CONFIG_CRM_MANAGE` and
+  // is refused (403) for any other module's document types even if they
+  // guess the right API call, matching every other module here.
+  NUMBER_CONFIG_CRM_VIEW: 'NUMBER_CONFIG_CRM_VIEW',
+  NUMBER_CONFIG_CRM_MANAGE: 'NUMBER_CONFIG_CRM_MANAGE',
+  NUMBER_CONFIG_SALES_VIEW: 'NUMBER_CONFIG_SALES_VIEW',
+  NUMBER_CONFIG_SALES_MANAGE: 'NUMBER_CONFIG_SALES_MANAGE',
+  NUMBER_CONFIG_PURCHASE_VIEW: 'NUMBER_CONFIG_PURCHASE_VIEW',
+  NUMBER_CONFIG_PURCHASE_MANAGE: 'NUMBER_CONFIG_PURCHASE_MANAGE',
+  NUMBER_CONFIG_INVENTORY_VIEW: 'NUMBER_CONFIG_INVENTORY_VIEW',
+  NUMBER_CONFIG_INVENTORY_MANAGE: 'NUMBER_CONFIG_INVENTORY_MANAGE',
+  NUMBER_CONFIG_HRMS_VIEW: 'NUMBER_CONFIG_HRMS_VIEW',
+  NUMBER_CONFIG_HRMS_MANAGE: 'NUMBER_CONFIG_HRMS_MANAGE',
+  NUMBER_CONFIG_MARKETING_VIEW: 'NUMBER_CONFIG_MARKETING_VIEW',
+  NUMBER_CONFIG_MARKETING_MANAGE: 'NUMBER_CONFIG_MARKETING_MANAGE',
 
   PR_VIEW: 'PR_VIEW',
   PR_CREATE: 'PR_CREATE',
@@ -150,8 +169,60 @@ export const PERMISSIONS = {
   SO_APPROVE: 'SO_APPROVE',
   SO_CANCEL: 'SO_CANCEL',
   SO_EXPORT: 'SO_EXPORT',
-  /** Editing a line's rate away from the product's standard selling price — there is no Price List module yet. */
+  /** Editing a line's rate away from the rate the pricing engine resolved for that customer. */
   SO_OVERRIDE_RATE: 'SO_OVERRIDE_RATE',
+
+  // Pricing. Price lists set rates for a group of customers; customer special
+  // prices override them for one customer, so the two are permissioned apart —
+  // maintaining a published list is a different act of trust from granting one
+  // customer a private rate.
+  PRICE_LIST_VIEW: 'PRICE_LIST_VIEW',
+  PRICE_LIST_CREATE: 'PRICE_LIST_CREATE',
+  PRICE_LIST_EDIT: 'PRICE_LIST_EDIT',
+  PRICE_LIST_DELETE: 'PRICE_LIST_DELETE',
+  CUSTOMER_PRICE_VIEW: 'CUSTOMER_PRICE_VIEW',
+  CUSTOMER_PRICE_MANAGE: 'CUSTOMER_PRICE_MANAGE',
+
+  // Quotation revisions — viewing history/comparing is bundled under SQ_VIEW's
+  // own screen, but cutting a new revision is its own act (it changes what the
+  // customer sees) so it gets its own grant, separate from SQ_EDIT which only
+  // ever touched the still-editable DRAFT.
+  QUOTATION_REVISION_CREATE: 'QUOTATION_REVISION_CREATE',
+
+  // Negotiation. VIEW covers reading the negotiation and its timeline; MANAGE
+  // covers recording offers/counters and accepting on the customer's behalf;
+  // APPROVE is the separate discount-approval decision, granted to managers
+  // per the approval_workflow_rules band, not to whoever is running the deal.
+  NEGOTIATION_VIEW: 'NEGOTIATION_VIEW',
+  NEGOTIATION_MANAGE: 'NEGOTIATION_MANAGE',
+  NEGOTIATION_APPROVE: 'NEGOTIATION_APPROVE',
+
+  // Proposal — lives inside Opportunity 360, permissioned like a CRM entity
+  // rather than folded into OPPORTUNITY_EDIT, since drafting a proposal is a
+  // distinct skill/role from qualifying or editing the opportunity itself.
+  PROPOSAL_VIEW: 'PROPOSAL_VIEW',
+  PROPOSAL_CREATE: 'PROPOSAL_CREATE',
+  PROPOSAL_EDIT: 'PROPOSAL_EDIT',
+  PROPOSAL_DELETE: 'PROPOSAL_DELETE',
+
+  // Reusable Terms & Conditions wording. Viewing is wide (anyone raising a
+  // quotation picks a set); editing is narrow, because these clauses are the
+  // company's contractual position, not per-deal text.
+  TERMS_SET_VIEW: 'TERMS_SET_VIEW',
+  TERMS_SET_MANAGE: 'TERMS_SET_MANAGE',
+
+  DELIVERY_VIEW: 'DELIVERY_VIEW',
+  DELIVERY_CREATE: 'DELIVERY_CREATE',
+  /** Creating a delivery posts it to stock in the same transaction, mirroring GRN_POST — required alongside DELIVERY_CREATE. */
+  DELIVERY_POST: 'DELIVERY_POST',
+
+  // Distinct from Purchase's INVOICE_* on purpose — same reasoning as SQ_* vs
+  // QUOTATION_*, reusing those codes would let a purchase-invoice viewer also
+  // see sales invoices.
+  SI_VIEW: 'SI_VIEW',
+  SI_CREATE: 'SI_CREATE',
+  SI_PAY: 'SI_PAY',
+  SI_CANCEL: 'SI_CANCEL',
 
   GRN_VIEW: 'GRN_VIEW',
   GRN_CREATE: 'GRN_CREATE',
@@ -212,6 +283,20 @@ export const PERMISSIONS = {
   TEMPLATE_VIEW: 'TEMPLATE_VIEW',
   TEMPLATE_MANAGE: 'TEMPLATE_MANAGE',
 
+  /**
+   * Document Template Configuration (spec §23) — the printed layouts for
+   * quotations, orders and invoices. Separate from TEMPLATE_* above, which
+   * governs notification/email bodies: a sales user may well be trusted to
+   * edit a reminder email and not the company's quotation format.
+   */
+  DOC_TEMPLATE_VIEW: 'DOC_TEMPLATE_VIEW',
+  DOC_TEMPLATE_CREATE: 'DOC_TEMPLATE_CREATE',
+  DOC_TEMPLATE_EDIT: 'DOC_TEMPLATE_EDIT',
+  DOC_TEMPLATE_DELETE: 'DOC_TEMPLATE_DELETE',
+  DOC_TEMPLATE_SET_DEFAULT: 'DOC_TEMPLATE_SET_DEFAULT',
+  DOC_TEMPLATE_PUBLISH: 'DOC_TEMPLATE_PUBLISH',
+  DOC_TEMPLATE_PREVIEW: 'DOC_TEMPLATE_PREVIEW',
+
   // HRMS — Employee Master (Phase 1)
   EMPLOYEE_VIEW: 'EMPLOYEE_VIEW',
   EMPLOYEE_CREATE: 'EMPLOYEE_CREATE',
@@ -222,6 +307,66 @@ export const PERMISSIONS = {
   EMPLOYEE_DOCUMENT_MANAGE: 'EMPLOYEE_DOCUMENT_MANAGE',
   ORG_STRUCTURE_MANAGE: 'ORG_STRUCTURE_MANAGE',
   HR_SELF_SERVICE: 'HR_SELF_SERVICE',
+
+  /*
+   * HRMS — Attendance, Leave, Payroll (Phase 2).
+   *
+   * Payroll is split finely on purpose: the person who runs a payroll, the
+   * person who approves it, and the person who may see another employee's
+   * salary are routinely three different people. Spec §58/§60 require that
+   * separation to be enforceable rather than conventional.
+   */
+  ATTENDANCE_VIEW: 'ATTENDANCE_VIEW',
+  ATTENDANCE_MANAGE: 'ATTENDANCE_MANAGE',
+  ATTENDANCE_CORRECT: 'ATTENDANCE_CORRECT',
+  ATTENDANCE_APPROVE: 'ATTENDANCE_APPROVE',
+  SHIFT_VIEW: 'SHIFT_VIEW',
+  SHIFT_MANAGE: 'SHIFT_MANAGE',
+  ROSTER_MANAGE: 'ROSTER_MANAGE',
+  OD_VIEW: 'OD_VIEW',
+  OD_CREATE: 'OD_CREATE',
+  OD_APPROVE: 'OD_APPROVE',
+  PERMISSION_VIEW: 'PERMISSION_VIEW',
+  PERMISSION_CREATE: 'PERMISSION_CREATE',
+  PERMISSION_APPROVE: 'PERMISSION_APPROVE',
+  OVERTIME_VIEW: 'OVERTIME_VIEW',
+  OVERTIME_MANAGE: 'OVERTIME_MANAGE',
+  OVERTIME_APPROVE: 'OVERTIME_APPROVE',
+  LEAVE_VIEW: 'LEAVE_VIEW',
+  LEAVE_APPLY: 'LEAVE_APPLY',
+  LEAVE_APPROVE: 'LEAVE_APPROVE',
+  LEAVE_POLICY_MANAGE: 'LEAVE_POLICY_MANAGE',
+  LEAVE_BALANCE_ADJUST: 'LEAVE_BALANCE_ADJUST',
+  /** Seeing what an employee is paid is a separate grant from editing it. */
+  SALARY_VIEW: 'SALARY_VIEW',
+  SALARY_STRUCTURE_MANAGE: 'SALARY_STRUCTURE_MANAGE',
+  SALARY_REVISION_APPROVE: 'SALARY_REVISION_APPROVE',
+  PAYROLL_VIEW: 'PAYROLL_VIEW',
+  PAYROLL_PROCESS: 'PAYROLL_PROCESS',
+  PAYROLL_APPROVE: 'PAYROLL_APPROVE',
+  /** Locking is irreversible without a controlled adjustment, so it is its own grant (§27/§60). */
+  PAYROLL_LOCK: 'PAYROLL_LOCK',
+  PAYROLL_ADJUST: 'PAYROLL_ADJUST',
+  PAYSLIP_VIEW: 'PAYSLIP_VIEW',
+  PAYSLIP_GENERATE: 'PAYSLIP_GENERATE',
+  STATUTORY_VIEW: 'STATUTORY_VIEW',
+  STATUTORY_MANAGE: 'STATUTORY_MANAGE',
+  LOAN_VIEW: 'LOAN_VIEW',
+  LOAN_MANAGE: 'LOAN_MANAGE',
+  LOAN_APPROVE: 'LOAN_APPROVE',
+  REIMBURSEMENT_VIEW: 'REIMBURSEMENT_VIEW',
+  REIMBURSEMENT_CREATE: 'REIMBURSEMENT_CREATE',
+  REIMBURSEMENT_APPROVE: 'REIMBURSEMENT_APPROVE',
+  EMPLOYEE_MOVEMENT_MANAGE: 'EMPLOYEE_MOVEMENT_MANAGE',
+  EXIT_MANAGE: 'EXIT_MANAGE',
+  FNF_PROCESS: 'FNF_PROCESS',
+  FNF_APPROVE: 'FNF_APPROVE',
+  HR_DASHBOARD_VIEW: 'HR_DASHBOARD_VIEW',
+  HR_REPORT_VIEW: 'HR_REPORT_VIEW',
+
+  // Company Profile — the letterhead/GST/logo printed on Quotations, Sale Orders and Invoices
+  COMPANY_PROFILE_VIEW: 'COMPANY_PROFILE_VIEW',
+  COMPANY_PROFILE_MANAGE: 'COMPANY_PROFILE_MANAGE',
 
   // AI Intelligence
   AI_VIEW: 'AI_VIEW',
@@ -313,6 +458,8 @@ export const PERMISSION_CATALOG: Array<{ code: PermissionCode; module: string; d
   { code: PERMISSIONS.ROLE_MANAGE, module: 'SETTINGS', description: 'Create roles and change their permissions' },
   { code: PERMISSIONS.USER_VIEW, module: 'SETTINGS', description: 'View tenant users' },
   { code: PERMISSIONS.USER_MANAGE, module: 'SETTINGS', description: 'Create users and assign their roles' },
+  { code: PERMISSIONS.COMPANY_PROFILE_VIEW, module: 'SETTINGS', description: 'View the company profile printed on documents' },
+  { code: PERMISSIONS.COMPANY_PROFILE_MANAGE, module: 'SETTINGS', description: 'Edit the company profile printed on documents' },
 
   {
     code: PERMISSIONS.MD_DASHBOARD_VIEW,
@@ -368,8 +515,23 @@ export const PERMISSION_CATALOG: Array<{ code: PermissionCode; module: string; d
   { code: PERMISSIONS.PAYMENT_TERM_MANAGE, module: 'MASTERS', description: 'Create and edit payment terms' },
   { code: PERMISSIONS.FINANCIAL_YEAR_VIEW, module: 'MASTERS', description: 'View financial years' },
   { code: PERMISSIONS.FINANCIAL_YEAR_MANAGE, module: 'MASTERS', description: 'Create and edit financial years' },
-  { code: PERMISSIONS.NUMBER_CONFIG_VIEW, module: 'MASTERS', description: 'View document numbering configuration' },
-  { code: PERMISSIONS.NUMBER_CONFIG_MANAGE, module: 'MASTERS', description: 'Create and edit document numbering configuration' },
+  { code: PERMISSIONS.NUMBER_CONFIG_VIEW, module: 'MASTERS', description: 'View document numbering configuration for every module' },
+  { code: PERMISSIONS.NUMBER_CONFIG_MANAGE, module: 'MASTERS', description: 'Create and edit document numbering configuration for every module' },
+  // Module-scoped numbering permissions — tagged under their own module (not
+  // MASTERS) so a role built for one team, e.g. CRM, surfaces its numbering
+  // permission alongside that module's other permissions in the role editor.
+  { code: PERMISSIONS.NUMBER_CONFIG_CRM_VIEW, module: 'CRM', description: 'View CRM document numbering (Lead, Opportunity, Customer)' },
+  { code: PERMISSIONS.NUMBER_CONFIG_CRM_MANAGE, module: 'CRM', description: 'Configure CRM document numbering (Lead, Opportunity, Customer)' },
+  { code: PERMISSIONS.NUMBER_CONFIG_SALES_VIEW, module: 'SALES', description: 'View Sales document numbering (Quotation, Sale Order, Delivery, Invoice)' },
+  { code: PERMISSIONS.NUMBER_CONFIG_SALES_MANAGE, module: 'SALES', description: 'Configure Sales document numbering (Quotation, Sale Order, Delivery, Invoice)' },
+  { code: PERMISSIONS.NUMBER_CONFIG_PURCHASE_VIEW, module: 'PURCHASE', description: 'View Purchase document numbering (Requisition, RFQ, Purchase Order, GRN, etc.)' },
+  { code: PERMISSIONS.NUMBER_CONFIG_PURCHASE_MANAGE, module: 'PURCHASE', description: 'Configure Purchase document numbering (Requisition, RFQ, Purchase Order, GRN, etc.)' },
+  { code: PERMISSIONS.NUMBER_CONFIG_INVENTORY_VIEW, module: 'INVENTORY', description: 'View Inventory document numbering (Stock Adjustment, Transfer, Count)' },
+  { code: PERMISSIONS.NUMBER_CONFIG_INVENTORY_MANAGE, module: 'INVENTORY', description: 'Configure Inventory document numbering (Stock Adjustment, Transfer, Count)' },
+  { code: PERMISSIONS.NUMBER_CONFIG_HRMS_VIEW, module: 'HRMS', description: 'View HRMS document numbering (Employee, Payroll, and related HR documents)' },
+  { code: PERMISSIONS.NUMBER_CONFIG_HRMS_MANAGE, module: 'HRMS', description: 'Configure HRMS document numbering (Employee, Payroll, and related HR documents)' },
+  { code: PERMISSIONS.NUMBER_CONFIG_MARKETING_VIEW, module: 'MARKETING', description: 'View Marketing document numbering (Campaign, Campaign Expense)' },
+  { code: PERMISSIONS.NUMBER_CONFIG_MARKETING_MANAGE, module: 'MARKETING', description: 'Configure Marketing document numbering (Campaign, Campaign Expense)' },
 
   { code: PERMISSIONS.PR_VIEW, module: 'REQUISITION', description: 'View purchase requisitions' },
   { code: PERMISSIONS.PR_CREATE, module: 'REQUISITION', description: 'Create purchase requisitions' },
@@ -406,11 +568,39 @@ export const PERMISSION_CATALOG: Array<{ code: PermissionCode; module: string; d
   { code: PERMISSIONS.SO_APPROVE, module: 'SALE_ORDER', description: 'Approve or reject sale orders' },
   { code: PERMISSIONS.SO_CANCEL, module: 'SALE_ORDER', description: 'Cancel sale orders' },
   { code: PERMISSIONS.SO_EXPORT, module: 'SALE_ORDER', description: 'Export sale order data' },
+
+  { code: PERMISSIONS.PRICE_LIST_VIEW, module: 'PRICING', description: 'View price lists and their rates' },
+  { code: PERMISSIONS.PRICE_LIST_CREATE, module: 'PRICING', description: 'Create price lists' },
+  { code: PERMISSIONS.PRICE_LIST_EDIT, module: 'PRICING', description: 'Edit price lists and the rates on them' },
+  { code: PERMISSIONS.PRICE_LIST_DELETE, module: 'PRICING', description: 'Delete price lists' },
+  { code: PERMISSIONS.CUSTOMER_PRICE_VIEW, module: 'PRICING', description: 'View prices agreed with individual customers' },
+  { code: PERMISSIONS.CUSTOMER_PRICE_MANAGE, module: 'PRICING', description: 'Agree, amend and withdraw a customer-specific price' },
+
+  { code: PERMISSIONS.QUOTATION_REVISION_CREATE, module: 'SALES_QUOTATION', description: 'Cut a new revision of a sent quotation' },
+  { code: PERMISSIONS.NEGOTIATION_VIEW, module: 'NEGOTIATION', description: 'View negotiations and their history' },
+  { code: PERMISSIONS.NEGOTIATION_MANAGE, module: 'NEGOTIATION', description: 'Record offers, counter-offers and accept on the customer’s behalf' },
+  { code: PERMISSIONS.NEGOTIATION_APPROVE, module: 'NEGOTIATION', description: 'Approve or reject a negotiated discount that exceeds the standard band' },
+  { code: PERMISSIONS.PROPOSAL_VIEW, module: 'PROPOSAL', description: 'View proposals inside Opportunity 360' },
+  { code: PERMISSIONS.PROPOSAL_CREATE, module: 'PROPOSAL', description: 'Draft a new proposal' },
+  { code: PERMISSIONS.PROPOSAL_EDIT, module: 'PROPOSAL', description: 'Edit a proposal and cut new versions of it' },
+  { code: PERMISSIONS.PROPOSAL_DELETE, module: 'PROPOSAL', description: 'Delete a draft proposal' },
+  { code: PERMISSIONS.TERMS_SET_VIEW, module: 'ADMINISTRATION', description: 'View reusable terms & conditions sets' },
+  { code: PERMISSIONS.TERMS_SET_MANAGE, module: 'ADMINISTRATION', description: 'Create and edit terms & conditions sets' },
+
   {
     code: PERMISSIONS.SO_OVERRIDE_RATE,
     module: 'SALE_ORDER',
     description: "Edit a line's rate away from the product's standard selling price",
   },
+
+  { code: PERMISSIONS.DELIVERY_VIEW, module: 'DELIVERY', description: 'View deliveries' },
+  { code: PERMISSIONS.DELIVERY_CREATE, module: 'DELIVERY', description: 'Create deliveries' },
+  { code: PERMISSIONS.DELIVERY_POST, module: 'DELIVERY', description: 'Post deliveries to stock' },
+
+  { code: PERMISSIONS.SI_VIEW, module: 'SALES_INVOICE', description: 'View sales invoices' },
+  { code: PERMISSIONS.SI_CREATE, module: 'SALES_INVOICE', description: 'Create sales invoices' },
+  { code: PERMISSIONS.SI_PAY, module: 'SALES_INVOICE', description: 'Record payments against sales invoices' },
+  { code: PERMISSIONS.SI_CANCEL, module: 'SALES_INVOICE', description: 'Cancel sales invoices' },
 
   { code: PERMISSIONS.GRN_VIEW, module: 'GRN', description: 'View goods receipt notes' },
   { code: PERMISSIONS.GRN_CREATE, module: 'GRN', description: 'Create goods receipt notes' },
@@ -466,6 +656,60 @@ export const PERMISSION_CATALOG: Array<{ code: PermissionCode; module: string; d
   { code: PERMISSIONS.TEMPLATE_VIEW, module: 'ADMINISTRATION', description: 'View notification/email/SMS/WhatsApp templates' },
   { code: PERMISSIONS.TEMPLATE_MANAGE, module: 'ADMINISTRATION', description: 'Create and edit notification/email/SMS/WhatsApp templates' },
 
+  { code: PERMISSIONS.DOC_TEMPLATE_VIEW, module: 'DOCUMENT_TEMPLATE', description: 'View document print templates' },
+  { code: PERMISSIONS.DOC_TEMPLATE_CREATE, module: 'DOCUMENT_TEMPLATE', description: 'Create document print templates' },
+  { code: PERMISSIONS.DOC_TEMPLATE_EDIT, module: 'DOCUMENT_TEMPLATE', description: 'Edit a document template design' },
+  { code: PERMISSIONS.DOC_TEMPLATE_DELETE, module: 'DOCUMENT_TEMPLATE', description: 'Delete or archive a document template' },
+  { code: PERMISSIONS.DOC_TEMPLATE_SET_DEFAULT, module: 'DOCUMENT_TEMPLATE', description: 'Set the default template for a document type' },
+  { code: PERMISSIONS.DOC_TEMPLATE_PUBLISH, module: 'DOCUMENT_TEMPLATE', description: 'Publish a template version for live use' },
+  { code: PERMISSIONS.DOC_TEMPLATE_PREVIEW, module: 'DOCUMENT_TEMPLATE', description: 'Preview a template against a real document' },
+
+
+  { code: PERMISSIONS.ATTENDANCE_VIEW, module: 'ATTENDANCE', description: 'View attendance records' },
+  { code: PERMISSIONS.ATTENDANCE_MANAGE, module: 'ATTENDANCE', description: 'Record and edit attendance' },
+  { code: PERMISSIONS.ATTENDANCE_CORRECT, module: 'ATTENDANCE', description: 'Raise an attendance correction request' },
+  { code: PERMISSIONS.ATTENDANCE_APPROVE, module: 'ATTENDANCE', description: 'Approve attendance corrections' },
+  { code: PERMISSIONS.SHIFT_VIEW, module: 'ATTENDANCE', description: 'View shifts and rosters' },
+  { code: PERMISSIONS.SHIFT_MANAGE, module: 'ATTENDANCE', description: 'Create and edit shifts' },
+  { code: PERMISSIONS.ROSTER_MANAGE, module: 'ATTENDANCE', description: 'Assign employees to shifts' },
+  { code: PERMISSIONS.OD_VIEW, module: 'ATTENDANCE', description: 'View on-duty records' },
+  { code: PERMISSIONS.OD_CREATE, module: 'ATTENDANCE', description: 'Raise an on-duty request' },
+  { code: PERMISSIONS.OD_APPROVE, module: 'ATTENDANCE', description: 'Approve on-duty requests' },
+  { code: PERMISSIONS.PERMISSION_VIEW, module: 'ATTENDANCE', description: 'View short-duration permissions' },
+  { code: PERMISSIONS.PERMISSION_CREATE, module: 'ATTENDANCE', description: 'Raise a permission request' },
+  { code: PERMISSIONS.PERMISSION_APPROVE, module: 'ATTENDANCE', description: 'Approve permission requests' },
+  { code: PERMISSIONS.OVERTIME_VIEW, module: 'ATTENDANCE', description: 'View overtime records' },
+  { code: PERMISSIONS.OVERTIME_MANAGE, module: 'ATTENDANCE', description: 'Record and edit overtime' },
+  { code: PERMISSIONS.OVERTIME_APPROVE, module: 'ATTENDANCE', description: 'Approve overtime' },
+  { code: PERMISSIONS.LEAVE_VIEW, module: 'LEAVE', description: 'View leave requests and balances' },
+  { code: PERMISSIONS.LEAVE_APPLY, module: 'LEAVE', description: 'Apply for leave' },
+  { code: PERMISSIONS.LEAVE_APPROVE, module: 'LEAVE', description: 'Approve leave requests' },
+  { code: PERMISSIONS.LEAVE_POLICY_MANAGE, module: 'LEAVE', description: 'Configure leave types and policies' },
+  { code: PERMISSIONS.LEAVE_BALANCE_ADJUST, module: 'LEAVE', description: 'Adjust leave balances manually' },
+  { code: PERMISSIONS.SALARY_VIEW, module: 'PAYROLL', description: 'View employee salary structures' },
+  { code: PERMISSIONS.SALARY_STRUCTURE_MANAGE, module: 'PAYROLL', description: 'Create and revise salary structures' },
+  { code: PERMISSIONS.SALARY_REVISION_APPROVE, module: 'PAYROLL', description: 'Approve salary revisions' },
+  { code: PERMISSIONS.PAYROLL_VIEW, module: 'PAYROLL', description: 'View payroll runs' },
+  { code: PERMISSIONS.PAYROLL_PROCESS, module: 'PAYROLL', description: 'Run payroll calculation' },
+  { code: PERMISSIONS.PAYROLL_APPROVE, module: 'PAYROLL', description: 'Approve a calculated payroll' },
+  { code: PERMISSIONS.PAYROLL_LOCK, module: 'PAYROLL', description: 'Lock an approved payroll' },
+  { code: PERMISSIONS.PAYROLL_ADJUST, module: 'PAYROLL', description: 'Adjust or reprocess a locked payroll' },
+  { code: PERMISSIONS.PAYSLIP_VIEW, module: 'PAYROLL', description: 'View payslips' },
+  { code: PERMISSIONS.PAYSLIP_GENERATE, module: 'PAYROLL', description: 'Generate and issue payslips' },
+  { code: PERMISSIONS.STATUTORY_VIEW, module: 'PAYROLL', description: 'View statutory configuration' },
+  { code: PERMISSIONS.STATUTORY_MANAGE, module: 'PAYROLL', description: 'Configure PF, ESI, PT and TDS rules' },
+  { code: PERMISSIONS.LOAN_VIEW, module: 'PAYROLL', description: 'View employee loans and advances' },
+  { code: PERMISSIONS.LOAN_MANAGE, module: 'PAYROLL', description: 'Create and edit loans and advances' },
+  { code: PERMISSIONS.LOAN_APPROVE, module: 'PAYROLL', description: 'Approve loans and advances' },
+  { code: PERMISSIONS.REIMBURSEMENT_VIEW, module: 'PAYROLL', description: 'View reimbursement claims' },
+  { code: PERMISSIONS.REIMBURSEMENT_CREATE, module: 'PAYROLL', description: 'Raise a reimbursement claim' },
+  { code: PERMISSIONS.REIMBURSEMENT_APPROVE, module: 'PAYROLL', description: 'Approve reimbursement claims' },
+  { code: PERMISSIONS.EMPLOYEE_MOVEMENT_MANAGE, module: 'HRMS', description: 'Record promotions, transfers and other movements' },
+  { code: PERMISSIONS.EXIT_MANAGE, module: 'HRMS', description: 'Manage resignations and exits' },
+  { code: PERMISSIONS.FNF_PROCESS, module: 'PAYROLL', description: 'Prepare a full and final settlement' },
+  { code: PERMISSIONS.FNF_APPROVE, module: 'PAYROLL', description: 'Approve a full and final settlement' },
+  { code: PERMISSIONS.HR_DASHBOARD_VIEW, module: 'HRMS', description: 'View HR and payroll dashboards' },
+  { code: PERMISSIONS.HR_REPORT_VIEW, module: 'HRMS', description: 'View HR and payroll reports' },
   { code: PERMISSIONS.EMPLOYEE_VIEW, module: 'HRMS', description: 'View employee records' },
   { code: PERMISSIONS.EMPLOYEE_CREATE, module: 'HRMS', description: 'Create new employees' },
   { code: PERMISSIONS.EMPLOYEE_EDIT, module: 'HRMS', description: 'Edit employee records' },

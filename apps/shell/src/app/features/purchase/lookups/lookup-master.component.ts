@@ -22,6 +22,7 @@ import {
 } from '../../../shared/components/data-table/data-table.component';
 import type { LookupRow } from '../models/purchase.models';
 import { LookupService } from '../services/purchase.service';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 /** Route `data` config that specialises this one component per master. */
 export interface LookupConfig {
@@ -43,15 +44,13 @@ export interface LookupConfig {
  */
 @Component({
   selector: 'app-lookup-master',
-  imports: [
-    ReactiveFormsModule,
+  imports: [ReactiveFormsModule,
     MatButtonModule,
     MatIconModule,
     MatMenuModule,
     DataTableComponent,
     DataTableCellDirective,
-    BreadcrumbComponent,
-  ],
+    BreadcrumbComponent, AutoCapitalizeDirective],
   templateUrl: './lookup-master.component.html',
 })
 export class LookupMasterComponent {

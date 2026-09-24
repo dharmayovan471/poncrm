@@ -20,6 +20,7 @@ import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/bread
 import type { Product, Warehouse } from '../models/purchase.models';
 import { RequisitionService } from '../services/procurement.service';
 import { ProductService, WarehouseService } from '../services/purchase.service';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
@@ -27,7 +28,7 @@ const round = (value: number) => Math.round(value * 100) / 100;
 
 @Component({
   selector: 'app-requisition-form',
-  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent],
+  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, AutoCapitalizeDirective],
   templateUrl: './requisition-form.component.html',
 })
 export class RequisitionFormComponent {

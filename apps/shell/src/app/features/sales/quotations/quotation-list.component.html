@@ -1,0 +1,56 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'Sales' }, { label: 'Quotations' }]" />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Sales Quotations</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">Raise, send and track quotations for customers.</p>
+    </div>
+    <button class="btn-primary" type="button" (click)="createQuotation()">
+      <mat-icon>add</mat-icon>
+      New Quotation
+    </button>
+  </div>
+
+  <app-list-filters
+    [filters]="filterDefs()"
+    [values]="filterValues()"
+    searchPlaceholder="Search by quotation number or customer..."
+    (valuesChange)="onFiltersChange($event)"
+  />
+
+  <app-data-table
+    [columns]="columns"
+    [rows]="rows()"
+    [loading]="loading()"
+    [total]="total()"
+    [page]="page()"
+    [pageSize]="pageSize()"
+    [rowClickable]="true"
+    [showToolbar]="true"
+
+    exportName="quotations"
+
+    emptyIcon="request_quote"
+
+    [emptyMessage]="emptyMessage()"
+    (pageChange)="onPageChange($event)"
+    (sortChange)="onSortChange($event)"
+    (rowClick)="onRowClick($event)"
+  (refresh)="reload()"
+  >
+    <ng-template appDataTableCell="quotationNumber" let-row>
+      <span class="font-mono text-xs font-medium text-gray-900 dark:text-gray-100">{{ row.quotationNumber }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="quotationDate" let-row>{{ row.quotationDate | date: 'dd MMM yyyy' }}</ng-template>
+    <ng-template appDataTableCell="validUntil" let-row>
+      {{ row.validUntil ? (row.validUntil | date: 'dd MMM yyyy') : '—' }}
+    </ng-template>
+    <ng-template appDataTableCell="grandTotal" let-row>
+      <span class="font-medium">{{ row.grandTotal | money }}</span>
+    </ng-template>
+    <ng-template appDataTableCell="status" let-row>
+      <app-status-chip [status]="row.status" variant="sales-quotation-status" />
+    </ng-template>
+  </app-data-table>
+</div>

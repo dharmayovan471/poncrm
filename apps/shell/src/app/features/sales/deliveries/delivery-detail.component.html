@@ -1,0 +1,238 @@
+@switch (state()) {
+  @case ('loading') {
+    <div class="screen-only flex items-center justify-center gap-3 py-16">
+      <mat-spinner diameter="32" />
+      <span>Loading delivery...</span>
+    </div>
+  }
+  @case ('error') {
+    <div class="screen-only theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+      <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+        <mat-icon>error_outline</mat-icon>
+        <span>{{ errorMessage() }}</span>
+      </div>
+      <button type="button" class="btn-secondary" (click)="load()">Retry</button>
+    </div>
+  }
+  @case ('ready') {
+    @if (delivery(); as d) {
+      <!-- ============================ SCREEN ============================ -->
+      <div class="screen-only flex flex-col gap-4">
+        <app-breadcrumb
+          [items]="[
+            { label: 'Dashboard', route: '/dashboard' },
+            { label: 'Sales' },
+            { label: 'Deliveries', route: '/sales/deliveries' },
+            { label: d.deliveryNumber },
+          ]"
+        />
+
+        <div class="theme-card flex flex-wrap items-center justify-between gap-4 bg-white p-4 dark:bg-gray-900">
+          <div class="flex flex-col gap-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="text-page-title">{{ d.deliveryNumber }}</h1>
+              <app-status-chip [status]="d.status" variant="delivery-status" />
+            </div>
+            <p class="text-sm text-gray-500 dark:text-gray-400">
+              Delivered {{ d.deliveryDate | date: 'mediumDate' }}
+              @if (d.postedAt) {
+                <span class="text-gray-300 dark:text-gray-700">&middot;</span>
+                Posted to stock {{ d.postedAt | date: 'medium' }}
+              }
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            @if (d.status === 'POSTED') {
+              <a class="btn-primary" [routerLink]="['/sales/invoices', 'new']" [queryParams]="{ deliveryId: d.id }">
+                <mat-icon>receipt</mat-icon>
+                Create Invoice
+              </a>
+            }
+            <a class="btn-secondary" [routerLink]="['/sales/orders', d.saleOrderId]">
+              <mat-icon>point_of_sale</mat-icon>
+              View Sale Order
+            </a>
+            <a class="btn-secondary" [routerLink]="['/inventory/ledger']">
+              <mat-icon>list_alt</mat-icon>
+              Stock Ledger
+            </a>
+            <button type="button" class="btn-secondary" (click)="print()">
+              <mat-icon>print</mat-icon>
+              Print / Save PDF
+            </button>
+          </div>
+        </div>
+
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Information</h2>
+          <dl class="grid grid-cols-1 gap-4 text-sm sm:grid-cols-3">
+            <div><dt class="text-gray-500 dark:text-gray-400">Sale order</dt><dd class="mt-0.5 font-medium">{{ d.orderNumber }}</dd></div>
+            <div><dt class="text-gray-500 dark:text-gray-400">Warehouse</dt><dd class="mt-0.5 font-medium">{{ d.warehouseName }}</dd></div>
+            <div><dt class="text-gray-500 dark:text-gray-400">Tracking number</dt><dd class="mt-0.5 font-medium">{{ d.trackingNumber || '—' }}</dd></div>
+            <div><dt class="text-gray-500 dark:text-gray-400">Transporter</dt><dd class="mt-0.5 font-medium">{{ d.transporterName || '—' }}</dd></div>
+            <div><dt class="text-gray-500 dark:text-gray-400">Vehicle</dt><dd class="mt-0.5 font-medium">{{ d.vehicleNumber || '—' }}</dd></div>
+            <div><dt class="text-gray-500 dark:text-gray-400">Driver</dt><dd class="mt-0.5 font-medium">{{ d.driverName || '—' }}</dd></div>
+            <div><dt class="text-gray-500 dark:text-gray-400">Received by</dt><dd class="mt-0.5 font-medium">{{ d.receivedByName || '—' }}</dd></div>
+            <div class="sm:col-span-2"><dt class="text-gray-500 dark:text-gray-400">Shipping address</dt><dd class="mt-0.5 font-medium">{{ d.shippingAddress || '—' }}</dd></div>
+            @if (d.remarks) {
+              <div class="sm:col-span-3"><dt class="text-gray-500 dark:text-gray-400">Remarks</dt><dd class="mt-0.5">{{ d.remarks }}</dd></div>
+            }
+          </dl>
+        </div>
+
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Delivered Items</h2>
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-[720px] text-sm">
+              <thead>
+                <tr class="border-b border-gray-100 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:text-gray-400">
+                  <th class="pb-2 pr-2 font-medium">#</th>
+                  <th class="pb-2 pr-2 font-medium">Product</th>
+                  <th class="pb-2 pr-2 text-right font-medium">Delivered</th>
+                  <th class="pb-2 pr-2 font-medium">Batch</th>
+                  <th class="pb-2 pr-2 text-right font-medium">Rate</th>
+                  <th class="pb-2 text-right font-medium">Value</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of d.items; track item.id) {
+                  <tr class="border-b border-gray-50 last:border-b-0 dark:border-gray-800/60">
+                    <td class="py-2.5 pr-2 text-gray-400">{{ item.lineNumber }}</td>
+                    <td class="py-2.5 pr-2">
+                      <div class="flex flex-col">
+                        <span class="font-medium text-gray-900 dark:text-gray-100">{{ item.productName }}</span>
+                        <span class="text-xs text-gray-500 dark:text-gray-400">{{ item.sku }}</span>
+                      </div>
+                    </td>
+                    <td class="py-2.5 pr-2 text-right font-medium text-green-700 dark:text-green-400">{{ item.deliveredQuantity }}</td>
+                    <td class="py-2.5 pr-2">{{ item.batchNumber || '—' }}</td>
+                    <td class="py-2.5 pr-2 text-right">{{ item.unitRate }}</td>
+                    <td class="py-2.5 text-right font-medium">{{ item.lineValue }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <div class="mt-4 flex flex-col gap-1.5 border-t border-gray-100 pt-4 text-sm dark:border-gray-800 sm:max-w-xs">
+            <div class="mt-1 flex justify-between border-t border-gray-200 pt-2 text-base font-semibold dark:border-gray-700">
+              <span>Delivered value</span><span>{{ d.totalValue }}</span>
+            </div>
+          </div>
+
+          <p class="form-helper mt-4">
+            This delivery is final. Corrections are made with a future Sales Return, not by editing this document.
+          </p>
+        </div>
+      </div>
+
+      <!-- ========================= A4 DELIVERY CHALLAN COPY ========================= -->
+      <div class="doc-copy">
+        <table style="width: 100%; border: none; margin-bottom: 4mm">
+          <tr>
+            <td style="border: none; vertical-align: top; width: 62%">
+              @if (d.company?.logoUrl) {
+                <img [src]="d.company!.logoUrl!" alt="" style="max-height: 18mm; margin-bottom: 2mm" />
+              }
+              <div style="font-size: 13pt; font-weight: 700">{{ d.company?.legalName || d.company?.companyName }}</div>
+              <div style="font-size: 9pt">{{ companyAddress() }}</div>
+              @if (d.company?.taxGstNumber) {
+                <div style="font-size: 9pt; font-weight: 600">GSTIN: {{ d.company!.taxGstNumber }}</div>
+              }
+            </td>
+            <td style="border: none; vertical-align: top; text-align: right">
+              <div class="doc-heading">DELIVERY CHALLAN</div>
+              <div style="font-size: 9pt; margin-top: 2mm">
+                <div><strong>Challan No:</strong> {{ d.deliveryNumber }}</div>
+                <div><strong>Date:</strong> {{ d.deliveryDate | date: 'dd MMM yyyy' }}</div>
+                <div><strong>Against SO:</strong> {{ d.orderNumber }}</div>
+                @if (d.trackingNumber) {
+                  <div><strong>Tracking:</strong> {{ d.trackingNumber }}</div>
+                }
+              </div>
+            </td>
+          </tr>
+        </table>
+
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 3mm">
+          <tr>
+            <td class="doc-box" style="width: 34%">
+              <div style="font-weight: 700; font-size: 9pt; margin-bottom: 1mm">CONSIGNEE</div>
+              <div style="font-weight: 600">{{ d.customer?.customerName }}</div>
+              <div style="font-size: 9pt">{{ d.shippingAddress || customerAddress() }}</div>
+              @if (d.customer?.gstNumber) {
+                <div style="font-size: 9pt; font-weight: 600">GSTIN: {{ d.customer!.gstNumber }}</div>
+              }
+            </td>
+            <td class="doc-box" style="width: 33%">
+              <div style="font-weight: 700; font-size: 9pt; margin-bottom: 1mm">DISPATCHED FROM</div>
+              <div style="font-weight: 600">{{ d.warehouseName }}</div>
+              <div style="font-size: 9pt">{{ warehouseAddress() }}</div>
+            </td>
+            <td class="doc-box" style="width: 33%">
+              <div style="font-weight: 700; font-size: 9pt; margin-bottom: 1mm">TRANSPORT</div>
+              <div style="font-size: 9pt">Transporter: {{ d.transporterName || '—' }}</div>
+              <div style="font-size: 9pt">Vehicle: {{ d.vehicleNumber || '—' }}</div>
+              <div style="font-size: 9pt">Driver: {{ d.driverName || '—' }}</div>
+            </td>
+          </tr>
+        </table>
+
+        <table class="doc-table doc-items">
+          <thead>
+            <tr>
+              <th style="width: 8mm">#</th>
+              <th>Description</th>
+              <th style="width: 20mm">Batch</th>
+              <th style="width: 18mm" class="num">Qty</th>
+              <th style="width: 20mm" class="num">Rate</th>
+              <th style="width: 24mm" class="num">Value</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of d.items; track item.id) {
+              <tr>
+                <td>{{ item.lineNumber }}</td>
+                <td>{{ item.productName }} ({{ item.sku }})</td>
+                <td>{{ item.batchNumber || '—' }}</td>
+                <td class="num">{{ item.deliveredQuantity }}</td>
+                <td class="num">{{ item.unitRate }}</td>
+                <td class="num">{{ item.lineValue }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+
+        <table class="doc-totals" style="width: 100%; border-collapse: collapse; margin-top: 3mm">
+          <tr>
+            <td style="width: 58%; border: none"></td>
+            <td style="width: 42%; vertical-align: top; padding-left: 3mm; border: none">
+              <table class="doc-table">
+                <tr style="background: #f1f1f1; font-weight: 700"><td>TOTAL VALUE</td><td class="num">{{ d.totalValue }}</td></tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+
+        <table class="doc-signature" style="width: 100%; border-collapse: collapse; margin-top: 3mm">
+          <tr>
+            <td class="doc-box" style="width: 62%; vertical-align: top">
+              <div style="font-weight: 700; font-size: 9pt">Received in good condition by</div>
+              <div style="margin-top: 4mm; font-size: 9pt">Name: {{ d.receivedByName || '_________________________' }}</div>
+              <div style="margin-top: 6mm; font-size: 9pt">Signature: _________________________</div>
+            </td>
+            <td class="doc-box" style="width: 38%; vertical-align: bottom; height: 30mm; text-align: center">
+              <div style="font-size: 9pt">For {{ d.company?.legalName || d.company?.companyName }}</div>
+              <div style="height: 16mm"></div>
+              <div style="border-top: 0.4pt solid #666; padding-top: 1mm; font-size: 9pt">Authorised Signatory</div>
+            </td>
+          </tr>
+        </table>
+
+        <div class="doc-page-footer">
+          <span>{{ d.deliveryNumber }} &middot; {{ d.company?.companyName }}</span>
+        </div>
+      </div>
+    }
+  }
+}

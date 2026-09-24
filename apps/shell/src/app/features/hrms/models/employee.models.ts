@@ -8,6 +8,7 @@ export interface Employee {
   firstName: string;
   middleName: string | null;
   lastName: string | null;
+  fatherName: string | null;
   displayName: string | null;
   photoUrl: string | null;
   dateOfBirth: string | null;
@@ -24,6 +25,21 @@ export interface Employee {
   stateId: string | null;
   districtId: string | null;
   postalCode: string | null;
+
+  permanentSameAsCurrent: boolean;
+  permanentAddressLine1: string | null;
+  permanentCountryId: string | null;
+  permanentStateId: string | null;
+  permanentDistrictId: string | null;
+  permanentPostalCode: string | null;
+
+  weeklyOff: string | null;
+
+  panNumber: string | null;
+  uanNumber: string | null;
+  esicNumber: string | null;
+  /** Masked (e.g. `********1234`) in every list/detail response — never sent in full by the API. */
+  aadhaarNumber: string | null;
 
   employeeTypeId: string | null;
   employeeCategoryId: string | null;
@@ -85,6 +101,7 @@ export interface EmployeeEmergencyContact {
 }
 
 export type EmployeeDocumentStatus = 'VALID' | 'EXPIRING_SOON' | 'EXPIRED';
+export type DocumentVerificationStatus = 'PENDING' | 'VERIFIED' | 'REJECTED';
 
 export interface EmployeeDocument {
   id: string;
@@ -97,6 +114,10 @@ export interface EmployeeDocument {
   issueDate: string | null;
   expiryDate: string | null;
   status: EmployeeDocumentStatus | null;
+  verificationStatus: DocumentVerificationStatus;
+  verifiedBy: string | null;
+  verifiedByName?: string | null;
+  verifiedAt: string | null;
   createdAt: string;
 }
 

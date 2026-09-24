@@ -96,15 +96,6 @@
         }
       </mat-menu>
 
-      <button type="button" class="btn-tertiary btn-sm" [matMenuTriggerFor]="bulkPriorityMenu" [disabled]="bulkActionBusy()">
-        <mat-icon class="!text-[16px]">flag_circle</mat-icon> Change Priority
-      </button>
-      <mat-menu #bulkPriorityMenu="matMenu">
-        @for (p of priorities; track p) {
-          <button mat-menu-item type="button" (click)="bulkChangePriority(p)">{{ priorityLabel(p) }}</button>
-        }
-      </mat-menu>
-
       <a class="btn-tertiary btn-sm" [href]="bulkExportUrl()">
         <mat-icon class="!text-[16px]">download</mat-icon> Export
       </a>
@@ -124,7 +115,7 @@
         <input
           type="search"
           class="form-input"
-          placeholder="Search by lead number, customer, division, contact, mobile or email..."
+          placeholder="Search by lead no., customer, contact, mobile, email, MPN / product code, model, product or requirement description..."
           [value]="searchTerm()"
           (input)="onSearchInput($any($event.target).value)"
         />
@@ -158,11 +149,6 @@
         @for (option of leadStatuses(); track option.id) { <option [value]="option.id">{{ option.name }}</option> }
       </select>
 
-      <select class="form-select form-select-sm w-auto" aria-label="Filter by priority" [ngModel]="priority()" (ngModelChange)="priority.set($event); onFilterChange()">
-        <option value="">Priority: All</option>
-        @for (p of priorities; track p) { <option [value]="p">{{ priorityLabel(p) }}</option> }
-      </select>
-
       <select class="form-select form-select-sm w-auto" aria-label="Filter by temperature" [ngModel]="leadTemperatureId()" (ngModelChange)="leadTemperatureId.set($event); onFilterChange()">
         <option value="">Temperature: All</option>
         @for (option of leadTemperatures(); track option.id) { <option [value]="option.id">{{ option.name }}</option> }
@@ -192,10 +178,13 @@
           @for (option of products(); track option.id) { <option [value]="option.id">{{ option.productName }}</option> }
         </select>
 
-        <select class="form-select form-select-sm w-auto" aria-label="Filter by customer" [ngModel]="customerId()" (ngModelChange)="customerId.set($event); onCustomerFilterChanged()">
-          <option value="">Customer: All</option>
-          @for (option of customers(); track option.id) { <option [value]="option.id">{{ option.customerName }}</option> }
-        </select>
+        <div class="w-64">
+          <app-customer-search
+            placeholder="Customer: All"
+            [selectedCustomer]="selectedCustomer()"
+            (customerSelected)="onCustomerFilterChanged($event)"
+          />
+        </div>
 
         @if (customerId()) {
           <select class="form-select form-select-sm w-auto" aria-label="Filter by division" [ngModel]="divisionId()" (ngModelChange)="divisionId.set($event); onFilterChange()">
@@ -222,7 +211,7 @@
           </span>
         }
         @if (lostOnly()) { <span class="filter-chip">Lost Leads only</span> }
-        @if (behaviourFilter()) { <span class="filter-chip">{{ behaviourFilter() }} only</span> }
+        @if (behaviourFilter()) { <span class="filter-chip">{{ behaviourFilter() === 'PIPELINE' ? 'Pipeline (open)' : behaviourFilter() }} only</span> }
         <button type="button" class="btn-tertiary btn-sm" (click)="clearAllFilters()">Clear All</button>
       </div>
     }
@@ -343,12 +332,6 @@
         } @else { <span class="text-xs text-gray-400">&mdash;</span> }
       </ng-template>
 
-      <ng-template appDataTableCell="priority" let-row>
-        @if (row.priority) {
-          <span class="priority-badge" [class]="'priority-' + row.priority.toLowerCase()">{{ priorityLabel(row.priority) }}</span>
-        } @else { <span class="text-xs text-gray-400">&mdash;</span> }
-      </ng-template>
-
       <ng-template appDataTableCell="temperature" let-row>
         @if (row.temperatureName) {
           <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [style.background-color]="row.temperatureColour + '22'" [style.color]="row.temperatureColour">{{ row.temperatureName }}</span>
@@ -437,9 +420,6 @@
             <button mat-menu-item type="button" [matMenuTriggerFor]="changeStatusMenu">
               <mat-icon>flag</mat-icon><span>Change Status</span>
             </button>
-            <button mat-menu-item type="button" [matMenuTriggerFor]="changePriorityMenu">
-              <mat-icon>flag_circle</mat-icon><span>Change Priority</span>
-            </button>
           }
           @if (permissions.has(P.LEAD_DELETE)) {
             <button mat-menu-item type="button" class="text-red-600!" (click)="deleteLead(row, $event)">
@@ -455,11 +435,6 @@
         <mat-menu #changeStatusMenu="matMenu">
           @for (st of leadStatuses(); track st.id) {
             <button mat-menu-item type="button" (click)="changeStatusFor(row, st.id)">{{ st.name }}</button>
-          }
-        </mat-menu>
-        <mat-menu #changePriorityMenu="matMenu">
-          @for (p of priorities; track p) {
-            <button mat-menu-item type="button" (click)="changePriorityFor(row, p)">{{ priorityLabel(p) }}</button>
           }
         </mat-menu>
       </ng-template>
@@ -516,9 +491,6 @@
               @if (row.temperatureName) {
                 <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [style.background-color]="row.temperatureColour + '22'" [style.color]="row.temperatureColour">{{ row.temperatureName }}</span>
               }
-              @if (row.priority) {
-                <span class="priority-badge" [class]="'priority-' + row.priority.toLowerCase()">{{ priorityLabel(row.priority) }}</span>
-              }
             </div>
           </div>
 
@@ -560,7 +532,7 @@
           <button type="button" class="btn-tertiary btn-sm" (click)="closeImportDialog()"><mat-icon>close</mat-icon></button>
         </div>
         <p class="mb-3 text-sm text-gray-500 dark:text-gray-400">
-          CSV with a header row using column names like <code>leadName</code>, <code>companyName</code>, <code>sourceName</code>, <code>statusName</code>, <code>priority</code>, <code>expectedValue</code>.
+          CSV with a header row using column names like <code>leadName</code>, <code>companyName</code>, <code>sourceName</code>, <code>statusName</code>, <code>temperatureName</code>, <code>expectedValue</code>.
         </p>
         <label class="flex cursor-pointer flex-col items-center gap-2 rounded-md border-2 border-dashed border-gray-300 p-6 text-center hover:border-primary dark:border-gray-700">
           <mat-icon class="!text-3xl text-gray-400">upload_file</mat-icon>
@@ -607,7 +579,6 @@
           <div><dt class="text-xs text-gray-400">Owner</dt><dd>{{ p.ownerName || 'Unassigned' }}</dd></div>
           <div><dt class="text-xs text-gray-400">Source</dt><dd>{{ p.sourceName || '—' }}</dd></div>
           <div><dt class="text-xs text-gray-400">Status</dt><dd>{{ p.statusName || '—' }}</dd></div>
-          <div><dt class="text-xs text-gray-400">Priority</dt><dd>{{ p.priority ? priorityLabel(p.priority) : '—' }}</dd></div>
           <div><dt class="text-xs text-gray-400">Temperature</dt><dd>{{ p.temperatureName || '—' }}</dd></div>
           <div><dt class="text-xs text-gray-400">Expected Value</dt><dd>{{ p.expectedValue === null ? '—' : formatCompactCurrency(p.expectedValue) }}</dd></div>
           <div><dt class="text-xs text-gray-400">Next Follow-up</dt><dd>{{ p.nextFollowUpDate || 'No Follow-up' }}</dd></div>

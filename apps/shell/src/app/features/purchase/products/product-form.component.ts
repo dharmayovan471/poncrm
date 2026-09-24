@@ -16,6 +16,7 @@ import type { CrmMasterRow } from '../../crm/models/crm-master.models';
 import { QuestionEditorComponent } from '../../crm/question-templates/question-editor.component';
 import type { LookupRow } from '../models/purchase.models';
 import { LookupService, ProductService } from '../services/purchase.service';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
@@ -34,7 +35,7 @@ const NUMERIC_FIELDS = [
 
 @Component({
   selector: 'app-product-form',
-  imports: [FormsModule, ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, QuestionEditorComponent],
+  imports: [FormsModule, ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, QuestionEditorComponent, AutoCapitalizeDirective],
   templateUrl: './product-form.component.html',
 })
 export class ProductFormComponent {
@@ -50,6 +51,7 @@ export class ProductFormComponent {
 
   protected readonly categories = signal<LookupRow[]>([]);
   protected readonly brands = signal<LookupRow[]>([]);
+  protected readonly models = signal<LookupRow[]>([]);
   protected readonly uoms = signal<LookupRow[]>([]);
   protected readonly taxGroups = signal<LookupRow[]>([]);
   /** The new CRM classification (Software/Hardware/AMC/...) — distinct from the `productType` fixed enum above. */
@@ -81,12 +83,14 @@ export class ProductFormComponent {
     productCategoryId: [''],
     subCategoryId: [''],
     brandId: [''],
+    modelId: [''],
     uomId: [''],
     purchaseUomId: [''],
     salesUomId: [''],
     taxGroupId: [''],
     hsnSacCode: [''],
     barcode: [''],
+    mpnNumber: [''],
     conversionFactor: [1],
     minimumStock: [0],
     maximumStock: [null as number | null],
@@ -128,13 +132,15 @@ export class ProductFormComponent {
     forkJoin({
       categories: this.lookupService.list('product-categories', { pageSize: 100, isActive: true }),
       brands: this.lookupService.list('brands', { pageSize: 100, isActive: true }),
+      models: this.lookupService.list('product-models', { pageSize: 100, isActive: true }),
       uoms: this.lookupService.list('uoms', { pageSize: 100, isActive: true }),
       taxGroups: this.lookupService.list('tax-groups', { pageSize: 100, isActive: true }),
       crmProductTypes: this.crmMasterService.list('product-types', { pageSize: 100, isActive: true }),
     }).subscribe({
-      next: ({ categories, brands, uoms, taxGroups, crmProductTypes }) => {
+      next: ({ categories, brands, models, uoms, taxGroups, crmProductTypes }) => {
         if (categories.success) this.categories.set(categories.data.items);
         if (brands.success) this.brands.set(brands.data.items);
+        if (models.success) this.models.set(models.data.items);
         if (uoms.success) this.uoms.set(uoms.data.items);
         if (taxGroups.success) this.taxGroups.set(taxGroups.data.items);
         if (crmProductTypes.success) this.crmProductTypes.set(crmProductTypes.data.items);

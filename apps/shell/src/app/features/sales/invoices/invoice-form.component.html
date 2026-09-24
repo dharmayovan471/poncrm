@@ -1,0 +1,186 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb
+    [items]="[
+      { label: 'Dashboard', route: '/dashboard' },
+      { label: 'Sales' },
+      { label: 'Invoices', route: '/sales/invoices' },
+      { label: 'New Invoice' },
+    ]"
+  />
+
+  <h1 class="text-page-title">New Sales Invoice</h1>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading...</span>
+      </div>
+    }
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <div class="flex gap-2">
+          <button type="button" class="btn-primary" (click)="retry()">Retry</button>
+          <button type="button" class="btn-secondary" (click)="cancel()">Back to Invoices</button>
+        </div>
+      </div>
+    }
+    @case ('selecting-delivery') {
+      <div class="theme-card bg-white p-5 dark:bg-gray-900">
+        <h2 class="text-section-heading mb-2">Select a delivery to bill</h2>
+        <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">
+          An invoice is raised against a posted delivery, so the bill can be checked against what actually shipped.
+        </p>
+        @if (uninvoicedDeliveries().length === 0) {
+          <div class="flex flex-col items-start gap-3 py-6">
+            <p class="text-sm text-gray-500 dark:text-gray-400">
+              Every posted delivery has already been invoiced. Deliver against a sale order first.
+            </p>
+            <button type="button" class="btn-secondary" (click)="cancel()">Back to Invoices</button>
+          </div>
+        } @else {
+          <div class="max-w-xl">
+            <label class="form-label" for="deliverySelect">Delivery</label>
+            <select id="deliverySelect" class="form-select" (change)="selectDelivery($any($event.target).value)">
+              <option value="">Select a delivery</option>
+              @for (delivery of uninvoicedDeliveries(); track delivery.id) {
+                <option [value]="delivery.id">{{ delivery.deliveryNumber }} — {{ delivery.customerName }} ({{ delivery.totalValue }})</option>
+              }
+            </select>
+          </div>
+        }
+      </div>
+    }
+    @case ('ready') {
+      <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4 pb-20">
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">
+            Invoice against {{ deliveryNumber() }}
+          </h2>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div>
+              <label class="form-label" for="invoiceDate">Invoice date<span class="form-required">*</span></label>
+              <input id="invoiceDate" type="date" class="form-input" formControlName="invoiceDate" />
+              @if (fieldError(form.get('invoiceDate')); as message) {
+                <p class="form-error-text">{{ message }}</p>
+              }
+            </div>
+            <div>
+              <label class="form-label" for="dueDate">Due date</label>
+              <input id="dueDate" type="date" class="form-input" formControlName="dueDate" />
+            </div>
+          </div>
+        </div>
+
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-1 border-b border-gray-100 pb-2 dark:border-gray-800">Billed Items</h2>
+          <p class="mb-4 mt-2 text-xs text-gray-500 dark:text-gray-400">
+            Quantities and rates come from the delivery — the server rejects any line above what was actually shipped.
+          </p>
+
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-[760px] text-sm">
+              <thead>
+                <tr class="border-b border-gray-100 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:text-gray-400">
+                  <th class="pb-2 pr-2 font-medium">Product</th>
+                  <th class="w-24 pb-2 pr-2 font-medium">Qty</th>
+                  <th class="w-28 pb-2 pr-2 font-medium">Rate</th>
+                  <th class="w-20 pb-2 pr-2 font-medium">Disc %</th>
+                  <th class="w-20 pb-2 font-medium">Tax %</th>
+                </tr>
+              </thead>
+              <tbody formArrayName="items">
+                @for (line of items.controls; track $index; let i = $index) {
+                  <tr [formGroupName]="i" class="border-b border-gray-50 dark:border-gray-800/60">
+                    <td class="py-2 pr-2 font-medium text-gray-900 dark:text-gray-100">{{ productName(i) }}</td>
+                    <td class="py-2 pr-2">
+                      <input type="number" min="0.0001" step="0.0001" class="form-input form-input-sm" aria-label="Quantity" formControlName="quantity" (input)="onLineChanged()" />
+                    </td>
+                    <td class="py-2 pr-2">
+                      <input type="number" min="0" step="0.01" class="form-input form-input-sm" aria-label="Rate" formControlName="unitRate" (input)="onLineChanged()" />
+                    </td>
+                    <td class="py-2 pr-2">
+                      <input type="number" min="0" max="100" step="0.01" class="form-input form-input-sm" aria-label="Discount percent" formControlName="discountPercent" (input)="onLineChanged()" />
+                    </td>
+                    <td class="py-2">
+                      <input type="number" min="0" max="100" step="0.01" class="form-input form-input-sm" aria-label="Tax percent" formControlName="taxPercent" (input)="onLineChanged()" />
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="theme-card bg-white p-5 dark:bg-gray-900">
+          <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Summary</h2>
+          <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+            <div class="flex flex-col gap-4">
+              <div class="grid grid-cols-3 gap-4">
+                <div>
+                  <label class="form-label" for="orderDiscountPercent">Order disc %</label>
+                  <input id="orderDiscountPercent" type="number" min="0" max="100" step="0.01" class="form-input" formControlName="orderDiscountPercent" (input)="onLineChanged()" />
+                </div>
+                <div>
+                  <label class="form-label" for="shippingCharge">Shipping</label>
+                  <input id="shippingCharge" type="number" min="0" step="0.01" class="form-input" formControlName="shippingCharge" (input)="onLineChanged()" />
+                </div>
+                <div>
+                  <label class="form-label" for="otherCharges">Other charges</label>
+                  <input id="otherCharges" type="number" min="0" step="0.01" class="form-input" formControlName="otherCharges" (input)="onLineChanged()" />
+                </div>
+              </div>
+              <div>
+                <label class="form-label" for="notes">Notes</label>
+                <textarea id="notes" class="form-textarea" formControlName="notes" rows="3"></textarea>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-1.5 text-sm">
+              <div class="flex justify-between"><span class="text-gray-500 dark:text-gray-400">Subtotal</span><span class="tabular-nums">{{ totals().subtotal | money }}</span></div>
+              <div class="flex justify-between"><span class="text-gray-500 dark:text-gray-400">Order discount</span><span class="tabular-nums text-rose-600 dark:text-rose-400">−{{ totals().orderDiscountAmount | money }}</span></div>
+              <div class="flex justify-between">
+                <span class="text-gray-500 dark:text-gray-400">Tax (in subtotal)</span>
+                <span class="tabular-nums">{{ totals().tax | money }}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-gray-500 dark:text-gray-400">Shipping</span>
+                <span class="tabular-nums">{{ totals().shipping | money }}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-gray-500 dark:text-gray-400">Other charges</span>
+                <span class="tabular-nums">{{ totals().other | money }}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-gray-500 dark:text-gray-400">Round off</span>
+                <span class="tabular-nums">{{ totals().roundOff | money }}</span>
+              </div>
+              <!-- The one number people check before saving, so it gets the weight. -->
+              <div class="mt-3 flex items-baseline justify-between rounded-theme bg-gray-50 px-4 py-3 dark:bg-gray-800/60">
+                <span class="text-sm font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-300">Invoice total</span>
+                <span class="text-2xl font-bold tabular-nums text-gray-900 dark:text-gray-100">{{ totals().grand | money }}</span>
+              </div>
+              <p class="form-helper mt-2">
+                A preview while you type. The server recalculates every figure on save, and its result is what gets stored.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="fixed bottom-0 left-0 right-0 z-20 flex flex-wrap items-center gap-3 border-t border-gray-200 bg-white px-6 py-3 dark:border-gray-800 dark:bg-gray-900">
+          <button type="submit" class="btn-primary" [disabled]="saving()">
+            @if (saving()) {
+              <mat-spinner diameter="16" />
+            }
+            Create Invoice
+          </button>
+          <button type="button" class="btn-tertiary" (click)="cancel()" [disabled]="saving()">Cancel</button>
+        </div>
+      </form>
+    }
+  }
+</div>

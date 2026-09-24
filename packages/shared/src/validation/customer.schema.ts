@@ -26,8 +26,15 @@ const latitude = z.number().min(-90).max(90).optional();
 const longitude = z.number().min(-180).max(180).optional();
 
 export const createCustomerSchema = z.object({
-  /** Left blank to auto-generate from the tenant's number series. */
-  customerCode: z.string().max(30).optional(),
+  /**
+   * Left blank to auto-generate from the tenant's number series; a supplied
+   * value must be unique per tenant, enforced atomically by the DB's own
+   * unique index (see `conflictFromUniqueViolation` in `customer.service.ts`)
+   * since a shape check alone cannot close a race between two concurrent
+   * manual entries. Editable on update too — blank there means "leave the
+   * existing code alone", not "clear it".
+   */
+  customerCode: z.string().trim().max(30).optional(),
   customerName: z.string().min(1, 'Customer name is required').max(255),
   legalName: z.string().max(255).optional(),
   tradeName: z.string().max(255).optional(),
@@ -36,6 +43,10 @@ export const createCustomerSchema = z.object({
 
   customerTypeId: z.string().uuid().optional(),
   industryId: z.string().uuid().optional(),
+  /** Government / Private / Export — who is ultimately paying. */
+  originId: z.string().uuid().optional(),
+  /** The unit or segment inside that origin, finer-grained than industry. */
+  sectorId: z.string().uuid().optional(),
   companyName: z.string().max(255).optional(),
 
   email: z.string().max(255).email('Invalid email format').optional().or(z.literal('')),
@@ -84,6 +95,12 @@ export const createCustomerSchema = z.object({
   paymentTermId: z.string().uuid().optional(),
   currencyId: z.string().uuid().optional(),
   creditLimit: z.number().min(0, 'Credit limit cannot be negative').optional(),
+  /**
+   * The price list this account buys on. Empty string clears it, putting them
+   * back on the tenant's default list — without that, an assignment could
+   * never be undone through the form.
+   */
+  priceListId: z.string().uuid().optional().or(z.literal('')),
 
   status: z.enum(CUSTOMER_STATUSES).default('ACTIVE'),
   remarks: z.string().max(2000).optional(),
@@ -115,15 +132,16 @@ export type ContactRole = (typeof CONTACT_ROLES)[number];
 export const PREFERRED_CONTACT_METHODS = ['PHONE', 'EMAIL', 'WHATSAPP'] as const;
 export type PreferredContactMethod = (typeof PREFERRED_CONTACT_METHODS)[number];
 
-/** Exactly one parent — a contact belongs to a customer, or to a lead before any customer exists, never both. */
-function exactlyOneContactParent(v: { customerId?: string; leadId?: string }) {
-  return [v.customerId, v.leadId].filter(Boolean).length === 1;
+/** Exactly one parent — a contact belongs to a customer, a lead, or an opportunity, never more than one. */
+function exactlyOneContactParent(v: { customerId?: string; leadId?: string; opportunityId?: string }) {
+  return [v.customerId, v.leadId, v.opportunityId].filter(Boolean).length === 1;
 }
 
 export const createContactSchema = z
   .object({
     customerId: z.string().uuid().optional(),
     leadId: z.string().uuid().optional(),
+    opportunityId: z.string().uuid().optional(),
     /** Narrows a customer contact to one division — only meaningful alongside `customerId`, never `leadId` (checked below). */
     divisionId: z.string().uuid().optional(),
     contactName: z.string().min(1, 'Contact name is required').max(150),
@@ -140,7 +158,7 @@ export const createContactSchema = z
     isActive: z.boolean().default(true),
     notes: z.string().max(2000).optional(),
   })
-  .refine(exactlyOneContactParent, { message: 'A contact belongs to exactly one customer or lead', path: ['customerId'] })
+  .refine(exactlyOneContactParent, { message: 'A contact belongs to exactly one customer, lead or opportunity', path: ['customerId'] })
   .refine((v) => !v.divisionId || Boolean(v.customerId), { message: 'A division-scoped contact must belong to a customer', path: ['divisionId'] });
 export type CreateContactInput = z.infer<typeof createContactSchema>;
 
@@ -166,6 +184,7 @@ export const contactListQuerySchema = z.object({
   search: z.string().max(255).optional(),
   customerId: z.string().uuid().optional(),
   leadId: z.string().uuid().optional(),
+  opportunityId: z.string().uuid().optional(),
   divisionId: z.string().uuid().optional(),
   contactRole: z.enum(CONTACT_ROLES).optional(),
   isActive: z.coerce.boolean().optional(),

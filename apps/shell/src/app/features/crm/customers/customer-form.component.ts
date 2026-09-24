@@ -13,19 +13,23 @@ import type { Country, State } from '../../../core/api/geo.service';
 import { GeoService } from '../../../core/api/geo.service';
 import { ToastService } from '../../../core/notifications/toast.service';
 import { applyZodErrors, fieldError, zodValidate } from '../../../core/validation/zod-form';
+import { uniqueNumberValidator } from '../../../core/validation/unique-number.validator';
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
 import { confirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { CurrencyService, PaymentTermService } from '../../purchase/services/currency.service';
+import type { PriceListRow } from '../../sales/models/sales.models';
+import { PriceListService } from '../../sales/services/sales.service';
 import type { Currency, PaymentTerm } from '../../purchase/models/currency.models';
 import type { CrmMasterRow } from '../models/crm-master.models';
 import { CrmMasterService } from '../services/crm-master.service';
 import { CustomerService } from '../services/customer.service';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
 @Component({
   selector: 'app-customer-form',
-  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent],
+  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, AutoCapitalizeDirective],
   templateUrl: './customer-form.component.html',
 })
 export class CustomerFormComponent {
@@ -33,6 +37,7 @@ export class CustomerFormComponent {
   private readonly customerService = inject(CustomerService);
   private readonly masterService = inject(CrmMasterService);
   private readonly currencyService = inject(CurrencyService);
+  private readonly priceListService = inject(PriceListService);
   private readonly paymentTermService = inject(PaymentTermService);
   private readonly geoService = inject(GeoService);
   private readonly toast = inject(ToastService);
@@ -50,23 +55,53 @@ export class CustomerFormComponent {
 
   protected readonly customerTypes = signal<CrmMasterRow[]>([]);
   protected readonly industries = signal<CrmMasterRow[]>([]);
+  protected readonly origins = signal<CrmMasterRow[]>([]);
+  protected readonly sectors = signal<CrmMasterRow[]>([]);
   protected readonly territories = signal<CrmMasterRow[]>([]);
   protected readonly currencies = signal<Currency[]>([]);
   protected readonly paymentTerms = signal<PaymentTerm[]>([]);
+  protected readonly priceLists = signal<PriceListRow[]>([]);
 
   protected readonly countries = signal<Country[]>([]);
   protected readonly contactStates = signal<State[]>([]);
   protected readonly factoryStates = signal<State[]>([]);
   protected readonly sameAsContact = signal(false);
 
+  /**
+   * Auto (system-numbered, field locked) vs Manual (user types their own,
+   * checked live for duplicates). Create starts on Auto; `loadCustomer`
+   * switches an existing record to Manual with its current code shown,
+   * since that code already exists — switching back to Auto there does not
+   * renumber the account, it just re-locks the field.
+   */
+  protected readonly numberType = signal<'AUTO' | 'MANUAL'>('AUTO');
+
+  protected setNumberType(type: 'AUTO' | 'MANUAL'): void {
+    this.numberType.set(type);
+    const control = this.form.get('customerCode');
+    if (!control) return;
+    if (type === 'AUTO') {
+      control.disable();
+      if (!this.isEdit) control.setValue('');
+    } else {
+      control.enable();
+    }
+  }
+
   protected readonly form: FormGroup = this.fb.group({
     customerName: ['', [Validators.required, Validators.maxLength(255)]],
-    customerCode: [''],
+    customerCode: [
+      { value: '', disabled: true },
+      [],
+      [uniqueNumberValidator((v) => this.customerService.checkNumber(v, this.isEdit ? this.customerId! : undefined), 'Customer code')],
+    ],
     legalName: [''],
     tradeName: [''],
     shortCode: [''],
     customerTypeId: [''],
     industryId: [''],
+    originId: [''],
+    sectorId: [''],
     companyName: [''],
     email: [''],
     mobile: [''],
@@ -105,6 +140,7 @@ export class CustomerFormComponent {
     paymentTermId: [''],
     currencyId: [''],
     creditLimit: [null as number | null],
+    priceListId: [''],
     status: ['ACTIVE'],
     remarks: [''],
   });
@@ -205,17 +241,31 @@ export class CustomerFormComponent {
   }
 
   private loadReferenceData(): void {
+    // Deliberately outside the forkJoin below: viewing price lists is its own
+    // permission, and a 403 here must leave the rest of the customer form
+    // working rather than failing it whole. The field simply shows no options.
+    this.priceListService.list({ pageSize: 200, isActive: true }).subscribe({
+      next: (res) => {
+        if (res.success) this.priceLists.set(res.data.items);
+      },
+      error: () => this.priceLists.set([]),
+    });
+
     const active = { pageSize: 200, isActive: true, sortBy: 'sortOrder' as const, sortDir: 'asc' as const };
     forkJoin({
       types: this.masterService.list('customer-types', active),
       industries: this.masterService.list('industries', active),
+      origins: this.masterService.list('customer-origins', active),
+      sectors: this.masterService.list('customer-sectors', active),
       territories: this.masterService.list('territories', active),
       currencies: this.currencyService.list({ pageSize: 100, isActive: true }),
       terms: this.paymentTermService.list({ pageSize: 100, isActive: true }),
     }).subscribe({
-      next: ({ types, industries, territories, currencies, terms }) => {
+      next: ({ types, industries, origins, sectors, territories, currencies, terms }) => {
         if (types.success) this.customerTypes.set(types.data.items);
         if (industries.success) this.industries.set(industries.data.items);
+        if (origins.success) this.origins.set(origins.data.items);
+        if (sectors.success) this.sectors.set(sectors.data.items);
         if (territories.success) this.territories.set(territories.data.items);
         if (currencies.success) this.currencies.set(currencies.data.items);
         if (terms.success) this.paymentTerms.set(terms.data.items);
@@ -247,6 +297,8 @@ export class CustomerFormComponent {
           shortCode: c.shortCode ?? '',
           customerTypeId: c.customerTypeId ?? '',
           industryId: c.industryId ?? '',
+          originId: c.originId ?? '',
+          sectorId: c.sectorId ?? '',
           companyName: c.companyName ?? '',
           email: c.email ?? '',
           mobile: c.mobile ?? '',
@@ -283,11 +335,14 @@ export class CustomerFormComponent {
           paymentTermId: c.paymentTermId ?? '',
           currencyId: c.currencyId ?? '',
           creditLimit: c.creditLimit === null ? null : Number(c.creditLimit),
+          priceListId: c.priceListId ?? '',
           status: c.status,
           remarks: c.remarks ?? '',
         });
-        // The code is assigned once and is referenced by documents afterwards.
-        this.form.get('customerCode')?.disable();
+        // Editing always starts on Manual — the customer already has a real
+        // code, there is nothing to "auto-generate" here, only whether the
+        // user is allowed to change it right now.
+        this.setNumberType('MANUAL');
         if (c.countryId) this.geoService.states({ countryId: c.countryId, pageSize: 300 }).subscribe({ next: (r) => { if (r.success) this.contactStates.set(r.data); } });
         if (c.factoryCountryId) this.geoService.states({ countryId: c.factoryCountryId, pageSize: 300 }).subscribe({ next: (r) => { if (r.success) this.factoryStates.set(r.data); } });
         this.state.set('ready');
@@ -311,15 +366,22 @@ export class CustomerFormComponent {
       status: raw['status'],
     };
     for (const key of [
-      'legalName', 'tradeName', 'customerTypeId', 'industryId', 'companyName', 'email', 'mobile', 'phone', 'website', 'taxNumber', 'gstNumber', 'panNumber',
+      'legalName', 'tradeName', 'customerTypeId', 'industryId', 'originId', 'sectorId', 'companyName', 'email', 'mobile', 'phone', 'website', 'taxNumber', 'gstNumber', 'panNumber',
       'addressLine1', 'addressLine2', 'city', 'district', 'state', 'country', 'postalCode', 'countryId', 'stateId', 'addressContactNumber', 'addressEmail',
       'factoryAddressLine1', 'factoryAddressLine2', 'factoryCity', 'factoryDistrict', 'factoryCountryId', 'factoryStateId', 'factoryPostalCode', 'factoryContactNumber', 'factoryEmail',
       'territoryId', 'paymentTermId', 'currencyId', 'remarks',
     ]) {
       if (raw[key]) payload[key] = raw[key];
     }
-    // A blank code means "let the number series assign one".
-    if (!this.isEdit && raw['customerCode']) payload['customerCode'] = raw['customerCode'];
+    // Sent even when blank, unlike the loop above: an empty value is how the
+    // user moves an account back onto the default list, so dropping it would
+    // make the assignment impossible to undo.
+    if (this.isEdit || raw['priceListId']) payload['priceListId'] = raw['priceListId'] ?? '';
+    // Only sent when Manual — Auto means "leave the existing/auto-assigned
+    // code alone", the same convention the backend's `updateCustomer` (and,
+    // for a fresh record, `createCustomer`'s own "blank means auto-number")
+    // treats a missing value as.
+    if (this.numberType() === 'MANUAL' && raw['customerCode']) payload['customerCode'] = raw['customerCode'];
     if (raw['shortCode']) payload['shortCode'] = raw['shortCode'];
     if (raw['creditLimit'] !== null && raw['creditLimit'] !== '') payload['creditLimit'] = Number(raw['creditLimit']);
     for (const key of ['latitude', 'longitude', 'factoryLatitude', 'factoryLongitude']) {
@@ -330,6 +392,19 @@ export class CustomerFormComponent {
   }
 
   protected submit(confirmDuplicate = false): void {
+    if (this.numberType() === 'MANUAL' && !this.form.get('customerCode')?.value?.trim()) {
+      this.toast.error('Enter a Customer Code, or switch to Auto Number.');
+      return;
+    }
+    if (this.form.get('customerCode')?.pending) {
+      this.toast.error('Still checking the Customer Code — try again in a moment.');
+      return;
+    }
+    if (this.hasError('customerCode')) {
+      this.toast.error(fieldError(this.form.get('customerCode'))!);
+      return;
+    }
+
     const payload = this.buildPayload(confirmDuplicate);
 
     const validation = zodValidate(createCustomerSchema, payload);

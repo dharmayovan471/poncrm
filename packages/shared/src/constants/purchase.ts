@@ -126,9 +126,24 @@ export const DOCUMENT_TYPES = [
   'LEAD',
   'SALES_QUOTATION',
   'SALE_ORDER',
+  'DELIVERY',
   'SALES_INVOICE',
+  'NEGOTIATION',
+  'PROPOSAL',
   'EMPLOYEE',
   'PAYROLL_RUN',
+  // HRMS phase 2 — every numbered HR document routes through the same
+  // transaction-safe series as the rest of the product (spec §68).
+  'PAYSLIP',
+  'OD_REQUEST',
+  'LEAVE_REQUEST',
+  'PERMISSION_REQUEST',
+  'OVERTIME',
+  'EMPLOYEE_LOAN',
+  'REIMBURSEMENT',
+  'SALARY_REVISION',
+  'FULL_AND_FINAL',
+  'EMPLOYEE_MOVEMENT',
 ] as const;
 export type DocumentType = (typeof DOCUMENT_TYPES)[number];
 
@@ -153,9 +168,74 @@ export const DOCUMENT_NUMBER_PREFIXES: Record<DocumentType, string> = {
   LEAD: 'LD',
   SALES_QUOTATION: 'QTN',
   SALE_ORDER: 'SO',
+  DELIVERY: 'DLV',
   SALES_INVOICE: 'INV',
+  NEGOTIATION: 'NEG',
+  PROPOSAL: 'PRP',
   EMPLOYEE: 'EMP',
   PAYROLL_RUN: 'PAY',
+  PAYSLIP: 'PS',
+  OD_REQUEST: 'OD',
+  LEAVE_REQUEST: 'LV',
+  PERMISSION_REQUEST: 'PRM',
+  OVERTIME: 'OT',
+  EMPLOYEE_LOAN: 'LOAN',
+  REIMBURSEMENT: 'REIM',
+  SALARY_REVISION: 'SREV',
+  FULL_AND_FINAL: 'FNF',
+  EMPLOYEE_MOVEMENT: 'MVT',
+};
+
+/** The module groupings Document Number Configuration is scoped by — see `DOCUMENT_TYPE_MODULES`. */
+export const NUMBER_CONFIG_MODULES = ['CRM', 'SALES', 'PURCHASE', 'INVENTORY', 'HRMS', 'MARKETING'] as const;
+export type NumberConfigModule = (typeof NUMBER_CONFIG_MODULES)[number];
+
+/**
+ * The module that owns each document type's numbering configuration — a
+ * CRM-only user may configure `LEAD`/`OPPORTUNITY`/`CUSTOMER` but not
+ * `PURCHASE_ORDER`, etc. Purely a static classification (no DB column):
+ * every document type is fixed at build time via `DOCUMENT_TYPES`, so this
+ * is a derived constant, not configurable data. See `NUMBER_CONFIG_MODULES`
+ * for the module codes and their matching `NUMBER_CONFIG_<MODULE>_*`
+ * permissions in `permissions.ts`.
+ */
+export const DOCUMENT_TYPE_MODULES: Record<DocumentType, NumberConfigModule> = {
+  REQUISITION: 'PURCHASE',
+  RFQ: 'PURCHASE',
+  SUPPLIER_QUOTATION: 'PURCHASE',
+  PURCHASE_ORDER: 'PURCHASE',
+  GRN: 'PURCHASE',
+  PURCHASE_INVOICE: 'PURCHASE',
+  PURCHASE_RETURN: 'PURCHASE',
+  SUPPLIER: 'PURCHASE',
+  PRODUCT: 'PURCHASE',
+  STOCK_ADJUSTMENT: 'INVENTORY',
+  STOCK_TRANSFER: 'INVENTORY',
+  STOCK_COUNT: 'INVENTORY',
+  OPENING_STOCK: 'INVENTORY',
+  CUSTOMER: 'CRM',
+  OPPORTUNITY: 'CRM',
+  LEAD: 'CRM',
+  NEGOTIATION: 'CRM',
+  PROPOSAL: 'CRM',
+  CAMPAIGN: 'MARKETING',
+  CAMPAIGN_EXPENSE: 'MARKETING',
+  SALES_QUOTATION: 'SALES',
+  SALE_ORDER: 'SALES',
+  DELIVERY: 'SALES',
+  SALES_INVOICE: 'SALES',
+  EMPLOYEE: 'HRMS',
+  PAYROLL_RUN: 'HRMS',
+  PAYSLIP: 'HRMS',
+  OD_REQUEST: 'HRMS',
+  LEAVE_REQUEST: 'HRMS',
+  PERMISSION_REQUEST: 'HRMS',
+  OVERTIME: 'HRMS',
+  EMPLOYEE_LOAN: 'HRMS',
+  REIMBURSEMENT: 'HRMS',
+  SALARY_REVISION: 'HRMS',
+  FULL_AND_FINAL: 'HRMS',
+  EMPLOYEE_MOVEMENT: 'HRMS',
 };
 
 /** Free-text suggestions, not a DB enum — a Payment Terms master replaces these in a later phase. */

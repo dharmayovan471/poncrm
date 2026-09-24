@@ -44,6 +44,11 @@ export class CustomerService {
   convertLead(leadId: string, body: ConvertLeadToCustomerInput): Observable<ApiResponse<{ customer: Customer; contact: Contact | null }>> {
     return this.api.post<{ customer: Customer; contact: Contact | null }>(`/tenant/leads/${leadId}/convert-to-customer`, body);
   }
+
+  /** Live "is this Customer Code already taken?" check for a manually-entered code — `excludeId` lets an edit check against every *other* customer. */
+  checkNumber(value: string, excludeId?: string): Observable<ApiResponse<{ available: boolean }>> {
+    return this.api.get<{ available: boolean }>('/crm/customers/check-number', excludeId ? { value, excludeId } : { value });
+  }
 }
 
 @Injectable({ providedIn: 'root' })

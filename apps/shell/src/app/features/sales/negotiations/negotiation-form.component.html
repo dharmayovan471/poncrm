@@ -1,0 +1,107 @@
+<div class="flex flex-col gap-4">
+  <app-breadcrumb
+    [items]="[
+      { label: 'Dashboard', route: '/dashboard' },
+      { label: 'Sales' },
+      { label: 'Quotations', route: '/sales/quotations' },
+      { label: quotation()?.quotationNumber ?? '...', route: '/sales/quotations/' + quotationId },
+      { label: 'Start Negotiation' },
+    ]"
+  />
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading...</span>
+      </div>
+    }
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn-secondary" (click)="cancel()">Back</button>
+      </div>
+    }
+    @case ('ready') {
+      <h1 class="text-page-title">Start Negotiation — {{ quotation()?.quotationNumber }}</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">Current quotation total: {{ quotation()?.grandTotal }}</p>
+
+      <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4 pb-20">
+        <div class="theme-card grid grid-cols-1 gap-4 bg-white p-5 md:grid-cols-2 dark:bg-gray-900">
+          <div>
+            <label class="form-label" for="customerContactId">Customer contact</label>
+            <select id="customerContactId" class="form-select" formControlName="customerContactId">
+              <option value="">Not set</option>
+              @for (contact of contacts(); track contact.id) {
+                <option [value]="contact.id">{{ contact.contactName }}</option>
+              }
+            </select>
+          </div>
+          <div>
+            <label class="form-label" for="negotiationType">Negotiation type</label>
+            <input id="negotiationType" class="form-input" formControlName="negotiationType" placeholder="e.g. Price, Payment terms" />
+          </div>
+          <div class="md:col-span-2">
+            <label class="form-label" for="customerRequest">Customer request</label>
+            <textarea id="customerRequest" class="form-textarea" formControlName="customerRequest" rows="2" placeholder="What the customer is asking for"></textarea>
+          </div>
+
+          <div>
+            <label class="form-label" for="currentOffer">Current offer<span class="form-required">*</span></label>
+            <input id="currentOffer" type="number" min="0" step="0.01" class="form-input" [class.has-error]="hasError('currentOffer')" formControlName="currentOffer" />
+            @if (fieldError(form.get('currentOffer')); as message) {
+              <p class="form-error-text">{{ message }}</p>
+            }
+          </div>
+          <div>
+            <label class="form-label" for="customerExpectedPrice">Customer expected price</label>
+            <input id="customerExpectedPrice" type="number" min="0" step="0.01" class="form-input" formControlName="customerExpectedPrice" />
+          </div>
+          <div>
+            <label class="form-label" for="proposedPrice">Our proposed price</label>
+            <input id="proposedPrice" type="number" min="0" step="0.01" class="form-input" formControlName="proposedPrice" />
+          </div>
+          <div>
+            <label class="form-label" for="discountPercent">Discount %</label>
+            <input id="discountPercent" type="number" min="0" max="100" step="0.01" class="form-input" formControlName="discountPercent" />
+            <p class="form-helper">Used to check whether this needs manager approval, per the configured approval band.</p>
+          </div>
+
+          <div>
+            <label class="form-label" for="paymentTerms">Payment terms</label>
+            <input id="paymentTerms" class="form-input" formControlName="paymentTerms" />
+          </div>
+          <div>
+            <label class="form-label" for="deliveryTerms">Delivery terms</label>
+            <input id="deliveryTerms" class="form-input" formControlName="deliveryTerms" />
+          </div>
+          <div class="md:col-span-2">
+            <label class="form-label" for="commercialTerms">Commercial terms</label>
+            <textarea id="commercialTerms" class="form-textarea" formControlName="commercialTerms" rows="2"></textarea>
+          </div>
+          <div>
+            <label class="form-label" for="validUntil">Valid until</label>
+            <input id="validUntil" type="date" class="form-input" formControlName="validUntil" />
+          </div>
+          <div class="md:col-span-2">
+            <label class="form-label" for="remarks">Remarks</label>
+            <textarea id="remarks" class="form-textarea" formControlName="remarks" rows="2"></textarea>
+          </div>
+        </div>
+
+        <div class="fixed bottom-0 left-0 right-0 z-20 flex flex-wrap items-center gap-3 border-t border-gray-200 bg-white px-6 py-3 dark:border-gray-800 dark:bg-gray-900">
+          <button type="submit" class="btn-primary" [disabled]="saving()">
+            @if (saving()) {
+              <mat-spinner diameter="16" />
+            }
+            Start Negotiation
+          </button>
+          <button type="button" class="btn-tertiary" (click)="cancel()" [disabled]="saving()">Cancel</button>
+        </div>
+      </form>
+    }
+  }
+</div>

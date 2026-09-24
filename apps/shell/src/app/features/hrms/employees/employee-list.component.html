@@ -3,97 +3,316 @@
 
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div>
-      <h1 class="text-page-title">Employees</h1>
+      <h1 class="text-page-title">Employee Register</h1>
       <p class="text-sm text-gray-500 dark:text-gray-400">Every employee record, onboarding status and organization mapping.</p>
     </div>
-    <button type="button" class="btn-primary" (click)="create()">
-      <mat-icon>add</mat-icon>
-      New Employee
-    </button>
-  </div>
-
-  <div class="theme-card flex flex-col gap-3 bg-white p-4 dark:bg-gray-900 lg:flex-row lg:items-center lg:justify-between">
-    <label class="form-field-icon w-full lg:w-80">
-      <mat-icon>search</mat-icon>
-      <input
-        type="search"
-        class="form-input"
-        placeholder="Search by name, code, email or mobile..."
-        [value]="searchTerm()"
-        (input)="onSearchInput($any($event.target).value)"
-      />
-    </label>
-
-    <div class="flex flex-wrap items-center gap-2">
-      <select class="form-select form-select-sm w-auto" aria-label="Filter by department" [ngModel]="departmentId()" (ngModelChange)="departmentId.set($event); onFilterChange()">
-        <option value="">Department: All</option>
-        @for (dept of departments(); track dept.id) {
-          <option [value]="dept.id">{{ dept.name }}</option>
-        }
-      </select>
-      <select class="form-select form-select-sm w-auto" aria-label="Filter by designation" [ngModel]="designationId()" (ngModelChange)="designationId.set($event); onFilterChange()">
-        <option value="">Designation: All</option>
-        @for (designation of designations(); track designation.id) {
-          <option [value]="designation.id">{{ designation.name }}</option>
-        }
-      </select>
+    <div class="flex items-center gap-2">
+      <a class="btn-secondary" [href]="exportUrl()">
+        <mat-icon class="!text-[18px]">download</mat-icon>
+        Export
+      </a>
+      @if (permissions.has(P.EMPLOYEE_EDIT)) {
+        <button type="button" class="btn-primary" (click)="create()">
+          <mat-icon>add</mat-icon>
+          New Employee
+        </button>
+      }
     </div>
   </div>
 
-  <app-data-table
-    [columns]="columns"
-    [rows]="rows()"
-    [loading]="loading()"
-    [total]="total()"
-    [page]="page()"
-    [pageSize]="pageSize()"
-    [rowClickable]="true"
-    emptyIcon="badge"
-    emptyMessage="No employees yet."
-    (pageChange)="onPageChange($event)"
-    (sortChange)="onSortChange($event)"
-    (rowClick)="onRowClick($event)"
-  >
-    <ng-template appDataTableCell="employeeCode" let-row>
-      <span class="font-mono text-xs text-gray-500 dark:text-gray-400">{{ row.employeeCode }}</span>
-    </ng-template>
-    <ng-template appDataTableCell="name" let-row>
-      <span class="flex items-center gap-2">
-        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
-          {{ (row.firstName?.[0] ?? '') + (row.lastName?.[0] ?? '') }}
+  <!-- Bulk action bar — appears only once rows are selected. -->
+  @if (selectedRows().length > 0) {
+    <div class="theme-card flex flex-wrap items-center gap-2 bg-white px-4 py-3 dark:bg-gray-900">
+      <span class="mr-1 text-sm font-medium">Selected: {{ selectedRows().length }}</span>
+
+      <button type="button" class="btn-tertiary btn-sm" [matMenuTriggerFor]="assignDeptMenu" [disabled]="bulkActionBusy()">
+        <mat-icon class="!text-[16px]">apartment</mat-icon> Assign Department
+      </button>
+      <mat-menu #assignDeptMenu="matMenu">
+        @for (d of departments(); track d.id) {
+          <button mat-menu-item type="button" (click)="bulkAssignDepartment(d.id)">{{ d.name }}</button>
+        }
+      </mat-menu>
+
+      <button type="button" class="btn-tertiary btn-sm" [matMenuTriggerFor]="bulkStatusMenu" [disabled]="bulkActionBusy()">
+        <mat-icon class="!text-[16px]">flag</mat-icon> Change Status
+      </button>
+      <mat-menu #bulkStatusMenu="matMenu">
+        @for (st of employmentStatuses(); track st.id) {
+          <button mat-menu-item type="button" (click)="bulkChangeStatus(st.id)">{{ st.name }}</button>
+        }
+      </mat-menu>
+
+      <div class="w-64">
+        <app-employee-search placeholder="Assign Manager…" (employeeSelected)="$event && bulkAssignManager($event.id)" />
+      </div>
+
+      <a class="btn-tertiary btn-sm" [href]="bulkExportUrl()">
+        <mat-icon class="!text-[16px]">download</mat-icon> Export Selected
+      </a>
+    </div>
+  }
+
+  <!-- Toolbar -->
+  <div class="theme-card flex flex-col gap-3 bg-white p-4 dark:bg-gray-900">
+    <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <label class="form-field-icon w-full lg:w-96">
+        <mat-icon class="!text-[18px]">search</mat-icon>
+        <input
+          type="search"
+          class="form-input"
+          placeholder="Search by name, code, email or mobile..."
+          [value]="searchTerm()"
+          (input)="onSearchInput($any($event.target).value)"
+        />
+      </label>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" class="btn-tertiary btn-sm" [class.btn-tertiary-active]="showAdvancedFilters()" (click)="showAdvancedFilters.set(!showAdvancedFilters())">
+          <mat-icon class="!text-[18px]">tune</mat-icon> Filter
+        </button>
+        <button type="button" class="btn-tertiary btn-sm" [class.btn-tertiary-active]="showColumnsPanel()" (click)="toggleColumnsPanel()">
+          <mat-icon class="!text-[18px]">view_column</mat-icon> Columns
+        </button>
+        <button type="button" class="btn-tertiary btn-sm" (click)="refresh()">
+          <mat-icon class="!text-[18px]">refresh</mat-icon> Refresh
+        </button>
+      </div>
+    </div>
+
+    <!-- Primary filters — always visible. -->
+    <div class="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3 dark:border-gray-800">
+      <select class="form-select form-select-sm w-auto" aria-label="Filter by department" [ngModel]="departmentId()" (ngModelChange)="departmentId.set($event); onFilterChange()">
+        <option value="">Department: All</option>
+        @for (dept of departments(); track dept.id) { <option [value]="dept.id">{{ dept.name }}</option> }
+      </select>
+
+      <select class="form-select form-select-sm w-auto" aria-label="Filter by designation" [ngModel]="designationId()" (ngModelChange)="designationId.set($event); onFilterChange()">
+        <option value="">Designation: All</option>
+        @for (designation of designations(); track designation.id) { <option [value]="designation.id">{{ designation.name }}</option> }
+      </select>
+
+      <select class="form-select form-select-sm w-auto" aria-label="Filter by branch" [ngModel]="branchId()" (ngModelChange)="branchId.set($event); onFilterChange()">
+        <option value="">Branch: All</option>
+        @for (b of branches(); track b.id) { <option [value]="b.id">{{ b.name }}</option> }
+      </select>
+
+      <select class="form-select form-select-sm w-auto" aria-label="Filter by employment status" [ngModel]="employmentStatusId()" (ngModelChange)="employmentStatusId.set($event); onFilterChange()">
+        <option value="">Status: All</option>
+        @for (s of employmentStatuses(); track s.id) { <option [value]="s.id">{{ s.name }}</option> }
+      </select>
+    </div>
+
+    <!-- Advanced filters — togglable, the less-frequently-used ones. -->
+    @if (showAdvancedFilters()) {
+      <div class="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3 dark:border-gray-800">
+        <select class="form-select form-select-sm w-auto" aria-label="Filter by grade" [ngModel]="gradeId()" (ngModelChange)="gradeId.set($event); onFilterChange()">
+          <option value="">Grade: All</option>
+          @for (g of grades(); track g.id) { <option [value]="g.id">{{ g.name }}</option> }
+        </select>
+
+        <select class="form-select form-select-sm w-auto" aria-label="Filter by employment type" [ngModel]="employeeTypeId()" (ngModelChange)="employeeTypeId.set($event); onFilterChange()">
+          <option value="">Employment Type: All</option>
+          @for (t of employeeTypes(); track t.id) { <option [value]="t.id">{{ t.name }}</option> }
+        </select>
+
+        <select class="form-select form-select-sm w-auto" aria-label="Filter by employee category" [ngModel]="employeeCategoryId()" (ngModelChange)="employeeCategoryId.set($event); onFilterChange()">
+          <option value="">Category: All</option>
+          @for (c of employeeCategories(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }
+        </select>
+
+        <select class="form-select form-select-sm w-auto" aria-label="Filter by gender" [ngModel]="gender()" (ngModelChange)="gender.set($event); onFilterChange()">
+          <option value="">Gender: All</option>
+          @for (g of genderOptions; track g.value) { <option [value]="g.value">{{ g.label }}</option> }
+        </select>
+
+        <div class="w-56">
+          <app-employee-search
+            placeholder="Reporting Manager: All"
+            [selectedEmployee]="selectedManager()"
+            (employeeSelected)="onManagerFilterChanged($event)"
+          />
+        </div>
+
+        <label class="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
+          DOJ from
+          <input type="date" class="form-input form-input-sm w-auto" [ngModel]="joiningDateFrom()" (ngModelChange)="joiningDateFrom.set($event); onFilterChange()" />
+        </label>
+        <label class="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
+          to
+          <input type="date" class="form-input form-input-sm w-auto" [ngModel]="joiningDateTo()" (ngModelChange)="joiningDateTo.set($event); onFilterChange()" />
+        </label>
+      </div>
+    }
+
+    @if (hasActiveFilters()) {
+      <div class="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3 dark:border-gray-800">
+        @for (chip of activeChips(); track chip.key) {
+          <span class="filter-chip">
+            {{ chip.label }}
+            <button type="button" (click)="removeChip(chip)" aria-label="Remove filter">
+              <mat-icon class="!text-sm">close</mat-icon>
+            </button>
+          </span>
+        }
+        <button type="button" class="btn-tertiary btn-sm" (click)="clearAllFilters()">Clear All</button>
+      </div>
+    }
+  </div>
+
+  <!-- Columns panel — show/hide + drag-drop reorder, persisted to this browser. -->
+  @if (showColumnsPanel()) {
+    <div class="theme-card flex flex-col gap-2 bg-white p-4 dark:bg-gray-900">
+      <div class="flex items-center justify-between">
+        <h2 class="text-section-heading">Columns</h2>
+        <div class="flex items-center gap-2">
+          <button type="button" class="btn-tertiary btn-sm" (click)="resetColumns()">Reset Columns</button>
+          <button type="button" class="btn-tertiary btn-sm" (click)="toggleColumnsPanel()">
+            <mat-icon class="!text-[18px]">close</mat-icon>
+          </button>
+        </div>
+      </div>
+      <div cdkDropList class="flex max-w-sm flex-col gap-1" (cdkDropListDropped)="onColumnsDrop($event)">
+        @for (key of orderedDataColumnKeys; track key) {
+          <div cdkDrag class="flex items-center gap-2 rounded-md border border-gray-100 bg-white px-2.5 py-1.5 text-sm dark:border-gray-800 dark:bg-gray-900">
+            <mat-icon class="!text-[18px] cursor-move text-gray-400" cdkDragHandle>drag_indicator</mat-icon>
+            <label class="flex flex-1 items-center gap-2">
+              <input type="checkbox" class="form-checkbox" [checked]="isColumnVisible(key)" (change)="toggleColumnVisibility(key)" />
+              {{ columnLabel(key) }}
+            </label>
+          </div>
+        }
+      </div>
+    </div>
+  }
+
+  <!-- Desktop / tablet: table. -->
+  <div class="hidden sm:block">
+    <app-data-table
+      [columns]="columns()"
+      [rows]="rows()"
+      [loading]="loading()"
+      [total]="total()"
+      [page]="page()"
+      [pageSize]="pageSize()"
+      [rowClickable]="true"
+      [selectable]="true"
+      [exportable]="false"
+      emptyIcon="badge"
+      [emptyMessage]="hasActiveFilters() ? 'No employees match your current filters.' : 'No employees yet.'"
+      (pageChange)="onPageChange($event)"
+      (sortChange)="onSortChange($event)"
+      (rowClick)="onRowClick($event)"
+      (selectionChange)="selectedRows.set($event)"
+    >
+      <ng-template appDataTableCell="employeeCode" let-row>
+        <span class="font-mono text-xs text-gray-500 dark:text-gray-400">{{ row.employeeCode }}</span>
+      </ng-template>
+      <ng-template appDataTableCell="name" let-row>
+        <span class="flex items-center gap-2">
+          <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+            {{ (row.firstName?.[0] ?? '') + (row.lastName?.[0] ?? '') }}
+          </span>
+          <span class="font-medium text-gray-900 dark:text-gray-100">{{ row.displayName ?? (row.firstName + ' ' + (row.lastName ?? '')) }}</span>
         </span>
-        <span class="font-medium text-gray-900 dark:text-gray-100">{{ row.displayName ?? (row.firstName + ' ' + (row.lastName ?? '')) }}</span>
-      </span>
-    </ng-template>
-    <ng-template appDataTableCell="departmentName" let-row>
-      <span class="text-xs text-gray-500 dark:text-gray-400">{{ row.departmentName ?? '—' }}</span>
-    </ng-template>
-    <ng-template appDataTableCell="designationName" let-row>
-      <span class="text-xs text-gray-500 dark:text-gray-400">{{ row.designationName ?? '—' }}</span>
-    </ng-template>
-    <ng-template appDataTableCell="branchName" let-row>
-      <span class="text-xs text-gray-500 dark:text-gray-400">{{ row.branchName ?? '—' }}</span>
-    </ng-template>
-    <ng-template appDataTableCell="joiningDate" let-row>
-      <span class="text-xs text-gray-500 dark:text-gray-400">{{ row.joiningDate | date: 'mediumDate' }}</span>
-    </ng-template>
-    <ng-template appDataTableCell="status" let-row>
-      <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [class]="behaviourClass(row.employmentBehaviour)">
-        {{ row.employmentStatusName ?? row.employmentBehaviour ?? '—' }}
-      </span>
-    </ng-template>
-    <ng-template appDataTableCell="contact" let-row>
-      <span class="flex flex-col text-xs">
-        @if (row.officialEmail) {
-          <span class="text-gray-700 dark:text-gray-300">{{ row.officialEmail }}</span>
+      </ng-template>
+      <ng-template appDataTableCell="departmentName" let-row>
+        <span class="text-xs text-gray-500 dark:text-gray-400">{{ row.departmentName ?? '—' }}</span>
+      </ng-template>
+      <ng-template appDataTableCell="designationName" let-row>
+        <span class="text-xs text-gray-500 dark:text-gray-400">{{ row.designationName ?? '—' }}</span>
+      </ng-template>
+      <ng-template appDataTableCell="branchName" let-row>
+        <span class="text-xs text-gray-500 dark:text-gray-400">{{ row.branchName ?? '—' }}</span>
+      </ng-template>
+      <ng-template appDataTableCell="gradeName" let-row>
+        <span class="text-xs text-gray-500 dark:text-gray-400">{{ row.gradeName ?? '—' }}</span>
+      </ng-template>
+      <ng-template appDataTableCell="joiningDate" let-row>
+        <span class="text-xs text-gray-500 dark:text-gray-400">{{ row.joiningDate | date: 'mediumDate' }}</span>
+      </ng-template>
+      <ng-template appDataTableCell="status" let-row>
+        <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [class]="behaviourClass(row.employmentBehaviour)">
+          {{ row.employmentStatusName ?? row.employmentBehaviour ?? '—' }}
+        </span>
+      </ng-template>
+      <ng-template appDataTableCell="contact" let-row>
+        <span class="flex flex-col text-xs">
+          @if (row.officialEmail) {
+            <span class="text-gray-700 dark:text-gray-300">{{ row.officialEmail }}</span>
+          }
+          @if (row.mobile) {
+            <span class="text-gray-500 dark:text-gray-400">{{ row.mobile }}</span>
+          }
+          @if (!row.officialEmail && !row.mobile) {
+            <span class="text-gray-400">—</span>
+          }
+        </span>
+      </ng-template>
+      <ng-template appDataTableCell="actions" let-row>
+        <button mat-icon-button type="button" class="row-action" [matMenuTriggerFor]="rowMenu" (click)="$event.stopPropagation()" aria-label="Row actions">
+          <mat-icon>more_horiz</mat-icon>
+        </button>
+        <mat-menu #rowMenu="matMenu">
+          <button mat-menu-item type="button" (click)="onRowClick(row)">
+            <mat-icon>visibility</mat-icon><span>View / Edit</span>
+          </button>
+          @if (permissions.has(P.SALARY_VIEW)) {
+            <button mat-menu-item type="button" (click)="viewSalary(row, $event)">
+              <mat-icon>request_quote</mat-icon><span>Salary</span>
+            </button>
+          }
+          @if (permissions.has(P.EMPLOYEE_EDIT)) {
+            <button mat-menu-item type="button" class="text-red-600!" (click)="deleteEmployee(row, $event)">
+              <mat-icon class="text-red-600!">delete</mat-icon><span>Delete</span>
+            </button>
+          }
+        </mat-menu>
+      </ng-template>
+    </app-data-table>
+  </div>
+
+  <!-- Mobile: cards. -->
+  <div class="flex flex-col gap-3 sm:hidden">
+    @if (loading()) {
+      <div class="flex flex-col gap-2">
+        @for (i of [1, 2, 3, 4]; track i) {
+          <div class="h-20 animate-pulse rounded-lg bg-gray-100 dark:bg-gray-800"></div>
         }
-        @if (row.mobile) {
-          <span class="text-gray-500 dark:text-gray-400">{{ row.mobile }}</span>
+      </div>
+    } @else if (rows().length === 0) {
+      <div class="theme-card flex flex-col items-center gap-2 bg-white p-8 text-center dark:bg-gray-900">
+        <mat-icon class="opacity-40">badge</mat-icon>
+        @if (hasActiveFilters()) {
+          <p class="text-sm text-gray-500 dark:text-gray-400">No employees match your current filters.</p>
+          <button type="button" class="btn-secondary btn-sm" (click)="clearAllFilters()">Clear Filters</button>
+        } @else {
+          <p class="text-sm text-gray-500 dark:text-gray-400">No employees yet.</p>
         }
-        @if (!row.officialEmail && !row.mobile) {
-          <span class="text-gray-400">—</span>
-        }
-      </span>
-    </ng-template>
-  </app-data-table>
+      </div>
+    } @else {
+      @for (row of rows(); track row.id) {
+        <button type="button" class="employee-card theme-card flex flex-col gap-2 bg-white p-3.5 text-left dark:bg-gray-900" (click)="onRowClick(row)">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+                {{ (row.firstName?.[0] ?? '') + (row.lastName?.[0] ?? '') }}
+              </span>
+              <div class="flex flex-col items-start">
+                <span class="font-medium text-gray-900 dark:text-gray-100">{{ row.displayName ?? row.firstName }}</span>
+                <span class="text-xs text-gray-500 dark:text-gray-400">{{ row.employeeCode }} · {{ row.designationName || '—' }}</span>
+              </div>
+            </div>
+            <span class="rounded-full px-2 py-0.5 text-[11px] font-medium" [class]="behaviourClass(row.employmentBehaviour)">
+              {{ row.employmentStatusName ?? row.employmentBehaviour ?? '—' }}
+            </span>
+          </div>
+          <div class="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+            <span>{{ row.departmentName || 'No Department' }} · {{ row.branchName || 'No Branch' }}</span>
+            <span>{{ row.joiningDate | date: 'dd MMM yyyy' }}</span>
+          </div>
+        </button>
+      }
+    }
+  </div>
 </div>

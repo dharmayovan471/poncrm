@@ -11,11 +11,12 @@ import { MasterRegistryService } from '../../settings/setup-master/services/mast
 import type { Branch, Employee } from '../models/employee.models';
 import { BranchService } from '../services/branch.service';
 import { EmployeeService } from '../services/employee.service';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 /** Single form used both to create an employee (`/hrms/employees/new`) and to edit one in place (embedded in the detail's Overview tab). */
 @Component({
   selector: 'app-employee-form',
-  imports: [FormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule],
+  imports: [FormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, AutoCapitalizeDirective],
   templateUrl: './employee-form.component.html',
 })
 export class EmployeeFormComponent implements OnChanges {
@@ -45,10 +46,16 @@ export class EmployeeFormComponent implements OnChanges {
   protected firstName = '';
   protected middleName = '';
   protected lastName = '';
+  protected fatherName = '';
   protected mobile = '';
+  protected panNumber = '';
+  protected uanNumber = '';
+  protected esicNumber = '';
+  protected aadhaarNumber = '';
   protected personalEmail = '';
   protected officialEmail = '';
   protected dateOfBirth = '';
+  protected weeklyOff = '';
 
   // Employment / organization
   protected departmentId = '';
@@ -71,10 +78,17 @@ export class EmployeeFormComponent implements OnChanges {
       this.firstName = e.firstName;
       this.middleName = e.middleName ?? '';
       this.lastName = e.lastName ?? '';
+      this.fatherName = e.fatherName ?? '';
       this.mobile = e.mobile ?? '';
+      this.panNumber = e.panNumber ?? '';
+      this.uanNumber = e.uanNumber ?? '';
+      this.esicNumber = e.esicNumber ?? '';
+      // Never prefilled from the masked value the API returns — an unchanged field is sent as `undefined` (see save()), so the real number on file is left alone unless the user retypes it.
+      this.aadhaarNumber = '';
       this.personalEmail = e.personalEmail ?? '';
       this.officialEmail = e.officialEmail ?? '';
       this.dateOfBirth = e.dateOfBirth ?? '';
+      this.weeklyOff = e.weeklyOff ?? '';
       this.departmentId = e.departmentId ?? '';
       this.designationId = e.designationId ?? '';
       this.gradeId = e.gradeId ?? '';
@@ -113,10 +127,16 @@ export class EmployeeFormComponent implements OnChanges {
       firstName: this.firstName.trim(),
       middleName: this.middleName.trim() || undefined,
       lastName: this.lastName.trim() || undefined,
+      fatherName: this.fatherName.trim() || undefined,
       mobile: this.mobile.trim() || undefined,
+      panNumber: this.panNumber.trim() || undefined,
+      uanNumber: this.uanNumber.trim() || undefined,
+      esicNumber: this.esicNumber.trim() || undefined,
+      aadhaarNumber: this.aadhaarNumber.trim() || undefined,
       personalEmail: this.personalEmail.trim() || undefined,
       officialEmail: this.officialEmail.trim() || undefined,
       dateOfBirth: this.dateOfBirth || undefined,
+      weeklyOff: this.weeklyOff.trim() || undefined,
       departmentId: this.departmentId || undefined,
       designationId: this.designationId || undefined,
       gradeId: this.gradeId || undefined,

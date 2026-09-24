@@ -1,0 +1,107 @@
+<h2 mat-dialog-title>Record Movement</h2>
+
+<mat-dialog-content>
+  @if (errorMessage()) {
+    <div class="mb-4 rounded border-l-4 border-red-500 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-900/20 dark:text-red-200">
+      {{ errorMessage() }}
+    </div>
+  }
+
+  <div class="mb-4 rounded border-l-4 border-blue-500 bg-blue-50 p-3 text-sm text-blue-800 dark:bg-blue-900/20 dark:text-blue-200">
+    Changes here take effect immediately on the employee's record. Fields left blank stay as they are.
+  </div>
+
+  <div class="flex flex-col gap-4">
+    <label class="form-field">
+      <span class="form-label">Employee<span class="form-required">*</span></span>
+      <select class="form-select" name="employeeId" [ngModel]="employeeId()" (ngModelChange)="employeeId.set($event)" [disabled]="!!data.employeeId">
+        <option value="" disabled>Select an employee</option>
+        @for (e of data.employees; track e.id) {
+          <option [value]="e.id">{{ nameOf(e) }}</option>
+        }
+      </select>
+    </label>
+
+    <div class="grid grid-cols-2 gap-4">
+      <label class="form-field">
+        <span class="form-label">Movement Type<span class="form-required">*</span></span>
+        <select class="form-select" name="movementType" [ngModel]="movementType()" (ngModelChange)="movementType.set($event)">
+          @for (t of movementTypes; track t) {
+            <option [value]="t">{{ movementTypeLabel(t) }}</option>
+          }
+        </select>
+      </label>
+      <label class="form-field">
+        <span class="form-label">Effective Date<span class="form-required">*</span></span>
+        <input class="form-input" type="date" name="effectiveDate" [ngModel]="effectiveDate()" (ngModelChange)="effectiveDate.set($event)" />
+      </label>
+    </div>
+
+    <p class="text-xs font-medium uppercase tracking-wide text-gray-400">New values — set only what is changing</p>
+
+    <div class="grid grid-cols-2 gap-4">
+      <label class="form-field">
+        <span class="form-label">Designation</span>
+        <select class="form-select" name="toDesignationId" [ngModel]="toDesignationId()" (ngModelChange)="toDesignationId.set($event)">
+          <option value="">No change</option>
+          @for (d of data.designations; track d.id) {
+            <option [value]="d.id">{{ d.name }}</option>
+          }
+        </select>
+      </label>
+      <label class="form-field">
+        <span class="form-label">Grade</span>
+        <select class="form-select" name="toGradeId" [ngModel]="toGradeId()" (ngModelChange)="toGradeId.set($event)">
+          <option value="">No change</option>
+          @for (g of data.grades; track g.id) {
+            <option [value]="g.id">{{ g.name }}</option>
+          }
+        </select>
+      </label>
+      <label class="form-field">
+        <span class="form-label">Department</span>
+        <select class="form-select" name="toDepartmentId" [ngModel]="toDepartmentId()" (ngModelChange)="toDepartmentId.set($event)">
+          <option value="">No change</option>
+          @for (d of data.departments; track d.id) {
+            <option [value]="d.id">{{ d.name }}</option>
+          }
+        </select>
+      </label>
+      <label class="form-field">
+        <span class="form-label">Branch</span>
+        <select class="form-select" name="toBranchId" [ngModel]="toBranchId()" (ngModelChange)="toBranchId.set($event)">
+          <option value="">No change</option>
+          @for (b of data.branches; track b.id) {
+            <option [value]="b.id">{{ b.name }}</option>
+          }
+        </select>
+      </label>
+      <label class="form-field col-span-2">
+        <span class="form-label">Reporting Manager</span>
+        <select class="form-select" name="toReportingManagerId" [ngModel]="toReportingManagerId()" (ngModelChange)="toReportingManagerId.set($event)">
+          <option value="">No change</option>
+          @for (m of managerOptions(); track m.id) {
+            <option [value]="m.id">{{ nameOf(m) }}</option>
+          }
+        </select>
+      </label>
+    </div>
+
+    @if (!hasAnyChange()) {
+      <p class="form-error-text">Change at least one of designation, grade, department, branch or reporting manager.</p>
+    }
+
+    <label class="form-field">
+      <span class="form-label">Remarks</span>
+      <textarea class="form-textarea" rows="2" name="remarks" placeholder="Optional note" [ngModel]="remarks()" (ngModelChange)="remarks.set($event)"></textarea>
+    </label>
+  </div>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button type="button" class="btn-tertiary" (click)="cancel()" [disabled]="saving()">Cancel</button>
+  <button type="button" class="btn-primary" (click)="save()" [disabled]="!valid() || saving()">
+    @if (saving()) { <mat-spinner diameter="18" /> }
+    Record Movement
+  </button>
+</mat-dialog-actions>

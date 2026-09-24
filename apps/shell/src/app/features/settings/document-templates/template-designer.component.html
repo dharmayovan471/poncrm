@@ -1,0 +1,511 @@
+<div class="flex flex-col gap-5">
+  <app-breadcrumb
+    [items]="[
+      { label: 'Dashboard', route: '/dashboard' },
+      { label: 'Settings' },
+      { label: 'Template Configuration', route: '/settings/document-templates' },
+      { label: template()?.name ?? 'Designer' }
+    ]"
+  />
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading template...</span>
+      </div>
+    }
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn-secondary" (click)="load()">Retry</button>
+      </div>
+    }
+    @case ('ready') {
+      @if (template(); as t) {
+        @if (definition(); as def) {
+          <!-- Header -->
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h1 class="text-page-title flex items-center gap-2">
+                {{ t.name }}
+                @if (t.isDefault) {
+                  <span class="rounded bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700 dark:bg-green-900/40 dark:text-green-300">Default</span>
+                }
+              </h1>
+              <p class="text-sm text-gray-500 dark:text-gray-400">
+                {{ typeLabels[t.documentType] }} layout
+                @if (publishedVersion(); as pv) {
+                  &middot; live version <strong>v{{ pv.versionNumber }}</strong>
+                } @else {
+                  &middot; <span class="text-amber-600 dark:text-amber-400">not published yet</span>
+                }
+                @if (dirty()) {
+                  &middot; <span class="text-amber-600 dark:text-amber-400">unsaved changes</span>
+                }
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <a class="btn-secondary" routerLink="/settings/document-templates">
+                <mat-icon>arrow_back</mat-icon>
+                All templates
+              </a>
+              <button
+                type="button"
+                class="btn-secondary"
+                [disabled]="!dirty() || saving()"
+                (click)="save()"
+                *appHasPermission="PERMISSIONS.DOC_TEMPLATE_EDIT"
+              >
+                @if (saving()) { <mat-spinner diameter="16" /> } @else { <mat-icon>save</mat-icon> }
+                Save draft
+              </button>
+              <button type="button" class="btn-primary" [disabled]="saving()" (click)="publish()" *appHasPermission="PERMISSIONS.DOC_TEMPLATE_PUBLISH">
+                <mat-icon>publish</mat-icon>
+                Publish
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-4 xl:grid-cols-12">
+            <!-- ============ LEFT: section order (§16) ============ -->
+            <div class="flex flex-col gap-4 xl:col-span-5">
+              <div class="theme-card bg-white p-4 dark:bg-gray-900">
+                <div class="mb-3 flex items-center justify-between gap-2">
+                  <h2 class="text-section-heading">Sections</h2>
+                  <button type="button" class="btn-secondary btn-sm" [matMenuTriggerFor]="addMenu">
+                    <mat-icon>add</mat-icon>
+                    Add section
+                  </button>
+                  <mat-menu #addMenu="matMenu">
+                    @for (meta of sectionLibrary; track meta.kind) {
+                      <button mat-menu-item type="button" (click)="addSection(meta.kind)" [matTooltip]="meta.hint">
+                        <span>{{ meta.label }}</span>
+                      </button>
+                    }
+                  </mat-menu>
+                </div>
+                <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">
+                  Drag to reorder. Sections print top to bottom in this order.
+                </p>
+
+                <div cdkDropList (cdkDropListDropped)="onDrop($event)" class="flex flex-col gap-2">
+                  @for (section of sections(); track section.id; let i = $index; let first = $first; let last = $last) {
+                    <div
+                      cdkDrag
+                      class="section-row flex items-center gap-2 rounded-theme border bg-gray-50 px-3 py-2 dark:bg-gray-800/60"
+                      [class.border-gray-200]="selectedId() !== section.id"
+                      [class.dark:border-gray-700]="selectedId() !== section.id"
+                      [class.border-accent]="selectedId() === section.id"
+                      [class.section-disabled]="!section.enabled"
+                    >
+                      <mat-icon cdkDragHandle class="cursor-move text-[18px] text-gray-300 dark:text-gray-600">drag_indicator</mat-icon>
+
+                      <button type="button" class="min-w-0 flex-1 text-left" (click)="select(section.id)">
+                        <div class="truncate text-sm font-medium">{{ section.title || sectionLabel(section.kind) }}</div>
+                        <div class="truncate text-[11px] text-gray-500 dark:text-gray-400">
+                          {{ sectionHint(section.kind) }}
+                        </div>
+                        @if (section.visibleWhen) {
+                          <div class="mt-0.5 flex items-center gap-1 text-[11px] text-purple-600 dark:text-purple-400">
+                            <mat-icon class="text-[13px]! h-[13px]! w-[13px]!">rule</mat-icon>
+                            only when {{ describeCondition(section.visibleWhen) }}
+                          </div>
+                        }
+                      </button>
+
+                      <div class="flex shrink-0 items-center gap-0.5">
+                        <button type="button" class="text-gray-400 hover:text-gray-600 disabled:opacity-30 dark:hover:text-gray-200" [disabled]="first" aria-label="Move up" (click)="move(i, -1)">
+                          <mat-icon class="text-[16px]">keyboard_arrow_up</mat-icon>
+                        </button>
+                        <button type="button" class="text-gray-400 hover:text-gray-600 disabled:opacity-30 dark:hover:text-gray-200" [disabled]="last" aria-label="Move down" (click)="move(i, 1)">
+                          <mat-icon class="text-[16px]">keyboard_arrow_down</mat-icon>
+                        </button>
+                        <button
+                          type="button"
+                          class="text-gray-400 hover:text-gray-600 disabled:opacity-30 dark:hover:text-gray-200"
+                          [attr.aria-label]="section.enabled ? 'Hide section' : 'Show section'"
+                          [matTooltip]="section.enabled ? 'Printed' : 'Not printed'"
+                          (click)="toggleEnabled(section)"
+                        >
+                          <mat-icon class="text-[16px]">{{ section.enabled ? 'visibility' : 'visibility_off' }}</mat-icon>
+                        </button>
+                        <button type="button" class="text-red-400 hover:text-red-600" aria-label="Remove section" (click)="removeSection(section)">
+                          <mat-icon class="text-[16px]">close</mat-icon>
+                        </button>
+                      </div>
+                    </div>
+                  }
+                </div>
+              </div>
+
+              <!-- Page & styles -->
+              <div class="theme-card bg-white p-4 dark:bg-gray-900">
+                <div class="segmented mb-4 w-fit">
+                  <button type="button" class="segmented-btn" [class.segmented-btn-active]="panel() === 'PAGE'" (click)="panel.set('PAGE')">Page</button>
+                  <button type="button" class="segmented-btn" [class.segmented-btn-active]="panel() === 'STYLES'" (click)="panel.set('STYLES')">Styles</button>
+                  <button type="button" class="segmented-btn" [class.segmented-btn-active]="panel() === 'SECTIONS'" (click)="panel.set('SECTIONS')">Header &amp; footer</button>
+                </div>
+
+                @switch (panel()) {
+                  @case ('PAGE') {
+                    <div class="grid grid-cols-2 gap-3">
+                      <div>
+                        <label class="form-label" for="pgSize">Page size</label>
+                        <select id="pgSize" class="form-select" [ngModel]="def.page.size" (ngModelChange)="patchPage({ size: $event })">
+                          @for (s of pageSizes; track s) { <option [value]="s">{{ s }}</option> }
+                        </select>
+                      </div>
+                      <div>
+                        <label class="form-label" for="pgOrient">Orientation</label>
+                        <select id="pgOrient" class="form-select" [ngModel]="def.page.orientation" (ngModelChange)="patchPage({ orientation: $event })">
+                          @for (o of orientations; track o) { <option [value]="o">{{ o }}</option> }
+                        </select>
+                      </div>
+                      @for (side of marginSides; track side) {
+                        <div>
+                          <label class="form-label" [for]="'m-' + side">Margin {{ side }} (mm)</label>
+                          <input
+                            [id]="'m-' + side"
+                            class="form-input"
+                            type="number"
+                            min="0"
+                            max="60"
+                            [ngModel]="def.page.margins[side]"
+                            (ngModelChange)="patchMargin(side, $event)"
+                          />
+                        </div>
+                      }
+                    </div>
+                  }
+                  @case ('STYLES') {
+                    <div class="grid grid-cols-2 gap-3">
+                      <div>
+                        <label class="form-label" for="stFont">Font</label>
+                        <select id="stFont" class="form-select" [ngModel]="def.styles.fontFamily" (ngModelChange)="patchStyles({ fontFamily: $event })">
+                          @for (f of fontFamilies; track f) { <option [value]="f">{{ f }}</option> }
+                        </select>
+                      </div>
+                      <div>
+                        <label class="form-label" for="stSize">Base size (pt)</label>
+                        <input id="stSize" class="form-input" type="number" min="6" max="18" step="0.5"
+                          [ngModel]="def.styles.baseFontSize" (ngModelChange)="patchStyles({ baseFontSize: $event })" />
+                      </div>
+                      <div>
+                        <label class="form-label" for="stAccent">Accent colour</label>
+                        <div class="flex items-center gap-2">
+                          <input id="stAccent" class="h-9 w-12 cursor-pointer rounded border border-gray-200 dark:border-gray-700"
+                            type="color" [ngModel]="def.styles.accentColor" (ngModelChange)="patchStyles({ accentColor: $event })" />
+                          <span class="font-mono text-xs text-gray-500">{{ def.styles.accentColor }}</span>
+                        </div>
+                      </div>
+                      <div class="flex flex-col justify-end gap-2 pb-1">
+                        <label class="flex items-center gap-2 text-sm">
+                          <input type="checkbox" [ngModel]="def.styles.tableBorders" (ngModelChange)="patchStyles({ tableBorders: $event })" />
+                          Table borders
+                        </label>
+                        <label class="flex items-center gap-2 text-sm">
+                          <input type="checkbox" [ngModel]="def.styles.zebraRows" (ngModelChange)="patchStyles({ zebraRows: $event })" />
+                          Shade alternate rows
+                        </label>
+                      </div>
+                      <div class="col-span-2 border-t border-gray-100 pt-3 dark:border-gray-800">
+                        <label class="flex items-center gap-2 text-sm">
+                          <input type="checkbox" [ngModel]="def.branding.showLogo" (ngModelChange)="patchBranding({ showLogo: $event })" />
+                          Print the company logo
+                        </label>
+                        <label class="form-label mt-3" for="wm">Watermark text <span class="text-gray-400">(optional)</span></label>
+                        <input id="wm" class="form-input" placeholder="e.g. DRAFT"
+                          [ngModel]="def.branding.watermarkText ?? ''" (ngModelChange)="patchBranding({ watermarkText: $event || null })" />
+                      </div>
+                    </div>
+                  }
+                  @case ('SECTIONS') {
+                    <div class="flex flex-col gap-3">
+                      <label class="flex items-center gap-2 text-sm">
+                        <input type="checkbox" [ngModel]="def.header.enabled" (ngModelChange)="patchHeader({ enabled: $event })" />
+                        Print a header band
+                      </label>
+                      @if (def.header.enabled) {
+                        <div>
+                          <label class="form-label" for="hdrBody">Header text</label>
+                          <input id="hdrBody" class="form-input" placeholder="Placeholders allowed, e.g. {{ '{{CompanyName}}' }}"
+                            [ngModel]="def.header.body ?? ''" (ngModelChange)="patchHeader({ body: $event })" />
+                        </div>
+                        <label class="flex items-center gap-2 text-sm">
+                          <input type="checkbox" [ngModel]="def.header.repeatOnEveryPage" (ngModelChange)="patchHeader({ repeatOnEveryPage: $event })" />
+                          Repeat on every page
+                        </label>
+                      }
+
+                      <div class="border-t border-gray-100 pt-3 dark:border-gray-800">
+                        <label class="flex items-center gap-2 text-sm">
+                          <input type="checkbox" [ngModel]="def.footer.enabled" (ngModelChange)="patchFooter({ enabled: $event })" />
+                          Print a footer band
+                        </label>
+                      </div>
+                      @if (def.footer.enabled) {
+                        <div>
+                          <label class="form-label" for="ftrBody">Footer text</label>
+                          <input id="ftrBody" class="form-input"
+                            [ngModel]="def.footer.body ?? ''" (ngModelChange)="patchFooter({ body: $event })" />
+                        </div>
+                        <label class="flex items-center gap-2 text-sm">
+                          <input type="checkbox" [ngModel]="def.footer.showPageNumbers" (ngModelChange)="patchFooter({ showPageNumbers: $event })" />
+                          Show page numbers
+                        </label>
+                      }
+                    </div>
+                  }
+                }
+              </div>
+            </div>
+
+            <!-- ============ RIGHT: selected section settings ============ -->
+            <div class="xl:col-span-7">
+              @if (selected(); as section) {
+                <div class="theme-card bg-white p-5 dark:bg-gray-900">
+                  <div class="mb-4 flex items-start justify-between gap-3 border-b border-gray-100 pb-3 dark:border-gray-800">
+                    <div>
+                      <h2 class="text-section-heading">{{ sectionLabel(section.kind) }}</h2>
+                      <p class="text-xs text-gray-500 dark:text-gray-400">{{ sectionHint(section.kind) }}</p>
+                    </div>
+                    <span class="shrink-0 rounded px-2 py-0.5 text-[11px] font-medium"
+                      [class]="section.enabled ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300' : 'bg-gray-100 text-gray-500 dark:bg-gray-800'">
+                      {{ section.enabled ? 'Printed' : 'Hidden' }}
+                    </span>
+                  </div>
+
+                  <!-- Basic settings -->
+                  <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div class="sm:col-span-1">
+                      <label class="form-label" for="secTitle">Section title</label>
+                      <input id="secTitle" class="form-input" [ngModel]="section.title" (ngModelChange)="setTitle(section.id, $event)"
+                        placeholder="Leave blank to print no heading" maxlength="150" />
+                    </div>
+                    <div>
+                      <label class="form-label" for="secAlign">Alignment</label>
+                      <select id="secAlign" class="form-select" [ngModel]="section.align" (ngModelChange)="setAlign(section.id, $event)">
+                        @for (a of alignments; track a) { <option [value]="a">{{ a }}</option> }
+                      </select>
+                    </div>
+                    <div>
+                      <label class="form-label" for="secSpacing">Space below (mm)</label>
+                      <input id="secSpacing" class="form-input" type="number" min="0" max="60"
+                        [ngModel]="section.spacing" (ngModelChange)="setSpacing(section.id, $event)" />
+                    </div>
+                  </div>
+
+                  <!-- Conditional visibility (§18) -->
+                  <div class="mt-5 rounded-theme border border-gray-200 p-3 dark:border-gray-700">
+                    <label class="flex items-center gap-2 text-sm font-medium">
+                      <input type="checkbox" [ngModel]="!!section.visibleWhen" (ngModelChange)="toggleCondition(section)" />
+                      Only print this section when a condition is met
+                    </label>
+                    @if (section.visibleWhen; as cond) {
+                      <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                        <select class="form-select" [ngModel]="cond.field" (ngModelChange)="setCondition(section.id, { field: $event })" aria-label="Condition field">
+                          @for (f of conditionFields(); track f.token) {
+                            <option [value]="f.token">{{ f.group }} &middot; {{ f.label }}</option>
+                          }
+                        </select>
+                        <select class="form-select" [ngModel]="cond.operator" (ngModelChange)="setCondition(section.id, { operator: $event })" aria-label="Condition operator">
+                          @for (op of operators; track op) { <option [value]="op">{{ operatorLabels[op] }}</option> }
+                        </select>
+                        @if (operatorNeedsValue(cond.operator)) {
+                          <input class="form-input" placeholder="Value" [ngModel]="cond.value ?? ''"
+                            (ngModelChange)="setCondition(section.id, { value: $event })" aria-label="Condition value" />
+                        }
+                      </div>
+                      <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                        Prints only when <strong>{{ describeCondition(cond) }}</strong>. Otherwise the section is left out entirely.
+                      </p>
+                    }
+                  </div>
+
+                  <!-- Free text body -->
+                  @if (selectedMeta()?.shape === 'TEXT') {
+                    <div class="mt-5">
+                      <label class="form-label" for="secBody">Text</label>
+                      <textarea id="secBody" class="form-input min-h-28" [ngModel]="section.body ?? ''"
+                        (ngModelChange)="setBody(section.id, $event)" maxlength="4000"
+                        placeholder="Type the wording. Insert a field with {{ '{{CustomerName}}' }}."></textarea>
+                      <p class="form-hint">
+                        Use <code>{{ '{{Token}}' }}</code> to drop in a field. An empty field prints as nothing, never as the token.
+                      </p>
+                    </div>
+                  }
+
+                  <!-- Field grid -->
+                  @if (selectedMeta()?.shape === 'FIELD_GRID') {
+                    <div class="mt-5">
+                      <div class="mb-2 flex items-center justify-between gap-2">
+                        <h3 class="text-sm font-semibold">Fields</h3>
+                        <select class="form-select form-select-sm w-auto" #fieldPicker (change)="addField(section.id, fieldPicker.value); fieldPicker.value = ''" aria-label="Add field">
+                          <option value="">+ Add field...</option>
+                          @for (group of fieldGroups(); track group.name) {
+                            <optgroup [label]="group.name">
+                              @for (f of group.fields; track f.token) { <option [value]="f.token">{{ f.label }}</option> }
+                            </optgroup>
+                          }
+                        </select>
+                      </div>
+
+                      @if (!section.fields?.length) {
+                        <p class="rounded-theme bg-gray-50 p-3 text-sm text-gray-500 dark:bg-gray-800/60 dark:text-gray-400">
+                          No fields yet — add them from the list above. Pick from the library rather than typing database names.
+                        </p>
+                      } @else {
+                        <div cdkDropList (cdkDropListDropped)="onFieldDrop(section.id, $event)" class="flex flex-col gap-1.5">
+                          @for (f of section.fields; track f.token) {
+                            <div cdkDrag class="flex items-center gap-2 rounded-theme border border-gray-200 bg-gray-50 px-2 py-1.5 dark:border-gray-700 dark:bg-gray-800/60">
+                              <mat-icon cdkDragHandle class="shrink-0 cursor-move text-[16px] text-gray-300 dark:text-gray-600">drag_indicator</mat-icon>
+                              <span class="w-40 shrink-0 truncate text-xs text-gray-600 dark:text-gray-400">{{ fieldLabel(f.token) }}</span>
+                              <input class="form-input form-input-sm min-w-0 flex-1" [ngModel]="f.label ?? ''" (ngModelChange)="setFieldLabel(section.id, f.token, $event)"
+                                [placeholder]="'Printed label (default: ' + fieldLabel(f.token) + ')'" />
+                              <button type="button" class="text-red-400 hover:text-red-600" aria-label="Remove field" (click)="removeField(section.id, f.token)">
+                                <mat-icon class="text-[16px]">close</mat-icon>
+                              </button>
+                            </div>
+                          }
+                        </div>
+                      }
+                    </div>
+                  }
+
+                  <!-- Product table columns -->
+                  @if (selectedMeta()?.shape === 'TABLE') {
+                    <div class="mt-5">
+                      <div class="mb-2 flex items-center justify-between gap-2">
+                        <h3 class="text-sm font-semibold">Columns</h3>
+                        <select class="form-select form-select-sm w-auto" #colPicker (change)="addColumn(section.id, colPicker.value); colPicker.value = ''" aria-label="Add column">
+                          <option value="">+ Add column...</option>
+                          @for (f of availableLineFields; track f.token) { <option [value]="f.token">{{ f.label }}</option> }
+                        </select>
+                      </div>
+
+                      @if (!section.columns?.length) {
+                        <p class="rounded-theme bg-gray-50 p-3 text-sm text-gray-500 dark:bg-gray-800/60 dark:text-gray-400">
+                          No columns yet. A product table with no columns prints nothing.
+                        </p>
+                      } @else {
+                        <div cdkDropList (cdkDropListDropped)="onColumnDrop(section.id, $event)" class="flex flex-col gap-1.5">
+                          @for (c of section.columns; track c.token) {
+                            <div cdkDrag class="flex items-center gap-2 rounded-theme border border-gray-200 bg-gray-50 px-2 py-1.5 dark:border-gray-700 dark:bg-gray-800/60">
+                              <mat-icon cdkDragHandle class="shrink-0 cursor-move text-[16px] text-gray-300 dark:text-gray-600">drag_indicator</mat-icon>
+                              <span class="w-28 shrink-0 truncate text-xs text-gray-600 dark:text-gray-400">{{ fieldLabel(c.token) }}</span>
+                              <input class="form-input form-input-sm min-w-0 flex-1" [ngModel]="c.label ?? ''"
+                                (ngModelChange)="setColumnLabel(section.id, c.token, $event)" [placeholder]="fieldLabel(c.token)" />
+                              <input class="form-input form-input-sm w-16 shrink-0 text-right" type="number" min="1" max="100" [ngModel]="c.width ?? 10"
+                                (ngModelChange)="setColumnWidth(section.id, c.token, $event)" aria-label="Width %" matTooltip="Width %" />
+                              <select class="form-select form-select-sm w-24 shrink-0" [ngModel]="c.align ?? 'LEFT'"
+                                (ngModelChange)="setColumnAlign(section.id, c.token, $event)" aria-label="Column alignment">
+                                @for (a of alignments; track a) { <option [value]="a">{{ a }}</option> }
+                              </select>
+                              <button type="button" class="shrink-0 text-red-400 hover:text-red-600" aria-label="Remove column" (click)="removeColumn(section.id, c.token)">
+                                <mat-icon class="text-[16px]">close</mat-icon>
+                              </button>
+                            </div>
+                          }
+                        </div>
+                        <p class="mt-2 text-xs" [class]="columnWidthTotal(section) === 100 ? 'text-gray-500 dark:text-gray-400' : 'text-amber-600 dark:text-amber-400'">
+                          Widths total {{ columnWidthTotal(section) }}%.
+                          @if (columnWidthTotal(section) !== 100) { They are scaled to fit, so they need not add up exactly. }
+                        </p>
+                      }
+                    </div>
+                  }
+                </div>
+              } @else {
+                <div class="theme-card bg-white p-8 text-center dark:bg-gray-900">
+                  <mat-icon class="text-[40px]! h-10! w-10! text-gray-300">design_services</mat-icon>
+                  <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Select a section on the left to configure it.</p>
+                </div>
+              }
+
+              <!-- Live preview (§22) -->
+              <div class="theme-card mt-4 bg-white p-5 dark:bg-gray-900">
+                <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 class="text-section-heading">Preview</h2>
+                    <p class="text-xs text-gray-500 dark:text-gray-400">
+                      Your working draft, rendered against a real {{ typeLabels[t.documentType] | lowercase }}.
+                    </p>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    @if (previewDocs().length > 0) {
+                      <select
+                        class="form-select form-select-sm w-auto"
+                        [ngModel]="previewDocId()"
+                        (ngModelChange)="onPreviewDocChange($event)"
+                        aria-label="Document to preview"
+                      >
+                        @for (d of previewDocs(); track d.id) {
+                          <option [value]="d.id">{{ d.label }}</option>
+                        }
+                      </select>
+                    }
+                    <button type="button" class="btn-secondary btn-sm" [disabled]="previewState() === 'loading'" (click)="refreshPreview()">
+                      <mat-icon>refresh</mat-icon>
+                      Refresh
+                    </button>
+                  </div>
+                </div>
+
+                @switch (previewState()) {
+                  @case ('loading') {
+                    <div class="flex items-center justify-center gap-3 py-12">
+                      <mat-spinner diameter="24" />
+                      <span class="text-sm">Rendering...</span>
+                    </div>
+                  }
+                  @case ('empty') {
+                    <p class="rounded-theme bg-gray-50 p-4 text-sm text-gray-500 dark:bg-gray-800/60 dark:text-gray-400">
+                      No {{ typeLabels[t.documentType] | lowercase }} exists yet to preview against. Create one, then come back.
+                    </p>
+                  }
+                  @case ('error') {
+                    <div class="rounded-theme border-l-4 border-red-500 bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-300">
+                      {{ previewError() }}
+                    </div>
+                  }
+                  @case ('ready') {
+                    <!-- Rendered on the server from this tenant's own records; scrolls in its own box so the page never widens. -->
+                    <div class="max-h-[720px] overflow-auto rounded-theme border border-gray-200 bg-white p-4 dark:border-gray-700">
+                      <div class="preview-surface" [innerHTML]="previewHtml()"></div>
+                    </div>
+                  }
+                }
+              </div>
+
+              <!-- Version history (§21) -->
+              <div class="theme-card mt-4 bg-white p-5 dark:bg-gray-900">
+                <h2 class="text-section-heading mb-1">Version history</h2>
+                <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">
+                  A published version is never edited again. Documents keep printing from the version they were generated with.
+                </p>
+                <div class="flex flex-col gap-1.5">
+                  @for (v of t.versions; track v.id) {
+                    <div class="flex items-center justify-between gap-3 rounded-theme bg-gray-50 px-3 py-2 text-sm dark:bg-gray-800/60">
+                      <div class="flex items-center gap-2">
+                        <span class="font-mono text-xs">{{ v.versionNumber === 0 ? 'draft' : 'v' + v.versionNumber }}</span>
+                        @if (v.id === t.publishedVersionId) {
+                          <span class="rounded bg-green-100 px-1.5 py-0.5 text-[11px] font-medium text-green-700 dark:bg-green-900/40 dark:text-green-300">Live</span>
+                        }
+                        @if (v.changeNote) { <span class="text-gray-600 dark:text-gray-400">{{ v.changeNote }}</span> }
+                      </div>
+                      <span class="shrink-0 text-xs text-gray-400">{{ v.publishedAt ?? v.updatedAt }}</span>
+                    </div>
+                  }
+                </div>
+              </div>
+            </div>
+          </div>
+        }
+      }
+    }
+  }
+</div>

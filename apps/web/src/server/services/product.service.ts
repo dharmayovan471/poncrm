@@ -58,6 +58,7 @@ export function buildProductFilters(tenantId: string, query: Partial<ProductList
         ilike(products.sku, `%${query.search}%`),
         ilike(products.barcode, `%${query.search}%`),
         ilike(products.hsnSacCode, `%${query.search}%`),
+        ilike(products.mpnNumber, `%${query.search}%`),
       )!,
     );
   }

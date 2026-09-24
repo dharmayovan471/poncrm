@@ -14,10 +14,11 @@ import { DataTableCellDirective } from '../../../shared/components/data-table/da
 import { DataTableComponent, type DataTableColumn, type DataTablePageEvent } from '../../../shared/components/data-table/data-table.component';
 import type { Branch } from '../models/employee.models';
 import { BranchService } from '../services/branch.service';
+import { AutoCapitalizeDirective } from '../../../shared/directives/auto-capitalize.directive';
 
 @Component({
   selector: 'app-branch-list',
-  imports: [FormsModule, MatButtonModule, MatIconModule, DataTableComponent, DataTableCellDirective, BreadcrumbComponent],
+  imports: [FormsModule, MatButtonModule, MatIconModule, DataTableComponent, DataTableCellDirective, BreadcrumbComponent, AutoCapitalizeDirective],
   templateUrl: './branch-list.component.html',
 })
 export class BranchListComponent {

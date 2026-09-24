@@ -63,13 +63,63 @@ export const SETTINGS_ROUTES: Routes = [
   {
     path: 'document-numbering',
     canActivate: [permissionGuard],
-    data: { permission: PERMISSIONS.NUMBER_CONFIG_VIEW },
+    // Reachable by the all-modules superset OR any single module's VIEW —
+    // a CRM-only user opens the screen and sees only their own module's
+    // document types (the list API itself filters the same way).
+    data: {
+      permission: [
+        PERMISSIONS.NUMBER_CONFIG_VIEW,
+        PERMISSIONS.NUMBER_CONFIG_CRM_VIEW,
+        PERMISSIONS.NUMBER_CONFIG_SALES_VIEW,
+        PERMISSIONS.NUMBER_CONFIG_PURCHASE_VIEW,
+        PERMISSIONS.NUMBER_CONFIG_INVENTORY_VIEW,
+        PERMISSIONS.NUMBER_CONFIG_HRMS_VIEW,
+        PERMISSIONS.NUMBER_CONFIG_MARKETING_VIEW,
+      ],
+      permissionMode: 'any',
+    },
     loadComponent: () => import('./document-numbering/document-number-list.component').then((m) => m.DocumentNumberListComponent),
   },
   {
     path: 'document-numbering/:docType',
     canActivate: [permissionGuard],
-    data: { permission: PERMISSIONS.NUMBER_CONFIG_MANAGE },
+    // Same "any module" reachability as the list — the actual per-docType
+    // boundary is enforced by the API (GET/PUT .../[docType]), which knows
+    // which module this specific docType belongs to and 403s accordingly.
+    data: {
+      permission: [
+        PERMISSIONS.NUMBER_CONFIG_MANAGE,
+        PERMISSIONS.NUMBER_CONFIG_CRM_MANAGE,
+        PERMISSIONS.NUMBER_CONFIG_SALES_MANAGE,
+        PERMISSIONS.NUMBER_CONFIG_PURCHASE_MANAGE,
+        PERMISSIONS.NUMBER_CONFIG_INVENTORY_MANAGE,
+        PERMISSIONS.NUMBER_CONFIG_HRMS_MANAGE,
+        PERMISSIONS.NUMBER_CONFIG_MARKETING_MANAGE,
+      ],
+      permissionMode: 'any',
+    },
     loadComponent: () => import('./document-numbering/document-number-form.component').then((m) => m.DocumentNumberFormComponent),
+  },
+
+  {
+    path: 'terms-conditions',
+    canActivate: [permissionGuard],
+    data: { permission: PERMISSIONS.TERMS_SET_VIEW },
+    loadComponent: () => import('./terms-sets/terms-sets.component').then((m) => m.TermsSetsComponent),
+  },
+
+  {
+    path: 'document-templates',
+    canActivate: [permissionGuard],
+    data: { permission: PERMISSIONS.DOC_TEMPLATE_VIEW },
+    loadComponent: () =>
+      import('./document-templates/document-template-list.component').then((m) => m.DocumentTemplateListComponent),
+  },
+  {
+    path: 'document-templates/:id',
+    canActivate: [permissionGuard],
+    data: { permission: PERMISSIONS.DOC_TEMPLATE_VIEW },
+    loadComponent: () =>
+      import('./document-templates/template-designer.component').then((m) => m.TemplateDesignerComponent),
   },
 ];

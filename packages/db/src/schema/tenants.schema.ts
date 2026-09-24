@@ -20,6 +20,15 @@ export const tenants = pgTable(
     city: varchar('city', { length: 100 }),
     postalCode: varchar('postal_code', { length: 20 }),
     taxGstNumber: varchar('tax_gst_number', { length: 50 }),
+    panNumber: varchar('pan_number', { length: 10 }),
+    /** Printed beside the GST number on outgoing documents. */
+    hsnCode: varchar('hsn_code', { length: 20 }),
+    /** GeM (Government e-Marketplace) seller registration, printed on documents for PSU/defence customers. */
+    gemSellerId: varchar('gem_seller_id', { length: 50 }),
+    /** Separate from `mobile` — the switchboard number, often several lines listed together. */
+    landline: varchar('landline', { length: 100 }),
+    /** The strapline printed under the company name on documents. */
+    tagline: varchar('tagline', { length: 255 }),
     currency: varchar('currency', { length: 10 }).default('INR').notNull(),
     timezone: varchar('timezone', { length: 50 }).default('Asia/Kolkata').notNull(),
     subscriptionPlanId: uuid('subscription_plan_id').references(() => subscriptionPlans.id),

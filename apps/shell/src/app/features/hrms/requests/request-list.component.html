@@ -1,0 +1,365 @@
+<div class="flex flex-col gap-5">
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'HRMS', route: '/hrms/dashboard' }, { label: 'Requests' }]" />
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-page-title">Attendance Requests</h1>
+      <p class="text-page-subtitle">On duty, permission and overtime. Nothing reaches the register until it is approved.</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <a class="btn-secondary" routerLink="/hrms/attendance">
+        <mat-icon>event_available</mat-icon>
+        Attendance
+      </a>
+      <label class="flex items-center gap-2 text-sm">
+        <span class="text-gray-500 dark:text-gray-400">Status</span>
+        <select class="form-select-sm w-36" name="status" [ngModel]="statusFilter()" (ngModelChange)="setStatus($event)">
+          <option value="">All</option>
+          @for (s of statuses; track s) {
+            <option [value]="s">{{ s }}</option>
+          }
+        </select>
+      </label>
+    </div>
+  </div>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="flex items-center justify-center gap-3 py-16">
+        <mat-spinner diameter="32" />
+        <span>Loading requests...</span>
+      </div>
+    }
+
+    @case ('error') {
+      <div class="theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+        <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn-secondary" (click)="load()">Retry</button>
+      </div>
+    }
+
+    @case ('ready') {
+      <div class="theme-card bg-white dark:bg-gray-900">
+        <mat-tab-group animationDuration="0ms">
+          <!-- ------------------------------ On duty ------------------------------ -->
+          <mat-tab>
+            <ng-template mat-tab-label>
+              On Duty
+              @if (pendingCounts().onDuty > 0) {
+                <span class="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+                  {{ pendingCounts().onDuty }}
+                </span>
+              }
+            </ng-template>
+
+            <div class="flex flex-col gap-3 p-4">
+              @if (canCreateOd()) {
+                <div class="flex justify-end">
+                  <button type="button" class="btn-primary" (click)="create('ON_DUTY')">
+                    <mat-icon>add</mat-icon>
+                    New On-Duty Request
+                  </button>
+                </div>
+              }
+
+              @if (onDuty().length === 0) {
+                <p class="py-8 text-center text-sm text-gray-500 dark:text-gray-400">No on-duty requests match this filter.</p>
+              } @else {
+                <div class="overflow-x-auto">
+                  <table class="w-full text-sm">
+                    <thead class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                      <tr class="border-b border-gray-100 dark:border-gray-800">
+                        <th class="px-3 py-2 text-left">Number</th>
+                        <th class="px-3 py-2 text-left">Employee</th>
+                        <th class="px-3 py-2 text-left">Dates</th>
+                        <th class="px-3 py-2 text-right">Days</th>
+                        <th class="px-3 py-2 text-left">Purpose</th>
+                        <th class="px-3 py-2 text-left">Reason</th>
+                        <th class="px-3 py-2 text-left">Status</th>
+                        <th class="px-3 py-2 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (r of onDuty(); track r.id) {
+                        <tr class="border-b border-gray-50 last:border-0 dark:border-gray-800">
+                          <td class="whitespace-nowrap px-3 py-2 font-medium">{{ r.documentNumber }}</td>
+                          <td class="px-3 py-2">
+                            <div class="whitespace-nowrap">{{ nameOf(r) }}</div>
+                            <div class="text-[11px] text-gray-500 dark:text-gray-400">{{ r.employeeCode }}</div>
+                          </td>
+                          <td class="whitespace-nowrap px-3 py-2">
+                            {{ r.fromDate | date: 'dd MMM' }} &ndash; {{ r.toDate | date: 'dd MMM yyyy' }}
+                            @if (r.dayPortion !== 'FULL_DAY') {
+                              <span class="block text-[11px] text-gray-500 dark:text-gray-400">{{ r.dayPortion === 'FIRST_HALF' ? 'First half' : 'Second half' }}</span>
+                            }
+                          </td>
+                          <td class="px-3 py-2 text-right tabular-nums">{{ r.workingDays }}</td>
+                          <td class="whitespace-nowrap px-3 py-2 text-gray-600 dark:text-gray-300">{{ r.purpose }}</td>
+                          <td class="max-w-56 px-3 py-2 text-gray-600 dark:text-gray-300">{{ r.reason }}</td>
+                          <td class="px-3 py-2">
+                            <span class="rounded px-2 py-0.5 text-[11px] font-semibold" [class]="statusClass(r.status)">{{ r.status }}</span>
+                          </td>
+                          <td class="whitespace-nowrap px-3 py-2 text-right">
+                            @if (r.status === 'PENDING') {
+                              @if (canApproveOd()) {
+                                <button type="button" class="btn-tertiary btn-sm" (click)="decide('ON_DUTY', r, 'APPROVED')">Approve</button>
+                                <button type="button" class="btn-tertiary btn-sm" (click)="decide('ON_DUTY', r, 'REJECTED')">Reject</button>
+                              }
+                              @if (canCreateOd()) {
+                                <button type="button" class="btn-tertiary btn-sm" [disabled]="busy()" (click)="cancel('ON_DUTY', r)">Withdraw</button>
+                              }
+                            } @else if (r.decisionRemarks) {
+                              <span class="text-[11px] text-gray-500 dark:text-gray-400">{{ r.decisionRemarks }}</span>
+                            } @else {
+                              <span class="text-gray-400">&mdash;</span>
+                            }
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </div>
+          </mat-tab>
+
+          <!-- ---------------------------- Permission ----------------------------- -->
+          <mat-tab>
+            <ng-template mat-tab-label>
+              Permission
+              @if (pendingCounts().permission > 0) {
+                <span class="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+                  {{ pendingCounts().permission }}
+                </span>
+              }
+            </ng-template>
+
+            <div class="flex flex-col gap-3 p-4">
+              @if (canCreatePermission()) {
+                <div class="flex justify-end">
+                  <button type="button" class="btn-primary" (click)="create('PERMISSION')">
+                    <mat-icon>add</mat-icon>
+                    New Permission
+                  </button>
+                </div>
+              }
+
+              @if (permissionRequests().length === 0) {
+                <p class="py-8 text-center text-sm text-gray-500 dark:text-gray-400">No permission requests match this filter.</p>
+              } @else {
+                <div class="overflow-x-auto">
+                  <table class="w-full text-sm">
+                    <thead class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                      <tr class="border-b border-gray-100 dark:border-gray-800">
+                        <th class="px-3 py-2 text-left">Number</th>
+                        <th class="px-3 py-2 text-left">Employee</th>
+                        <th class="px-3 py-2 text-left">Date</th>
+                        <th class="px-3 py-2 text-left">Time</th>
+                        <th class="px-3 py-2 text-right">Duration</th>
+                        <th class="px-3 py-2 text-left">Reason</th>
+                        <th class="px-3 py-2 text-left">Status</th>
+                        <th class="px-3 py-2 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (r of permissionRequests(); track r.id) {
+                        <tr class="border-b border-gray-50 last:border-0 dark:border-gray-800">
+                          <td class="whitespace-nowrap px-3 py-2 font-medium">{{ r.documentNumber }}</td>
+                          <td class="px-3 py-2">
+                            <div class="whitespace-nowrap">{{ nameOf(r) }}</div>
+                            <div class="text-[11px] text-gray-500 dark:text-gray-400">{{ r.employeeCode }}</div>
+                          </td>
+                          <td class="whitespace-nowrap px-3 py-2">{{ r.permissionDate | date: 'dd MMM yyyy' }}</td>
+                          <td class="whitespace-nowrap px-3 py-2 tabular-nums">{{ r.fromTime }} &ndash; {{ r.toTime }}</td>
+                          <td class="px-3 py-2 text-right tabular-nums">{{ minutesLabel(r.minutes) }}</td>
+                          <td class="max-w-56 px-3 py-2 text-gray-600 dark:text-gray-300">{{ r.reason }}</td>
+                          <td class="px-3 py-2">
+                            <span class="rounded px-2 py-0.5 text-[11px] font-semibold" [class]="statusClass(r.status)">{{ r.status }}</span>
+                          </td>
+                          <td class="whitespace-nowrap px-3 py-2 text-right">
+                            @if (r.status === 'PENDING') {
+                              @if (canApprovePermission()) {
+                                <button type="button" class="btn-tertiary btn-sm" (click)="decide('PERMISSION', r, 'APPROVED')">Approve</button>
+                                <button type="button" class="btn-tertiary btn-sm" (click)="decide('PERMISSION', r, 'REJECTED')">Reject</button>
+                              }
+                              @if (canCreatePermission()) {
+                                <button type="button" class="btn-tertiary btn-sm" [disabled]="busy()" (click)="cancel('PERMISSION', r)">Withdraw</button>
+                              }
+                            } @else if (r.decisionRemarks) {
+                              <span class="text-[11px] text-gray-500 dark:text-gray-400">{{ r.decisionRemarks }}</span>
+                            } @else {
+                              <span class="text-gray-400">&mdash;</span>
+                            }
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </div>
+          </mat-tab>
+
+          <!-- ------------------------------ Overtime ----------------------------- -->
+          <mat-tab>
+            <ng-template mat-tab-label>
+              Overtime
+              @if (pendingCounts().overtime > 0) {
+                <span class="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+                  {{ pendingCounts().overtime }}
+                </span>
+              }
+            </ng-template>
+
+            <div class="flex flex-col gap-3 p-4">
+              @if (canCreateOvertime()) {
+                <div class="flex justify-end">
+                  <button type="button" class="btn-primary" (click)="create('OVERTIME')">
+                    <mat-icon>add</mat-icon>
+                    New Overtime Claim
+                  </button>
+                </div>
+              }
+
+              @if (overtimeClaims().length === 0) {
+                <p class="py-8 text-center text-sm text-gray-500 dark:text-gray-400">No overtime claims match this filter.</p>
+              } @else {
+                <div class="overflow-x-auto">
+                  <table class="w-full text-sm">
+                    <thead class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                      <tr class="border-b border-gray-100 dark:border-gray-800">
+                        <th class="px-3 py-2 text-left">Number</th>
+                        <th class="px-3 py-2 text-left">Employee</th>
+                        <th class="px-3 py-2 text-left">Date</th>
+                        <th class="px-3 py-2 text-left">Type</th>
+                        <th class="px-3 py-2 text-right">Recorded</th>
+                        <th class="px-3 py-2 text-right">Claimed</th>
+                        <th class="px-3 py-2 text-right">Approved</th>
+                        <th class="px-3 py-2 text-left">Rate</th>
+                        <th class="px-3 py-2 text-left">Status</th>
+                        <th class="px-3 py-2 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (r of overtimeClaims(); track r.id) {
+                        <tr class="border-b border-gray-50 last:border-0 dark:border-gray-800">
+                          <td class="whitespace-nowrap px-3 py-2 font-medium">{{ r.documentNumber }}</td>
+                          <td class="px-3 py-2">
+                            <div class="whitespace-nowrap">{{ nameOf(r) }}</div>
+                            <div class="text-[11px] text-gray-500 dark:text-gray-400">{{ r.employeeCode }}</div>
+                          </td>
+                          <td class="whitespace-nowrap px-3 py-2">{{ r.overtimeDate | date: 'dd MMM yyyy' }}</td>
+                          <td class="whitespace-nowrap px-3 py-2 text-gray-600 dark:text-gray-300">{{ r.overtimeTypeName }}</td>
+                          <td class="px-3 py-2 text-right tabular-nums text-gray-500 dark:text-gray-400">{{ minutesLabel(r.recordedMinutes) }}</td>
+                          <td
+                            class="px-3 py-2 text-right tabular-nums"
+                            [class.text-amber-700]="r.claimedMinutes > r.recordedMinutes"
+                            [class.dark:text-amber-300]="r.claimedMinutes > r.recordedMinutes"
+                          >
+                            {{ minutesLabel(r.claimedMinutes) }}
+                          </td>
+                          <td class="px-3 py-2 text-right font-medium tabular-nums">{{ minutesLabel(r.approvedMinutes) }}</td>
+                          <td class="whitespace-nowrap px-3 py-2 text-gray-600 dark:text-gray-300">{{ rateLabel(r) }}</td>
+                          <td class="px-3 py-2">
+                            <span class="rounded px-2 py-0.5 text-[11px] font-semibold" [class]="statusClass(r.status)">{{ r.status }}</span>
+                          </td>
+                          <td class="whitespace-nowrap px-3 py-2 text-right">
+                            @if (r.status === 'PENDING') {
+                              @if (canApproveOvertime()) {
+                                <button type="button" class="btn-tertiary btn-sm" (click)="decide('OVERTIME', r, 'APPROVED')">Approve</button>
+                                <button type="button" class="btn-tertiary btn-sm" (click)="decide('OVERTIME', r, 'REJECTED')">Reject</button>
+                              }
+                              @if (canCreateOvertime()) {
+                                <button type="button" class="btn-tertiary btn-sm" [disabled]="busy()" (click)="cancel('OVERTIME', r)">Withdraw</button>
+                              }
+                            } @else if (r.decisionRemarks) {
+                              <span class="text-[11px] text-gray-500 dark:text-gray-400">{{ r.decisionRemarks }}</span>
+                            } @else {
+                              <span class="text-gray-400">&mdash;</span>
+                            }
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </div>
+          </mat-tab>
+
+          <!-- --------------------------- Overtime rates -------------------------- -->
+          <mat-tab label="Overtime Rates">
+            <div class="flex flex-col gap-3 p-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <p class="text-sm text-gray-500 dark:text-gray-400">
+                  What each kind of overtime pays. A claim is frozen at its type's rate the moment it is approved.
+                </p>
+                @if (canManageTypes()) {
+                  <button type="button" class="btn-primary" (click)="openType(null)">
+                    <mat-icon>add</mat-icon>
+                    New Type
+                  </button>
+                }
+              </div>
+
+              @if (overtimeTypes().length === 0) {
+                <div class="rounded border border-dashed border-gray-300 p-8 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
+                  No overtime types yet. Overtime cannot be claimed until at least one exists, because a claim needs a rate to be paid at.
+                </div>
+              } @else {
+                <div class="overflow-x-auto">
+                  <table class="w-full text-sm">
+                    <thead class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                      <tr class="border-b border-gray-100 dark:border-gray-800">
+                        <th class="px-3 py-2 text-left">Code</th>
+                        <th class="px-3 py-2 text-left">Name</th>
+                        <th class="px-3 py-2 text-left">Basis</th>
+                        <th class="px-3 py-2 text-right">Rate</th>
+                        <th class="px-3 py-2 text-right">Daily cap</th>
+                        <th class="px-3 py-2 text-left">Status</th>
+                        <th class="px-3 py-2 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (t of overtimeTypes(); track t.id) {
+                        <tr class="border-b border-gray-50 last:border-0 dark:border-gray-800" [class.opacity-60]="!t.isActive">
+                          <td class="px-3 py-2 font-medium">{{ t.code }}</td>
+                          <td class="px-3 py-2">
+                            {{ t.name }}
+                            @if (t.isDefault) {
+                              <span class="ml-2 rounded bg-blue-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-blue-700 dark:bg-blue-900/40 dark:text-blue-200">Default</span>
+                            }
+                          </td>
+                          <td class="whitespace-nowrap px-3 py-2 text-gray-600 dark:text-gray-300">
+                            {{ t.calculationBasis === 'MULTIPLIER_OF_HOURLY' ? 'Multiple of hourly' : 'Flat per hour' }}
+                          </td>
+                          <td class="px-3 py-2 text-right tabular-nums">
+                            {{ t.calculationBasis === 'MULTIPLIER_OF_HOURLY' ? '× ' + t.multiplier : t.flatRatePerHour + ' /hr' }}
+                          </td>
+                          <td class="px-3 py-2 text-right tabular-nums">{{ t.maxMinutesPerDay > 0 ? t.maxMinutesPerDay + ' min' : 'None' }}</td>
+                          <td class="px-3 py-2">
+                            <span class="rounded px-2 py-0.5 text-[11px] font-semibold" [class]="t.isActive ? 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200' : 'bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300'">
+                              {{ t.isActive ? 'Active' : 'Inactive' }}
+                            </span>
+                          </td>
+                          <td class="px-3 py-2 text-right">
+                            @if (canManageTypes()) {
+                              <button type="button" class="btn-tertiary btn-sm" (click)="openType(t)">Edit</button>
+                            }
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </div>
+          </mat-tab>
+        </mat-tab-group>
+      </div>
+    }
+  }
+</div>

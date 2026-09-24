@@ -21,3 +21,17 @@ export function hasPermission(code: PermissionCode): boolean {
   const store = RequestContext.current();
   return store.actorType === 'SUPER_ADMIN' || store.permissions.includes(code);
 }
+
+/**
+ * Passes if the caller holds ANY one of the given codes — for a resource
+ * reachable either through a broad, all-modules permission (e.g. Tenant
+ * Admin's `NUMBER_CONFIG_MANAGE`) or a narrower, module-scoped one (e.g.
+ * `NUMBER_CONFIG_CRM_MANAGE`). Throws the first code in the list if none match,
+ * matching `requirePermission`'s error shape.
+ */
+export function requireAnyPermission(codes: PermissionCode[]): void {
+  const store = RequestContext.current();
+  if (store.actorType === 'SUPER_ADMIN') return;
+  if (codes.some((code) => store.permissions.includes(code))) return;
+  throw new ForbiddenError(codes[0]!);
+}

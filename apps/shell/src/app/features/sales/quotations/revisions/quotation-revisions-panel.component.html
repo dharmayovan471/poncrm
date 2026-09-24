@@ -1,0 +1,129 @@
+<div class="theme-card bg-white p-5 dark:bg-gray-900">
+  <div class="mb-4 flex items-center justify-between border-b border-gray-100 pb-2 dark:border-gray-800">
+    <h2 class="text-section-heading">Revision History</h2>
+    @if (canCreateRevision) {
+      <button type="button" class="btn-secondary text-sm" *appHasPermission="'QUOTATION_REVISION_CREATE'" (click)="createRevision()">
+        <mat-icon class="text-base">edit_note</mat-icon>
+        Create Revision
+      </button>
+    }
+  </div>
+
+  @if (loading()) {
+    <div class="flex items-center justify-center gap-3 py-8">
+      <mat-spinner diameter="24" />
+      <span class="text-sm text-gray-500 dark:text-gray-400">Loading revisions...</span>
+    </div>
+  } @else if (revisions().length === 0) {
+    <p class="text-sm text-gray-500 dark:text-gray-400">
+      No revisions yet — {{ quotationNumber }} is still on its as-created terms.
+    </p>
+  } @else {
+    <div class="overflow-x-auto">
+      <table class="w-full min-w-[640px] text-sm">
+        <thead>
+          <tr class="border-b border-gray-100 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:text-gray-400">
+            <th class="pb-2 pr-2 font-medium">Revision</th>
+            <th class="pb-2 pr-2 font-medium">Date</th>
+            <th class="pb-2 pr-2 font-medium">Reason</th>
+            <th class="pb-2 pr-2 text-right font-medium">Total</th>
+            <th class="pb-2 text-right font-medium">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (rev of revisions(); track rev.id) {
+            <tr class="border-b border-gray-50 last:border-b-0 dark:border-gray-800/60">
+              <td class="py-2.5 pr-2 font-mono text-xs">{{ revLabel(rev.revisionNumber) }}</td>
+              <td class="py-2.5 pr-2 text-gray-500 dark:text-gray-400">{{ rev.createdAt | date: 'mediumDate' }}</td>
+              <td class="py-2.5 pr-2">{{ rev.reason }}</td>
+              <td class="py-2.5 pr-2 text-right font-medium">{{ rev.grandTotal }}</td>
+              <td class="py-2.5 text-right">
+                @if (rev.status === 'ACTIVE') {
+                  <span class="rounded bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700 dark:bg-green-950 dark:text-green-300">Active</span>
+                } @else {
+                  <span class="rounded bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-400">Superseded</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (revisions().length >= 2) {
+      <div class="mt-5 border-t border-gray-100 pt-4 dark:border-gray-800">
+        <div class="flex flex-wrap items-end gap-3">
+          <label class="flex flex-col gap-1 text-xs text-gray-500 dark:text-gray-400">
+            Compare from
+            <select class="form-select form-select-sm" [ngModel]="compareFrom()" (ngModelChange)="compareFrom.set($event)">
+              @for (rev of revisions(); track rev.id) {
+                <option [ngValue]="rev.revisionNumber">{{ revLabel(rev.revisionNumber) }}</option>
+              }
+            </select>
+          </label>
+          <mat-icon class="mb-2 text-gray-400">arrow_forward</mat-icon>
+          <label class="flex flex-col gap-1 text-xs text-gray-500 dark:text-gray-400">
+            to
+            <select class="form-select form-select-sm" [ngModel]="compareTo()" (ngModelChange)="compareTo.set($event)">
+              @for (rev of revisions(); track rev.id) {
+                <option [ngValue]="rev.revisionNumber">{{ revLabel(rev.revisionNumber) }}</option>
+              }
+            </select>
+          </label>
+          <button type="button" class="btn-secondary text-sm" [disabled]="comparing()" (click)="runCompare()">
+            <mat-icon class="text-base">compare_arrows</mat-icon>
+            Compare
+          </button>
+        </div>
+
+        @if (comparison(); as cmp) {
+          <div class="mt-4 rounded-theme border border-gray-100 p-4 dark:border-gray-800">
+            <div class="mb-3 flex items-center justify-between text-sm">
+              <span class="font-medium">{{ revLabel(cmp.from.revisionNumber) }} → {{ revLabel(cmp.to.revisionNumber) }}</span>
+              <span class="text-gray-500 dark:text-gray-400">{{ cmp.from.grandTotal }} → <span class="font-semibold text-gray-900 dark:text-gray-100">{{ cmp.to.grandTotal }}</span></span>
+            </div>
+
+            @if (cmp.headerChanges.length === 0 && cmp.itemChanges.length === 0) {
+              <p class="text-sm text-gray-500 dark:text-gray-400">No differences between these two revisions.</p>
+            } @else {
+              <div class="flex flex-col gap-2 text-sm">
+                @for (change of cmp.headerChanges; track change.field) {
+                  <div class="flex items-center justify-between rounded bg-amber-50 px-3 py-1.5 dark:bg-amber-950/40">
+                    <span class="font-medium text-amber-900 dark:text-amber-200">{{ change.label }}</span>
+                    <span class="text-amber-800 dark:text-amber-300">{{ change.from ?? '—' }} → {{ change.to ?? '—' }}</span>
+                  </div>
+                }
+                @for (item of cmp.itemChanges; track item.productId) {
+                  @if (item.changeType === 'ADDED') {
+                    <div class="flex items-center gap-2 rounded bg-green-50 px-3 py-1.5 text-green-800 dark:bg-green-950/40 dark:text-green-300">
+                      <mat-icon class="text-base">add_circle</mat-icon>
+                      <span>Product added</span>
+                    </div>
+                  } @else if (item.changeType === 'REMOVED') {
+                    <div class="flex items-center gap-2 rounded bg-red-50 px-3 py-1.5 text-red-800 dark:bg-red-950/40 dark:text-red-300">
+                      <mat-icon class="text-base">remove_circle</mat-icon>
+                      <span>Product removed</span>
+                    </div>
+                  } @else {
+                    <div class="rounded bg-blue-50 px-3 py-1.5 dark:bg-blue-950/40">
+                      <div class="mb-1 flex items-center gap-2 font-medium text-blue-900 dark:text-blue-200">
+                        <mat-icon class="text-base">edit</mat-icon>
+                        Product changed
+                      </div>
+                      @for (f of item.fields; track f.field) {
+                        <div class="ml-6 flex items-center justify-between text-blue-800 dark:text-blue-300">
+                          <span>{{ f.label }}</span>
+                          <span>{{ f.from }} → {{ f.to }}</span>
+                        </div>
+                      }
+                    </div>
+                  }
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+    }
+  }
+</div>

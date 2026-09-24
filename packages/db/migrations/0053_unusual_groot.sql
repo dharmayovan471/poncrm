@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "contacts_opportunity_primary_idx" ON "contacts" USING btree ("opportunity_id") WHERE is_primary = true and deleted_at is null and opportunity_id is not null;

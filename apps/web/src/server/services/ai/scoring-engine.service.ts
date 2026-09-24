@@ -47,7 +47,6 @@ const LEAD_FEATURE_TO_WEIGHT: Record<string, keyof AiFeatureWeights> = {
   hasContactChannel: 'contactability',
   hasOwner: 'ownership',
   hasSource: 'contactability',
-  priorityRank: 'temperature',
 };
 
 const OPPORTUNITY_FEATURE_TO_WEIGHT: Record<string, keyof AiFeatureWeights> = {
@@ -81,7 +80,6 @@ const FEATURE_LABELS: Record<string, string> = {
   hasOwner: 'Assigned owner',
   hasCustomer: 'Linked customer account',
   hasSource: 'Known lead source',
-  priorityRank: 'Priority',
 };
 
 /**
@@ -129,8 +127,6 @@ function describeFeature(name: string, raw: Record<string, number | string | nul
     }
     case 'temperatureRank':
       return typeof raw['temperatureCode'] === 'string' ? (raw['temperatureCode'] as string) : undefined;
-    case 'priorityRank':
-      return typeof raw['priority'] === 'string' ? (raw['priority'] as string) : undefined;
     default:
       return undefined;
   }

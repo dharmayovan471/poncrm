@@ -110,7 +110,14 @@ export function TenantLoginForm() {
       return;
     }
 
-    const shellUrl = process.env.NEXT_PUBLIC_SHELL_APP_URL ?? 'http://localhost:4200';
+    // In production the shell and this app are served from one origin (IIS
+    // proxies the Next-owned paths to Node), so a relative target is correct
+    // and needs no build-time configuration. Only local development, where the
+    // shell runs on its own port, needs an absolute URL. This mirrors the
+    // shell's own login-redirect.ts, which switches on the same condition.
+    const shellUrl =
+      process.env.NEXT_PUBLIC_SHELL_APP_URL ??
+      (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:4200');
     window.location.href = `${shellUrl}/dashboard`;
   }
 

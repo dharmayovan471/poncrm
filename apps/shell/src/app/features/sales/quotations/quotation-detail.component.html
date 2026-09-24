@@ -1,0 +1,401 @@
+@switch (state()) {
+  @case ('loading') {
+    <div class="screen-only flex items-center justify-center gap-3 py-16">
+      <mat-spinner diameter="32" />
+      <span>Loading quotation...</span>
+    </div>
+  }
+  @case ('error') {
+    <div class="screen-only theme-card flex flex-col items-start gap-3 border-l-4 border-red-500 bg-white p-4 dark:bg-gray-900">
+      <div class="flex items-center gap-2 text-red-600 dark:text-red-400">
+        <mat-icon>error_outline</mat-icon>
+        <span>{{ errorMessage() }}</span>
+      </div>
+      <button type="button" class="btn-secondary" (click)="load()">Retry</button>
+    </div>
+  }
+  @case ('ready') {
+    @if (quotation(); as q) {
+      <!-- ============================ SCREEN ============================ -->
+      <div class="screen-only flex flex-col gap-4">
+        <app-breadcrumb
+          [items]="[
+            { label: 'Dashboard', route: '/dashboard' },
+            { label: 'Sales' },
+            { label: 'Quotations', route: '/sales/quotations' },
+            { label: q.quotationNumber },
+          ]"
+        />
+
+        <!-- Header + actions -->
+        <div class="theme-card flex flex-wrap items-center justify-between gap-4 bg-white p-4 dark:bg-gray-900">
+          <div class="flex flex-col gap-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="text-page-title">{{ q.quotationNumber }}</h1>
+              <app-status-chip [status]="q.status" variant="sales-quotation-status" />
+            </div>
+            <p class="text-sm text-gray-500 dark:text-gray-400">
+              {{ q.quotationDate | date: 'mediumDate' }}
+              <span class="text-gray-300 dark:text-gray-700">&middot;</span>
+              {{ q.grandTotal }}
+              @if (q.validUntil) {
+                <span class="text-gray-300 dark:text-gray-700">&middot;</span>
+                Valid until {{ q.validUntil | date: 'mediumDate' }}
+              }
+              @if (q.opportunityId) {
+                <span class="text-gray-300 dark:text-gray-700">&middot;</span>
+                <a class="text-accent hover:underline" [routerLink]="['/crm/opportunities', q.opportunityId]">From opportunity</a>
+              }
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            @if (canSend()) {
+              <button type="button" class="btn-primary" [disabled]="actionBusy()" (click)="send()">
+                <mat-icon>send</mat-icon>
+                Send
+              </button>
+            }
+            @if (canDecide()) {
+              <button type="button" class="btn-primary" [disabled]="actionBusy()" (click)="accept()">
+                <mat-icon>check</mat-icon>
+                Mark Accepted
+              </button>
+              <button type="button" class="btn-destructive" [disabled]="actionBusy()" (click)="reject()">
+                <mat-icon>close</mat-icon>
+                Mark Rejected
+              </button>
+            }
+            @if (canConvert()) {
+              <button type="button" class="btn-primary" [disabled]="actionBusy()" (click)="convert()">
+                <mat-icon>swap_horiz</mat-icon>
+                Convert to Sale Order
+              </button>
+            }
+            @if (q.convertedToSaleOrderId) {
+              <a class="btn-secondary" [routerLink]="['/sales/orders', q.convertedToSaleOrderId]">
+                <mat-icon>open_in_new</mat-icon>
+                View Sale Order
+              </a>
+            }
+            <button type="button" class="btn-secondary" (click)="print()">
+              <mat-icon>print</mat-icon>
+              Print / Save PDF
+            </button>
+            <button type="button" class="btn-secondary" (click)="printWithTemplate()">
+              <mat-icon>description</mat-icon>
+              Print with Template
+            </button>
+            <button mat-icon-button type="button" [matMenuTriggerFor]="actionsMenu" aria-label="More actions" [disabled]="actionBusy()">
+              <mat-icon>more_vert</mat-icon>
+            </button>
+            <mat-menu #actionsMenu="matMenu">
+              <button mat-menu-item type="button" [disabled]="!canEdit()" (click)="edit()">
+                <mat-icon>edit</mat-icon>
+                <span>Edit</span>
+              </button>
+              <button mat-menu-item type="button" class="text-red-600!" [disabled]="!canDelete()" (click)="remove()">
+                <mat-icon class="text-red-600!">delete</mat-icon>
+                <span>Delete draft</span>
+              </button>
+            </mat-menu>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <div class="flex flex-col gap-4 lg:col-span-2">
+            <!-- Information -->
+            <div class="theme-card bg-white p-5 dark:bg-gray-900">
+              <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Information</h2>
+              <dl class="grid grid-cols-1 gap-4 text-sm sm:grid-cols-3">
+                <div><dt class="text-gray-500 dark:text-gray-400">Quotation date</dt><dd class="mt-0.5 font-medium">{{ q.quotationDate | date: 'mediumDate' }}</dd></div>
+                <div><dt class="text-gray-500 dark:text-gray-400">Valid until</dt><dd class="mt-0.5 font-medium">{{ q.validUntil ? (q.validUntil | date: 'mediumDate') : '—' }}</dd></div>
+                <div><dt class="text-gray-500 dark:text-gray-400">Status</dt><dd class="mt-0.5 font-medium">{{ q.status }}</dd></div>
+                @if (q.remarks) {
+                  <div class="sm:col-span-3"><dt class="text-gray-500 dark:text-gray-400">Remarks</dt><dd class="mt-0.5">{{ q.remarks }}</dd></div>
+                }
+              </dl>
+            </div>
+
+            <!-- Item grid -->
+            <div class="theme-card bg-white p-5 dark:bg-gray-900">
+              <h2 class="text-section-heading mb-4 border-b border-gray-100 pb-2 dark:border-gray-800">Items</h2>
+              <div class="overflow-x-auto">
+                <table class="w-full min-w-[760px] text-sm">
+                  <thead>
+                    <tr class="border-b border-gray-100 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:text-gray-400">
+                      <th class="pb-2 pr-2 font-medium">#</th>
+                      <th class="pb-2 pr-2 font-medium">Product</th>
+                      <th class="pb-2 pr-2 text-right font-medium">Qty</th>
+                      <th class="pb-2 pr-2 text-right font-medium">Rate</th>
+                      <th class="pb-2 pr-2 text-right font-medium">Disc</th>
+                      <th class="pb-2 pr-2 text-right font-medium">Tax</th>
+                      <th class="pb-2 text-right font-medium">Line total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (item of q.items; track item.id) {
+                      <tr class="border-b border-gray-50 last:border-b-0 dark:border-gray-800/60">
+                        <td class="py-2.5 pr-2 text-gray-400">{{ item.lineNumber }}</td>
+                        <td class="py-2.5 pr-2">
+                          <div class="flex flex-col">
+                            <span class="font-medium text-gray-900 dark:text-gray-100">{{ item.productName }}</span>
+                            <span class="text-xs text-gray-500 dark:text-gray-400">{{ item.sku }}</span>
+                          </div>
+                        </td>
+                        <td class="py-2.5 pr-2 text-right">{{ item.quantity }}</td>
+                        <td class="py-2.5 pr-2 text-right">{{ item.unitRate }}</td>
+                        <td class="py-2.5 pr-2 text-right">{{ item.discountAmount }}</td>
+                        <td class="py-2.5 pr-2 text-right">{{ item.taxAmount }}</td>
+                        <td class="py-2.5 text-right font-medium">{{ item.lineTotal }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-4">
+            <!-- Totals -->
+            <div class="theme-card bg-white p-5 dark:bg-gray-900">
+              <h2 class="text-section-heading mb-3">Summary</h2>
+              <div class="flex flex-col gap-1.5 text-sm">
+                <div class="flex justify-between"><span class="text-gray-500 dark:text-gray-400">Subtotal</span><span>{{ q.subtotal }}</span></div>
+                <div class="flex justify-between"><span class="text-gray-500 dark:text-gray-400">Order discount</span><span>−{{ q.orderDiscountAmount }}</span></div>
+                <div class="flex justify-between"><span class="text-gray-500 dark:text-gray-400">Tax</span><span>{{ q.taxAmount }}</span></div>
+                <div class="flex justify-between"><span class="text-gray-500 dark:text-gray-400">Shipping</span><span>{{ q.shippingCharge }}</span></div>
+                <div class="flex justify-between"><span class="text-gray-500 dark:text-gray-400">Other charges</span><span>{{ q.otherCharges }}</span></div>
+                <div class="flex justify-between"><span class="text-gray-500 dark:text-gray-400">Round off</span><span>{{ q.roundOff }}</span></div>
+                <div class="mt-2 flex justify-between border-t border-gray-200 pt-2 text-base font-semibold dark:border-gray-700">
+                  <span>Grand total</span><span>{{ q.grandTotal }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <app-quotation-revisions-panel [quotationId]="q.id" [quotationNumber]="q.quotationNumber" [canCreateRevision]="canManageCommercial()" />
+        <app-negotiations-panel [quotationId]="q.id" [canStartNegotiation]="canManageCommercial()" />
+      </div>
+
+      <!-- ========================= A4 QUOTATION COPY ========================= -->
+      <!-- Hidden on screen; this is what the browser prints. Every figure below comes straight from the server payload. -->
+      <div class="doc-copy">
+        <table style="width: 100%; border: none; margin-bottom: 4mm">
+          <tr>
+            <td style="border: none; vertical-align: top; width: 62%">
+              @if (q.company?.logoUrl) {
+                <img [src]="q.company!.logoUrl!" alt="" style="max-height: 18mm; margin-bottom: 2mm" />
+              }
+              <div style="font-size: 13pt; font-weight: 700">{{ q.company?.legalName || q.company?.companyName }}</div>
+              @if (q.company?.tagline) {
+                <div style="font-size: 8.5pt; font-style: italic">{{ q.company!.tagline }}</div>
+              }
+              <div style="font-size: 9pt">{{ companyAddress() }}</div>
+              <div style="font-size: 9pt">
+                @if (q.company?.mobile) { Phone: {{ q.company!.mobile }} }
+                @if (q.company?.email) { &nbsp;|&nbsp; {{ q.company!.email }} }
+              </div>
+              @if (q.company?.landline) {
+                <div style="font-size: 9pt">Landline: {{ q.company!.landline }}</div>
+              }
+              <div style="font-size: 9pt; font-weight: 600">
+                @if (q.company?.taxGstNumber) { GSTIN: {{ q.company!.taxGstNumber }} }
+                @if (q.company?.hsnCode) { &nbsp;&nbsp;HSN Code: {{ q.company!.hsnCode }} }
+              </div>
+              @if (q.company?.gemSellerId) {
+                <div style="font-size: 9pt; font-weight: 600">GEM SELLER ID: {{ q.company!.gemSellerId }}</div>
+              }
+            </td>
+            <td style="border: none; vertical-align: top; text-align: right">
+              <div class="doc-heading">{{ q.documentTitle || 'QUOTATION' }}</div>
+              <div style="font-size: 9pt; margin-top: 2mm">
+                @if (q.enquiryNumber) {
+                  <div><strong>Enquiry No:</strong> {{ q.enquiryNumber }}</div>
+                }
+                <div><strong>Quotation No:</strong> {{ q.quotationNumber }}</div>
+                <div><strong>Date:</strong> {{ q.quotationDate | date: 'dd MMM yyyy' }}</div>
+                @if (q.validityDays) {
+                  <div><strong>Validity:</strong> {{ q.validityDays }} Days</div>
+                } @else if (q.validUntil) {
+                  <div><strong>Valid Until:</strong> {{ q.validUntil | date: 'dd MMM yyyy' }}</div>
+                }
+                @if (q.customerReference) {
+                  <div><strong>Customer Ref:</strong> {{ q.customerReference }}</div>
+                }
+                @if (q.contact?.contactName) {
+                  <div><strong>Customer POC:</strong> {{ q.contact!.contactName }}</div>
+                  @if (q.contact?.designation) {
+                    <div><strong>Designation:</strong> {{ q.contact!.designation }}</div>
+                  }
+                  @if (q.contact?.mobile) {
+                    <div><strong>POC No:</strong> {{ q.contact!.mobile }}</div>
+                  }
+                }
+              </div>
+            </td>
+          </tr>
+        </table>
+
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 3mm">
+          <tr>
+            <td class="doc-box" style="width: 50%">
+              <div style="font-weight: 700; font-size: 9pt; margin-bottom: 1mm">TO</div>
+              <div style="font-weight: 600">{{ q.customer?.customerName }}</div>
+              <div style="font-size: 9pt">{{ customerAddress() }}</div>
+              @if (q.customer?.mobile) {
+                <div style="font-size: 9pt">Phone: {{ q.customer!.mobile }}</div>
+              }
+              @if (q.customer?.gstNumber) {
+                <div style="font-size: 9pt; font-weight: 600">GSTIN: {{ q.customer!.gstNumber }}</div>
+              }
+            </td>
+            <td class="doc-box" style="width: 50%">
+              <div style="font-weight: 700; font-size: 9pt; margin-bottom: 1mm">FROM</div>
+              <div style="font-weight: 600">{{ q.company?.legalName || q.company?.companyName }}</div>
+              <div style="font-size: 9pt">{{ companyAddress() }}</div>
+              @if (q.company?.taxGstNumber) {
+                <div style="font-size: 9pt; font-weight: 600">GSTIN: {{ q.company!.taxGstNumber }}</div>
+              }
+            </td>
+          </tr>
+        </table>
+
+        @if (q.introNote) {
+          <div style="font-size: 9.5pt; margin-bottom: 3mm">
+            <div style="margin-bottom: 1mm">Dear Sir/Madam,</div>
+            <div>{{ q.introNote }}</div>
+          </div>
+        }
+
+        <table class="doc-table doc-items">
+          <thead>
+            <tr>
+              <th style="width: 8mm">Sl. No.</th>
+              <th>Description</th>
+              <th style="width: 28mm">MPN No</th>
+              <th style="width: 16mm" class="num">Quantity</th>
+              <th style="width: 20mm" class="num">Unit Price</th>
+              <th style="width: 24mm" class="num">Taxable Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of q.items; track item.id) {
+              <tr>
+                <td>{{ item.lineNumber }}</td>
+                <td>
+                  {{ item.productName }}
+                  @if (item.description) {
+                    <div style="font-size: 8pt; color: #444">{{ item.description }}</div>
+                  }
+                </td>
+                <td>{{ item.mpnNumber || item.sku }}</td>
+                <td class="num">{{ item.quantity }}</td>
+                <td class="num">{{ item.unitRate }}</td>
+                <td class="num">{{ taxableAmount(item) | number: '1.2-2' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+
+        <table class="doc-totals" style="width: 100%; border-collapse: collapse; margin-top: 3mm">
+          <tr>
+            <td class="doc-box" style="width: 58%; vertical-align: top">
+              <div style="font-size: 9pt"><strong>Amount in words:</strong></div>
+              <div style="font-size: 9.5pt; font-weight: 600; margin-top: 1mm">{{ totalInWords() }}</div>
+              @if (q.footerNote) {
+                <div style="margin-top: 3mm; font-size: 9pt"><strong>Note:</strong><div>{{ q.footerNote }}</div></div>
+              }
+              @if (q.remarks) {
+                <div style="margin-top: 3mm; font-size: 9pt"><strong>Remarks</strong><div>{{ q.remarks }}</div></div>
+              }
+            </td>
+            <td style="width: 42%; vertical-align: top; padding-left: 3mm; border: none">
+              <!--
+                Pre-tax first, then tax, then the grand total — the order a
+                customer reads and the order the figures actually add up in.
+                `q.subtotal` is tax-inclusive, so showing it beside a separate
+                Tax line would read as though tax were counted twice.
+              -->
+              <table class="doc-table">
+                <tr><td>SUB-TOTAL AMOUNT</td><td class="num">{{ taxableSubtotal() | number: '1.2-2' }}</td></tr>
+                @if (+q.orderDiscountAmount) {
+                  <tr><td>Order discount</td><td class="num">−{{ q.orderDiscountAmount }}</td></tr>
+                }
+                <tr><td>TOTAL</td><td class="num">{{ taxableSubtotal() | number: '1.2-2' }}</td></tr>
+                <tr>
+                  <td>GST @if (uniformTaxPercent() !== null) { {{ uniformTaxPercent() }}% }</td>
+                  <td class="num">{{ q.taxAmount }}</td>
+                </tr>
+                @if (+q.shippingCharge) {
+                  <tr><td>Shipping</td><td class="num">{{ q.shippingCharge }}</td></tr>
+                }
+                @if (+q.otherCharges) {
+                  <tr><td>Other charges</td><td class="num">{{ q.otherCharges }}</td></tr>
+                }
+                @if (+q.roundOff) {
+                  <tr><td>Round off</td><td class="num">{{ q.roundOff }}</td></tr>
+                }
+                <tr style="background: #f1f1f1; font-weight: 700"><td>TOTAL</td><td class="num">{{ q.grandTotal }}</td></tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+
+        @if (q.specialTerms.length) {
+          <div style="margin-top: 4mm">
+            <div class="doc-heading" style="font-size: 11pt">SPECIAL TERMS &amp; CONDITIONS:</div>
+            <table style="width: 100%; border: none; font-size: 9pt; margin-top: 1.5mm">
+              @for (term of q.specialTerms; track term.label) {
+                <tr>
+                  <td style="border: none; width: 38mm; padding-left: 6mm">{{ term.label }}</td>
+                  <td style="border: none">: {{ term.value }}</td>
+                </tr>
+              }
+            </table>
+          </div>
+        }
+
+        @if (q.standardTerms.length) {
+          <div style="margin-top: 4mm">
+            <div class="doc-heading" style="font-size: 11pt">STANDARD TERMS &amp; CONDITIONS:</div>
+            <ol class="doc-clauses" style="font-size: 8.5pt; margin: 1.5mm 0 0 0">
+              @for (clause of q.standardTerms; track $index) {
+                <li style="margin-bottom: 1mm">{{ clause }}</li>
+              }
+            </ol>
+          </div>
+        }
+
+        @if (q.queryContacts.length) {
+          <div style="margin-top: 4mm">
+            <div class="doc-box" style="display: inline-block; font-weight: 600; font-size: 9.5pt">Queries to be Addressed to:</div>
+            <div style="font-size: 9pt; margin-top: 1.5mm">
+              @for (person of q.queryContacts; track person.name) {
+                <div>
+                  {{ person.name }}
+                  @if (person.mobile) { , Mob: {{ person.mobile }} }
+                  @if (person.email) { &nbsp;|&nbsp; Email: {{ person.email }} }
+                </div>
+              }
+            </div>
+          </div>
+        }
+
+        <div style="text-align: center; font-size: 10pt; margin-top: 5mm">THANK YOU FOR YOUR BUSINESS SUPPORT</div>
+
+        <table class="doc-signature" style="width: 100%; border-collapse: collapse; margin-top: 4mm">
+          <tr>
+            <td style="border: none; width: 50%; vertical-align: bottom; height: 18mm; font-size: 9pt">PREPARED BY</td>
+            <td style="border: none; width: 50%; vertical-align: bottom; height: 18mm; text-align: right; font-size: 9pt">CHECKED BY</td>
+          </tr>
+        </table>
+
+        <div class="doc-page-footer">
+          <span>{{ q.quotationNumber }} &middot; {{ q.company?.companyName }}</span>
+        </div>
+      </div>
+    }
+  }
+}

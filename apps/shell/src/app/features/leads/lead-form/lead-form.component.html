@@ -3,6 +3,28 @@
     <section class="flex flex-col gap-4">
       <h2 class="text-section-heading border-b border-gray-200 pb-2 dark:border-gray-800">Lead Information</h2>
       <div class="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
+        <div class="sm:col-span-2">
+          <label class="form-label">Number Type<span class="form-required">*</span></label>
+          <div class="flex items-center gap-5">
+            <label class="flex items-center gap-1.5 text-sm">
+              <input type="radio" name="numberType" [checked]="numberType() === 'AUTO'" (change)="setNumberType('AUTO')" />
+              Auto Number
+            </label>
+            <label class="flex items-center gap-1.5 text-sm">
+              <input type="radio" name="numberType" [checked]="numberType() === 'MANUAL'" (change)="setNumberType('MANUAL')" />
+              Manual Number
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <label class="form-label" for="leadNumber">Lead No.<span class="form-required">*</span></label>
+          <input id="leadNumber" class="form-input" [class.has-error]="hasError('leadNumber')" formControlName="leadNumber" maxlength="30" />
+          @if (error('leadNumber'); as message) {
+            <p class="form-error-text">{{ message }}</p>
+          }
+        </div>
+
         <div>
           <label class="form-label" for="leadName">Lead name<span class="form-required">*</span></label>
           <input id="leadName" class="form-input" [class.has-error]="hasError('leadName')" formControlName="leadName" maxlength="150" />
@@ -21,10 +43,22 @@
 
         <div>
           <label class="form-label" for="customerId">Customer</label>
-          <select id="customerId" class="form-select" formControlName="customerId" (change)="onCustomerChanged()">
-            <option value="">New prospect — not an existing customer</option>
-            @for (c of customers(); track c.id) { <option [value]="c.id">{{ c.customerName }} ({{ c.customerCode }})</option> }
+          <app-customer-search
+            placeholder="Search Customer No / Short Code / Customer Name — leave blank for a new prospect"
+            [selectedCustomer]="selectedCustomer()"
+            (customerSelected)="onCustomerChanged($event)"
+          />
+        </div>
+
+        <div>
+          <label class="form-label" for="customerCategory">Customer Type<span class="form-required">*</span></label>
+          <select id="customerCategory" class="form-select" [class.has-error]="hasError('customerCategory')" formControlName="customerCategory">
+            <option value="" disabled>Select customer type</option>
+            @for (option of customerCategories; track option) { <option [value]="option">{{ customerCategoryLabel(option) }}</option> }
           </select>
+          @if (error('customerCategory'); as message) {
+            <p class="form-error-text">{{ message }}</p>
+          }
         </div>
 
         @if (form.get('customerId')?.value) {

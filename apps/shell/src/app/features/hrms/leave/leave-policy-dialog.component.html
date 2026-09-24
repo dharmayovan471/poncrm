@@ -1,0 +1,72 @@
+<h2 mat-dialog-title>{{ data.policy ? 'Edit leave policy' : 'New leave policy' }}</h2>
+
+<mat-dialog-content class="!max-h-[72vh]">
+  @if (errorMessage()) {
+    <div class="mb-4 rounded border-l-4 border-red-500 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-900/20 dark:text-red-200">
+      {{ errorMessage() }}
+    </div>
+  }
+
+  <div class="flex flex-col gap-5">
+    <section class="flex flex-col gap-3">
+      <h3 class="text-section-heading">Policy</h3>
+      <label class="form-field">
+        <span class="form-label">Name <span class="form-required">*</span></span>
+        <input class="form-input" type="text" name="name" placeholder="e.g. Staff Leave Policy" [ngModel]="name()" (ngModelChange)="name.set($event)" />
+      </label>
+      <label class="form-field">
+        <span class="form-label">Description</span>
+        <input class="form-input" type="text" name="description" [ngModel]="description()" (ngModelChange)="description.set($event)" />
+      </label>
+
+      <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <label class="form-field">
+          <span class="form-label">Employee Category</span>
+          <select class="form-select" name="employeeCategoryId" [ngModel]="employeeCategoryId()" (ngModelChange)="employeeCategoryId.set($event)">
+            <option value="">Every category</option>
+            @for (c of employeeCategories; track c.id) { <option [value]="c.id">{{ c.name }}</option> }
+          </select>
+        </label>
+        <label class="form-field">
+          <span class="form-label">Grade</span>
+          <select class="form-select" name="gradeId" [ngModel]="gradeId()" (ngModelChange)="gradeId.set($event)">
+            <option value="">Every grade</option>
+            @for (g of grades; track g.id) { <option [value]="g.id">{{ g.name }}</option> }
+          </select>
+        </label>
+      </div>
+      <p class="text-xs text-gray-500 dark:text-gray-400">
+        Leaving both blank makes this a universal policy — every employee not covered by a more specific one falls under it.
+      </p>
+
+      <label class="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="isActive" [ngModel]="isActive()" (ngModelChange)="isActive.set($event)" />
+        <span>Active</span>
+      </label>
+    </section>
+
+    <section class="flex flex-col gap-2">
+      <h3 class="text-section-heading">Leave types this policy grants <span class="form-required">*</span></h3>
+      @if (leaveTypes.length === 0) {
+        <p class="text-sm text-gray-500 dark:text-gray-400">No leave types exist yet — create one first.</p>
+      } @else {
+        <div class="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+          @for (t of leaveTypes; track t.id) {
+            <label class="flex items-center gap-2 rounded border border-gray-100 px-2.5 py-1.5 text-sm dark:border-gray-800">
+              <input type="checkbox" [checked]="selectedLeaveTypeIds().has(t.id)" (change)="toggleLeaveType(t.id)" />
+              <span>{{ t.name }} <span class="text-xs text-gray-400">({{ t.code }})</span></span>
+            </label>
+          }
+        </div>
+      }
+    </section>
+  </div>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button type="button" class="btn-tertiary" (click)="cancel()" [disabled]="saving()">Cancel</button>
+  <button type="button" class="btn-primary" (click)="save()" [disabled]="!name().trim() || selectedLeaveTypeIds().size === 0 || saving()">
+    @if (saving()) { <mat-spinner diameter="18" /> }
+    {{ data.policy ? 'Save' : 'Create' }}
+  </button>
+</mat-dialog-actions>

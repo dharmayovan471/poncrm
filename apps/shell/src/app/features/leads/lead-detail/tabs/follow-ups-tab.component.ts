@@ -16,11 +16,12 @@ import type { TenantUserListItem } from '../../../settings/models/tenant-user.mo
 import { TenantUserService } from '../../../settings/services/tenant-user.service';
 import type { LeadFollowUp } from '../../models/lead.models';
 import { LeadFollowUpService } from '../../services/lead-follow-up.service';
+import { AutoCapitalizeDirective } from '../../../../shared/directives/auto-capitalize.directive';
 
 /** Follow-ups tab, shared by Lead Detail and Opportunity Detail — pass exactly one of `leadId` / `opportunityId`. */
 @Component({
   selector: 'app-follow-ups-tab',
-  imports: [DatePipe, ReactiveFormsModule, MatIconModule, MatProgressSpinnerModule, StatusChipComponent],
+  imports: [DatePipe, ReactiveFormsModule, MatIconModule, MatProgressSpinnerModule, StatusChipComponent, AutoCapitalizeDirective],
   templateUrl: './follow-ups-tab.component.html',
 })
 export class FollowUpsTabComponent implements OnChanges {
