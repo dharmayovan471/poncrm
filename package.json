@@ -16,6 +16,8 @@
     "typecheck": "npm run typecheck -w packages/db && npm run typecheck -w packages/shared && npm run typecheck -w apps/web && npm run typecheck -w apps/shell",
     "db:generate": "npm run db:generate -w packages/db",
     "db:push": "npm run db:push -w packages/db",
-    "db:seed": "npm run db:seed -w packages/db"
+    "db:seed": "npm run db:seed -w packages/db",
+    "build:vercel-api": "node deploy/vercel/build-vercel-api.mjs",
+    "build:vercel-web": "node deploy/vercel/build-vercel-web.mjs"
   }
 }

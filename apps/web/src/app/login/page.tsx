@@ -10,9 +10,9 @@ export default function TenantLoginPage() {
         <div className="animate-fade-up flex w-full max-w-sm flex-col gap-6">
           <div className="flex flex-col items-center gap-2 text-center lg:hidden">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/saarc-logo.png" alt="" width={56} height={56} className="h-14 w-14" />
+            <img src="/skythings-logo.svg" alt="" width={56} height={56} className="h-14 w-14" />
             <span className="text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-              SAARC<span className="font-normal opacity-90"> Cases</span>
+              Sky<span className="font-normal opacity-90">Things</span>
             </span>
           </div>
           <div className="flex flex-col items-center gap-1 text-center">

@@ -1,22 +1,21 @@
 import { Component, Input, signal } from '@angular/core';
 
 /**
- * The SAARC Cases mark — the company's own logo asset, served from
- * `public/saarc-logo.png` rather than hotlinked from saarccases.com so the app
- * keeps working if that site is down or moves the file.
+ * The SkyThings mark: a cloud circled by an orbit with a satellite on it,
+ * served from `public/skythings-logo.svg`.
  *
- * The source asset is a small (50×47) raster, so it is only ever rendered at
- * or below its natural size; a light backing plate keeps the red mark legible
- * on the dark app bar as well as on a white login page.
+ * The asset is a vector with its own rounded sky-blue tile, so it stays crisp
+ * at any size and reads on both the dark app bar and a white login page
+ * without a backing plate.
  */
 @Component({
   selector: 'app-brand-logo',
   template: `
     <img
-      src="saarc-logo.png"
+      src="skythings-logo.svg"
       [attr.width]="size()"
       [attr.height]="size()"
-      [attr.alt]="label ? 'SAARC Cases' : ''"
+      [attr.alt]="label ? 'SkyThings' : ''"
       [attr.aria-hidden]="label ? null : 'true'"
       [style.width.px]="size()"
       [style.height.px]="size()"
@@ -32,9 +31,6 @@ import { Component, Input, signal } from '@angular/core';
 
       img {
         object-fit: contain;
-        border-radius: 50%;
-        background: rgba(255, 255, 255, 0.95);
-        padding: 1px;
       }
     `,
   ],
@@ -46,8 +42,8 @@ export class BrandLogoComponent {
   }
 
   /**
-   * Kept for API compatibility with the previous inline-SVG mark, which tinted
-   * its ring from the theme accent. A raster logo has fixed brand colours, so
+   * Kept for API compatibility with the earlier inline-SVG mark, which tinted
+   * itself from the theme accent. The logo asset has fixed brand colours, so
    * this input no longer affects rendering.
    */
   @Input() accentColor?: string;

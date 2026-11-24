@@ -94,7 +94,7 @@ await writeFile(
   path.join(apiOut, 'start-api.cmd'),
   [
     '@echo off',
-    'REM Starts the Saarc 360 API. Run from this directory, or point your',
+    'REM Starts the SkyThings API. Run from this directory, or point your',
     'REM service wrapper (NSSM / node-windows) straight at this file.',
     'setlocal',
     'cd /d "%~dp0"',
