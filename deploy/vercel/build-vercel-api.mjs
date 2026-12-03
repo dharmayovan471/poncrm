@@ -78,6 +78,13 @@ const env = parseEnv(ENV_FILE);
 for (const key of ['DATABASE_URL', 'JWT_ACCESS_SECRET']) {
   if (!env[key]) fail(`${key} is empty in apps/web/.env.production.`);
 }
+// Names the Vercel/AWS Lambda runtime reserves: setting them fails the deploy
+// with an opaque "internal error". Use S3_* for the app's own AWS credentials.
+const RESERVED = /^(AWS_(REGION|DEFAULT_REGION|ACCESS_KEY_ID|SECRET_ACCESS_KEY|SESSION_TOKEN|EXECUTION_ENV|LAMBDA_.*)|LAMBDA_.*|_HANDLER|_X_AMZN_TRACE_ID|TZ|NOW_REGION)$/;
+const reserved = Object.keys(env).filter((k) => RESERVED.test(k));
+if (reserved.length) {
+  fail(`Reserved on Vercel, rename in apps/web/.env.production: ${reserved.join(', ')}\n         (AWS_ACCESS_KEY_ID -> S3_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY -> S3_SECRET_ACCESS_KEY, AWS_REGION -> S3_REGION)`);
+}
 // Empty values mean "unset" (e.g. COOKIE_DOMAIN). NODE_ENV belongs to the runtime.
 const runtimeEnv = Object.fromEntries(Object.entries(env).filter(([k, v]) => v !== '' && k !== 'NODE_ENV'));
 

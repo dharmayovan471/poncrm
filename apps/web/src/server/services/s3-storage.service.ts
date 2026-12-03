@@ -10,8 +10,24 @@ import { HttpError } from '@/lib/http';
  * leaves the server.
  */
 
+/**
+ * S3_* names first: Vercel (and AWS Lambda generally) reserves AWS_REGION,
+ * AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY for the platform's own role, so
+ * they cannot be set there - and if read, would hand us the platform's
+ * credentials instead of ours. The AWS_* fallback keeps local dev and IIS
+ * working with existing .env files.
+ */
+function s3Settings() {
+  return {
+    region: process.env.S3_REGION || process.env.AWS_REGION,
+    accessKeyId: process.env.S3_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID,
+    secretAccessKey: process.env.S3_SECRET_ACCESS_KEY || process.env.AWS_SECRET_ACCESS_KEY,
+  };
+}
+
 export function isS3Configured(): boolean {
-  return !!(process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY && process.env.AWS_REGION && process.env.S3_BUCKET_NAME);
+  const { region, accessKeyId, secretAccessKey } = s3Settings();
+  return !!(accessKeyId && secretAccessKey && region && process.env.S3_BUCKET_NAME);
 }
 
 class S3NotConfiguredError extends HttpError {
@@ -25,9 +41,10 @@ let s3Client: S3Client | null = null;
 function getClient(): S3Client {
   if (s3Client) return s3Client;
   if (!isS3Configured()) throw new S3NotConfiguredError();
+  const { region, accessKeyId, secretAccessKey } = s3Settings();
   s3Client = new S3Client({
-    region: process.env.AWS_REGION!,
-    credentials: { accessKeyId: process.env.AWS_ACCESS_KEY_ID!, secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY! },
+    region: region!,
+    credentials: { accessKeyId: accessKeyId!, secretAccessKey: secretAccessKey! },
   });
   return s3Client;
 }
