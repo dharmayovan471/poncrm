@@ -209,6 +209,32 @@ export interface PurchaseOrder {
   approvals: PurchaseOrderApproval[];
 }
 
+/** GET /purchase/orders/:id/print — what the A4 Purchase Order adds to the order itself. */
+export interface PurchaseOrderPrintData {
+  company: {
+    companyName: string;
+    legalName: string | null;
+    email: string | null;
+    mobile: string | null;
+    addressLine1: string | null;
+    addressLine2: string | null;
+    city: string | null;
+    state: string | null;
+    country: string | null;
+    postalCode: string | null;
+    taxGstNumber: string | null;
+    logoUrl: string | null;
+  } | null;
+  supplier: Supplier | null;
+  warehouse: Warehouse | null;
+  buyerName: string | null;
+  preparedBy: string | null;
+  isInterState: boolean;
+  placeOfSupply: string | null;
+  /** Keyed by purchase order item id. */
+  lines: Record<string, { productCode: string; productName: string; hsnSacCode: string | null; uom: string | null }>;
+}
+
 export interface PurchaseOrderAmendmentChange {
   id: string;
   scope: AmendmentScope;

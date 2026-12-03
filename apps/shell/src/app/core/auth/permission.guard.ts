@@ -4,6 +4,7 @@ import { PERMISSIONS, type PermissionCode } from '@pon/shared';
 import { map, of, switchMap } from 'rxjs';
 
 import { AuthService } from './auth.service';
+import { ModuleService } from './module.service';
 import { PermissionService } from './permission.service';
 import { ToastService } from '../notifications/toast.service';
 
@@ -25,6 +26,7 @@ export const permissionGuard: CanActivateFn = (route: ActivatedRouteSnapshot) =>
   const permissions = inject(PermissionService);
   const router = inject(Router);
   const toast = inject(ToastService);
+  const modules = inject(ModuleService);
 
   const declared = route.data['permission'] as PermissionCode | PermissionCode[] | undefined;
   if (!declared) return true;
@@ -41,7 +43,9 @@ export const permissionGuard: CanActivateFn = (route: ActivatedRouteSnapshot) =>
     // But the dashboard is itself guarded, so sending someone there who cannot
     // have it either would bounce them between two guards forever. `/no-access`
     // carries no requirement and is always reachable.
-    const home = permissions.has(PERMISSIONS.DASHBOARD_VIEW) ? '/dashboard' : '/no-access';
+    // The lead dashboard is a CRM screen, so a tenant without CRM goes to
+    // `/no-access` too rather than into the module guard's redirect.
+    const home = permissions.has(PERMISSIONS.DASHBOARD_VIEW) && modules.has('CRM') ? '/dashboard' : '/no-access';
     void router.navigate([home]);
     return false;
   };

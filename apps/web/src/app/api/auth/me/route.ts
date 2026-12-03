@@ -34,7 +34,15 @@ export const GET = withAuth(async () => {
     firstName: user.firstName,
     lastName: user.lastName,
     isTenantAdmin: user.isTenantAdmin,
-    tenant: tenant ? { id: tenant.id, companyName: tenant.companyName, tenantCode: tenant.tenantCode } : null,
+    tenant: tenant
+      ? {
+          id: tenant.id,
+          companyName: tenant.companyName,
+          tenantCode: tenant.tenantCode,
+          // Set by the super admin; the tenant app hides any module not listed.
+          enabledModules: tenant.enabledModules,
+        }
+      : null,
     preferences: user.preferences,
     /**
      * Exactly the set the server enforces against — read from the same access

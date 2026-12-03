@@ -6,6 +6,7 @@ import { getInvoiceById, recordPayment } from '@/server/services/sales-invoice.s
 import { audit } from '@/server/services/audit.service';
 import { createNotification } from '@/server/services/notification.service';
 import { ok } from '@/lib/http';
+import { runAccountingHook, syncSalesInvoice } from '@/server/services/accounts/auto-posting.service';
 
 /** Records a payment; the invoice's status is re-derived from the resulting paid total. */
 export const POST = withAuth<{ id: string }>(async (req, ctx) => {
@@ -35,5 +36,7 @@ export const POST = withAuth<{ id: string }>(async (req, ctx) => {
     });
   }
 
+  // Accounts posting runs after the document is saved and never fails this request.
+  await runAccountingHook(tenantId, () => syncSalesInvoice(tenantId, id));
   return ok(await getInvoiceById(tenantId, id), 201);
 }, { actorTypes: ['TENANT_USER'] });

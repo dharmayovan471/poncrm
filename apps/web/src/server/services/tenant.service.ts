@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { and, asc, count, desc, eq, ilike, inArray, or } from 'drizzle-orm';
 import { db, roles, subscriptionPlans, tenants, userRoles, users, warehouses } from '../db';
 import {
+  DEFAULT_TENANT_MODULES,
   MANUFACTURING_ONLY_WAREHOUSE_TYPES,
   SYSTEM_ROLES,
   type CreateTenantInput,
@@ -117,6 +118,7 @@ export async function createTenant(input: CreateTenantInput, createdBy: string) 
       primaryContactEmail: input.primaryContactEmail,
       primaryContactPhone: input.primaryContactPhone,
       maxUsers: input.maxUsers,
+      enabledModules: [...DEFAULT_TENANT_MODULES],
       status: 'ACTIVE',
       createdBy,
     })

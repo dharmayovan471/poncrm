@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, use as usePromise } from 'react';
+import { TENANT_MODULES, TENANT_MODULE_LABELS } from '@pon/shared';
 import { apiFetch } from '@/lib/api-client';
 import { StatusBadge } from '@/components/admin/status-badge';
 import { PasswordInput } from '@/components/auth/password-input';
@@ -32,7 +33,7 @@ interface SubscriptionPlan {
   name: string;
 }
 
-const ALL_MODULES = ['CRM', 'MARKETING', 'SALES', 'PURCHASE', 'INVENTORY', 'WAREHOUSE', 'LOGISTICS', 'HRMS', 'PAYROLL'];
+const ALL_MODULES = TENANT_MODULES;
 
 const inputClass =
   'w-full rounded-theme border border-slate-300 px-3 py-2 text-sm focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent dark:border-slate-700';
@@ -225,7 +226,10 @@ export default function TenantDetailPage({ params }: { params: Promise<{ id: str
       </section>
 
       <section className="theme-card rounded-theme bg-white p-5 dark:bg-slate-900">
-        <h2 className="mb-4 text-sm font-medium text-slate-900 dark:text-slate-100">Modules</h2>
+        <h2 className="mb-1 text-sm font-medium text-slate-900 dark:text-slate-100">Modules</h2>
+        <p className="mb-4 text-xs text-slate-500 dark:text-slate-400">
+          Only the ticked modules appear in this tenant&apos;s menu. Unticked modules are hidden and their screens are blocked.
+        </p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {ALL_MODULES.map((m) => (
             <label key={m} className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
@@ -237,7 +241,7 @@ export default function TenantDetailPage({ params }: { params: Promise<{ id: str
                   setSelectedModules((mods) => (e.target.checked ? [...mods, m] : mods.filter((x) => x !== m)))
                 }
               />
-              {m}
+              {TENANT_MODULE_LABELS[m]}
             </label>
           ))}
         </div>
@@ -246,7 +250,7 @@ export default function TenantDetailPage({ params }: { params: Promise<{ id: str
             disabled={busy}
             onClick={() =>
               runAction(async () => {
-                const res = await apiFetch(`/api/admin/tenants/${id}/modules`, { method: 'PATCH', body: JSON.stringify({ enabledModules: selectedModules }) });
+                const res = await apiFetch(`/api/admin/tenants/${id}/modules`, { method: 'PATCH', body: JSON.stringify({ enabledModules: selectedModules.filter((m) => (TENANT_MODULES as readonly string[]).includes(m)) }) });
                 if (!res.success) throw new Error(res.error.message);
               }, 'Modules updated')
             }

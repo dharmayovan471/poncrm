@@ -10,6 +10,7 @@ import {
 } from '@/server/services/purchase-return.service';
 import { audit } from '@/server/services/audit.service';
 import { ok } from '@/lib/http';
+import { runAccountingHook, syncPurchaseReturn } from '@/server/services/accounts/auto-posting.service';
 
 export const GET = withAuth(async (req: NextRequest) => {
   requirePermission(PERMISSIONS.PURCHASE_RETURN_VIEW);
@@ -29,5 +30,7 @@ export const POST = withAuth(async (req: NextRequest) => {
   const created = await createAndPostPurchaseReturn(tenantId, body, RequestContext.current().userId);
   await audit({ action: 'PURCHASE_RETURN_POST', entity: 'PURCHASE_RETURN', entityId: created.id, newValue: created });
 
+  // Accounts posting runs after the document is saved and never fails this request.
+  await runAccountingHook(tenantId, () => syncPurchaseReturn(tenantId, created.id));
   return ok(await getPurchaseReturnById(tenantId, created.id), 201);
 }, { actorTypes: ['TENANT_USER'] });
