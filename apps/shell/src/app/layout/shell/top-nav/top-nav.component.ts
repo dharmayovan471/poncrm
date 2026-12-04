@@ -75,31 +75,6 @@ export class TopNavComponent {
       module: 'CRM',
     },
     {
-      label: 'Dashboards',
-      icon: 'dashboard',
-      route: '/dashboard',
-      groups: [
-        {
-          title: 'Overview',
-          children: [
-            { label: 'Lead Dashboard', description: 'Pipeline value, volume and lead sources', icon: 'insights', route: '/dashboard', module: 'CRM' },
-            { label: 'CRM Dashboard', description: 'Leads, pipeline and conversion', icon: 'contacts', route: '/crm/dashboard', module: 'CRM' },
-            { label: 'Purchase Dashboard', description: 'Spend, orders, returns and payables', icon: 'shopping_cart', route: '/purchase/dashboard', permission: PERMISSIONS.REPORT_VIEW, module: 'PURCHASE' },
-            { label: 'Stock Dashboard', description: 'Stock value, low stock and movement', icon: 'warehouse', route: '/inventory/dashboard', permission: PERMISSIONS.STOCK_VIEW, module: 'INVENTORY' },
-            { label: 'Marketing Dashboard', description: 'Campaign spend, leads and channel performance', icon: 'campaign', route: '/marketing/dashboard', permission: PERMISSIONS.CAMPAIGN_VIEW, module: 'MARKETING' },
-          ],
-        },
-        {
-          title: 'Go deeper',
-          children: [
-            { label: 'All Reports', description: '22 purchase and inventory reports', icon: 'summarize', route: '/reports', permission: PERMISSIONS.REPORT_VIEW, module: ['PURCHASE', 'INVENTORY', 'SALES'] },
-            { label: 'Stock Overview', description: 'On-hand quantity by product and warehouse', icon: 'inventory_2', route: '/inventory/stock', permission: PERMISSIONS.STOCK_VIEW, module: 'INVENTORY' },
-            { label: 'Supplier Outstanding', description: 'What is owed, and what is overdue', icon: 'account_balance', route: '/reports/supplier-outstanding', permission: PERMISSIONS.REPORT_VIEW, module: 'PURCHASE' },
-          ],
-        },
-      ],
-    },
-    {
       label: 'CRM',
       module: 'CRM',
       icon: 'contacts',
@@ -445,7 +420,6 @@ export class TopNavComponent {
         },
       ],
     },
-    { label: 'Reports', icon: 'insights', route: '/reports', permission: PERMISSIONS.REPORT_VIEW, module: ['CRM', 'PURCHASE', 'INVENTORY', 'SALES', 'HRMS', 'PAYROLL'] },
     // Notifications lives on the bell icon in the header, so it is not
     // duplicated here. Production is unbuilt, and greying out a full-width
     // pill to advertise nothing cost the bar ~200px it needed for the
@@ -457,6 +431,7 @@ export class TopNavComponent {
         {
           title: 'Also here',
           children: [
+            { label: 'All Reports', description: 'Every report, by module', icon: 'insights', route: '/reports', permission: PERMISSIONS.REPORT_VIEW, module: ['CRM', 'PURCHASE', 'INVENTORY', 'SALES', 'HRMS', 'PAYROLL'] },
             { label: 'Notifications', description: 'Alerts and follow-up reminders', icon: 'notifications', route: '/notifications', permission: PERMISSIONS.NOTIFICATION_VIEW },
             { label: 'Lead Reports', description: 'Export and drill into lead data', icon: 'summarize', route: '/reports/leads', permission: PERMISSIONS.REPORT_VIEW, module: 'CRM' },
           ],

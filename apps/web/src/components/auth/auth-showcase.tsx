@@ -80,15 +80,15 @@ export function AuthShowcase({ slides = CRM_SLIDES }: { slides?: Slide[] }) {
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/skythings-logo.svg"
+          src="/skythinks-mark.png"
           alt=""
           width={52}
           height={52}
-          className="h-13 w-13 rounded-xl shadow-lg shadow-black/20 transition-transform duration-500 group-hover:rotate-[360deg]"
+          className="h-13 w-13 drop-shadow-lg transition-transform duration-500 group-hover:rotate-[360deg]"
           style={{ height: '3.25rem', width: '3.25rem' }}
         />
         <span>
-          Sky<span className="font-normal opacity-90">Things</span>
+          Sky<span className="font-normal opacity-90">Thinks</span>
         </span>
       </a>
 
@@ -132,7 +132,7 @@ export function AuthShowcase({ slides = CRM_SLIDES }: { slides?: Slide[] }) {
       <p className="relative z-10 text-xs text-white/50">
         ©&nbsp;{new Date().getFullYear()}{' '}
         <a href={COMPANY_URL} target="_blank" rel="noreferrer" className="underline-offset-2 hover:text-white/80 hover:underline">
-          SkyThings
+          SkyThinks
         </a>
         . CRM &amp; ERP platform.
       </p>

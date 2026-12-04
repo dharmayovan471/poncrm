@@ -1,21 +1,18 @@
 import { Component, Input, signal } from '@angular/core';
 
 /**
- * The SkyThings mark: a cloud circled by an orbit with a satellite on it,
- * served from `public/skythings-logo.svg`.
- *
- * The asset is a vector with its own rounded sky-blue tile, so it stays crisp
- * at any size and reads on both the dark app bar and a white login page
- * without a backing plate.
+ * The SkyThinks mark (the multicolour "S"), served from
+ * `public/skythinks-mark.png`. Transparent, so it reads on the purple app
+ * bar and on white alike.
  */
 @Component({
   selector: 'app-brand-logo',
   template: `
     <img
-      src="skythings-logo.svg"
+      src="skythinks-mark.png"
       [attr.width]="size()"
       [attr.height]="size()"
-      [attr.alt]="label ? 'SkyThings' : ''"
+      [attr.alt]="label ? 'SkyThinks' : ''"
       [attr.aria-hidden]="label ? null : 'true'"
       [style.width.px]="size()"
       [style.height.px]="size()"

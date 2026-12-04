@@ -1,34 +1,14 @@
 import { Component, Input, signal } from '@angular/core';
 
 /**
- * The SkyThings loading mark: the logo's cloud, with its satellite travelling
- * round the orbit.
- *
- * Same geometry as `public/skythings-logo.svg` (64-unit grid) minus the sky
- * tile, drawn from primitives so it stays crisp at any size and takes its
- * colour from the live theme accent. The orbit and satellite are drawn before
- * the cloud, so the satellite passes behind it on the far side of the orbit.
+ * Loading mark: the SkyThinks "S" turning gently, with an optional caption.
+ * Uses the same transparent asset as the app bar (`public/skythinks-mark.png`).
  */
 @Component({
   selector: 'app-brand-loader',
   template: `
-    <div class="loader">
-      <svg [attr.width]="size()" [attr.height]="size()" viewBox="0 0 64 64" fill="none" role="img" [attr.aria-label]="message || 'Loading'">
-        <g transform="rotate(-16 32 40)">
-          <ellipse class="orbit" cx="32" cy="40" rx="25" ry="9" stroke="currentColor" stroke-width="3" />
-          <circle r="4.2" fill="currentColor">
-            <animateMotion dur="1.8s" repeatCount="indefinite" path="M57 40 A25 9 0 1 0 7 40 A25 9 0 1 0 57 40" />
-          </circle>
-        </g>
-
-        <g fill="currentColor">
-          <circle cx="23" cy="38" r="8" />
-          <circle cx="33" cy="31" r="11" />
-          <circle cx="43" cy="37" r="8.5" />
-          <rect x="23" y="37" width="20" height="9" />
-        </g>
-      </svg>
-
+    <div class="loader" role="status" [attr.aria-label]="message || 'Loading'">
+      <img src="skythinks-mark.png" alt="" [style.width.px]="size()" [style.height.px]="size()" class="mark" />
       @if (message) {
         <span class="loader-message">{{ message }}</span>
       }
@@ -45,11 +25,21 @@ import { Component, Input, signal } from '@angular/core';
         flex-direction: column;
         align-items: center;
         gap: 0.75rem;
-        color: var(--app-accent, #0ea5e9);
       }
 
-      .orbit {
-        opacity: 0.3;
+      .mark {
+        object-fit: contain;
+        animation: mark-spin 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+      }
+
+      @keyframes mark-spin {
+        0% { transform: rotate(0deg) scale(1); }
+        50% { transform: rotate(180deg) scale(0.92); }
+        100% { transform: rotate(360deg) scale(1); }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .mark { animation: none; }
       }
 
       .loader-message {

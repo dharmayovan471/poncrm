@@ -8,12 +8,9 @@ export default function TenantLoginPage() {
 
       <div className="flex flex-1 flex-col items-center justify-center px-6 py-12">
         <div className="animate-fade-up flex w-full max-w-sm flex-col gap-6">
-          <div className="flex flex-col items-center gap-2 text-center lg:hidden">
+          <div className="flex justify-center">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/skythings-logo.svg" alt="" width={56} height={56} className="h-14 w-14" />
-            <span className="text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-              Sky<span className="font-normal opacity-90">Things</span>
-            </span>
+            <img src="/skythinks-logo.png" alt="SkyThinks Tech" width={240} height={61} className="h-auto w-60" />
           </div>
           <div className="flex flex-col items-center gap-1 text-center">
             <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">Sign in to your workspace</h1>
