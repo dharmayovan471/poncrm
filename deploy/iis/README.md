@@ -1,4 +1,4 @@
-# Deploying Saarc 360 to IIS
+# Deploying SkyThings to IIS
 
 Two halves, one origin:
 
@@ -59,7 +59,7 @@ Copy `dist-iis/web` and `dist-iis/api` to the server.
 
 ## Deploy the API
 
-1. Put `api/` somewhere outside the web root, e.g. `C:\apps\saarc360-api`.
+1. Put `api/` somewhere outside the web root, e.g. `C:\apps\skythings-api`.
    It must **not** sit inside the IIS site folder, or the source becomes downloadable.
 
 2. Create `apps\web\.env` from the shipped `apps\web\.env.template` and fill it in.
@@ -78,7 +78,7 @@ Copy `dist-iis/web` and `dist-iis/api` to the server.
 3. Run it once by hand to confirm it starts cleanly:
 
    ```cmd
-   cd C:\apps\saarc360-api
+   cd C:\apps\skythings-api
    start-api.cmd
    ```
 
@@ -89,10 +89,10 @@ Copy `dist-iis/web` and `dist-iis/api` to the server.
    [NSSM](https://nssm.cc/):
 
    ```cmd
-   nssm install Saarc360Api "C:\apps\saarc360-api\start-api.cmd"
-   nssm set Saarc360Api AppDirectory "C:\apps\saarc360-api"
-   nssm set Saarc360Api Start SERVICE_AUTO_START
-   nssm start Saarc360Api
+   nssm install SkyThingsApi "C:\apps\skythings-api\start-api.cmd"
+   nssm set SkyThingsApi AppDirectory "C:\apps\skythings-api"
+   nssm set SkyThingsApi Start SERVICE_AUTO_START
+   nssm start SkyThingsApi
    ```
 
    The API binds to `127.0.0.1` only, so it is not reachable from outside the

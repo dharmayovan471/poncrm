@@ -1,40 +1,31 @@
 import { Component, Input, signal } from '@angular/core';
 
 /**
- * The SAARC Cases loading mark: two counter-rotating gears, echoing the
- * company's own gears-and-lightbulb graphic.
+ * The SkyThings loading mark: the logo's cloud, with its satellite travelling
+ * round the orbit.
  *
- * Drawn from primitives (a body circle, eight teeth, a hub) rather than a
- * raster so it stays crisp at any size and takes its colour from the live
- * theme accent. The two gears turn in opposite directions at a 3:2 speed
- * ratio, which is what makes them read as meshed rather than as two spinners
- * that happen to sit next to each other.
+ * Same geometry as `public/skythings-logo.svg` (64-unit grid) minus the sky
+ * tile, drawn from primitives so it stays crisp at any size and takes its
+ * colour from the live theme accent. The orbit and satellite are drawn before
+ * the cloud, so the satellite passes behind it on the far side of the orbit.
  */
 @Component({
   selector: 'app-brand-loader',
   template: `
-    <div class="loader" [style.--gear-size.px]="size()">
-      <svg [attr.width]="size()" [attr.height]="size()" viewBox="0 0 48 48" fill="none" role="img" [attr.aria-label]="message || 'Loading'">
-        <!-- Large gear -->
-        <g class="gear gear-lg" style="transform-origin: 18px 20px">
-          <g transform="translate(18 20)">
-            @for (angle of teeth; track angle) {
-              <rect x="-1.9" y="-13.4" width="3.8" height="5" rx="1.1" [attr.transform]="'rotate(' + angle + ')'" fill="currentColor" />
-            }
-            <circle r="9.4" fill="currentColor" />
-            <circle r="3.6" class="hub" />
-          </g>
+    <div class="loader">
+      <svg [attr.width]="size()" [attr.height]="size()" viewBox="0 0 64 64" fill="none" role="img" [attr.aria-label]="message || 'Loading'">
+        <g transform="rotate(-16 32 40)">
+          <ellipse class="orbit" cx="32" cy="40" rx="25" ry="9" stroke="currentColor" stroke-width="3" />
+          <circle r="4.2" fill="currentColor">
+            <animateMotion dur="1.8s" repeatCount="indefinite" path="M57 40 A25 9 0 1 0 7 40 A25 9 0 1 0 57 40" />
+          </circle>
         </g>
 
-        <!-- Small gear, meshed at the lower right -->
-        <g class="gear gear-sm" style="transform-origin: 34px 32px">
-          <g transform="translate(34 32)">
-            @for (angle of teeth; track angle) {
-              <rect x="-1.4" y="-9.2" width="2.8" height="3.6" rx="0.8" [attr.transform]="'rotate(' + angle + ')'" fill="currentColor" />
-            }
-            <circle r="6.2" fill="currentColor" />
-            <circle r="2.4" class="hub" />
-          </g>
+        <g fill="currentColor">
+          <circle cx="23" cy="38" r="8" />
+          <circle cx="33" cy="31" r="11" />
+          <circle cx="43" cy="37" r="8.5" />
+          <rect x="23" y="37" width="20" height="9" />
         </g>
       </svg>
 
@@ -54,47 +45,16 @@ import { Component, Input, signal } from '@angular/core';
         flex-direction: column;
         align-items: center;
         gap: 0.75rem;
-        color: var(--app-accent, #ef4444);
+        color: var(--app-accent, #0ea5e9);
       }
 
-      /* The hub punches a hole through the tooth colour so the gear reads as a
-         ring, whatever surface it sits on. */
-      .hub {
-        fill: var(--app-surface, #ffffff);
-      }
-
-      .gear {
-        animation: gear-turn 2.4s linear infinite;
-      }
-
-      /* Counter-rotation, faster on the smaller gear — the ratio of the two
-         radii, so the teeth appear to stay meshed. */
-      .gear-sm {
-        animation-name: gear-turn-reverse;
-        animation-duration: 1.6s;
+      .orbit {
+        opacity: 0.3;
       }
 
       .loader-message {
         font-size: 0.8125rem;
         color: #64748b;
-      }
-
-      @keyframes gear-turn {
-        to {
-          transform: rotate(360deg);
-        }
-      }
-
-      @keyframes gear-turn-reverse {
-        to {
-          transform: rotate(-360deg);
-        }
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        .gear {
-          animation-duration: 6s;
-        }
       }
     `,
   ],
@@ -109,9 +69,8 @@ export class BrandLoaderComponent {
     this.size.set(value);
   }
 
-  /** Optional caption rendered under the gears. */
+  /** Optional caption rendered under the mark. */
   @Input() message = '';
 
   protected readonly size = signal(48);
-  protected readonly teeth = [0, 45, 90, 135, 180, 225, 270, 315];
 }

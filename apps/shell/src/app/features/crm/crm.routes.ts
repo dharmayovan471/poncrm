@@ -152,26 +152,26 @@ export const CRM_ROUTES: Routes = [
   {
     path: 'customers',
     canActivate: [permissionGuard],
-    data: { permission: PERMISSIONS.CUSTOMER_VIEW },
+    data: { permission: PERMISSIONS.CUSTOMER_VIEW, module: ['CRM', 'SALES'] },
     loadComponent: () => import('./customers/customer-list.component').then((m) => m.CustomerListComponent),
   },
   // 'new' and ':id/edit' come before ':id' so the detail route does not swallow them.
   {
     path: 'customers/new',
     canActivate: [permissionGuard],
-    data: { permission: PERMISSIONS.CUSTOMER_CREATE },
+    data: { permission: PERMISSIONS.CUSTOMER_CREATE, module: ['CRM', 'SALES'] },
     loadComponent: () => import('./customers/customer-form.component').then((m) => m.CustomerFormComponent),
   },
   {
     path: 'customers/:id/edit',
     canActivate: [permissionGuard],
-    data: { permission: PERMISSIONS.CUSTOMER_EDIT },
+    data: { permission: PERMISSIONS.CUSTOMER_EDIT, module: ['CRM', 'SALES'] },
     loadComponent: () => import('./customers/customer-form.component').then((m) => m.CustomerFormComponent),
   },
   {
     path: 'customers/:id',
     canActivate: [permissionGuard],
-    data: { permission: PERMISSIONS.CUSTOMER_VIEW },
+    data: { permission: PERMISSIONS.CUSTOMER_VIEW, module: ['CRM', 'SALES'] },
     loadComponent: () => import('./customers/customer-detail.component').then((m) => m.CustomerDetailComponent),
   },
 

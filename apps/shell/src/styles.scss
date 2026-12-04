@@ -116,11 +116,13 @@ body {
    ============================================================
    Every waiting state in the app already renders Angular Material's
    <mat-spinner>. Rather than touch 130+ templates, the spinner's own arc is
-   hidden and a SAARC gear is drawn in its place, so the whole app picks up the
-   brand mark from this one rule. The gear is an inline data-URI (no extra
-   request) and is masked rather than used as a background image so it takes
-   the live theme accent instead of a baked-in colour. */
-@keyframes saarc-gear-turn {
+   hidden and the SkyThings orbit (a faint ring with the logo's satellite on
+   it) is drawn in its place, so the whole app picks up the brand from this one
+   rule. Turning the ring sends the satellite round the orbit. The mark is an
+   inline data-URI (no extra request) and is masked rather than used as a
+   background image so it takes the live theme accent instead of a baked-in
+   colour. */
+@keyframes skythings-orbit-turn {
   to {
     transform: rotate(360deg);
   }
@@ -131,7 +133,7 @@ mat-spinner {
   position: relative;
 
   /* Material's SVG arc — replaced, not merely covered, so no ghost ring shows
-     through the gear's cut-outs. */
+     through the orbit. */
   svg {
     visibility: hidden;
   }
@@ -140,11 +142,11 @@ mat-spinner {
     content: '';
     position: absolute;
     inset: 0;
-    background-color: var(--app-accent, #ef4444);
+    background-color: var(--app-accent, #0ea5e9);
     /* stylelint-disable-next-line function-url-quotes */
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23000' d='M12 8.4a3.6 3.6 0 1 0 0 7.2 3.6 3.6 0 0 0 0-7.2Zm0 5.7a2.1 2.1 0 1 1 0-4.2 2.1 2.1 0 0 1 0 4.2Z'/%3E%3Cpath fill='%23000' d='m21.3 13.7-.02-3.4-2.2-.37a7.2 7.2 0 0 0-.62-1.5l1.3-1.82-2.4-2.4-1.82 1.3a7.2 7.2 0 0 0-1.5-.62L13.67 2.7h-3.4l-.37 2.2a7.2 7.2 0 0 0-1.5.62L6.58 4.2l-2.4 2.4 1.3 1.82c-.26.47-.47.97-.62 1.5l-2.2.37v3.4l2.2.37c.15.53.36 1.03.62 1.5L4.18 17.4l2.4 2.4 1.82-1.3c.47.26.97.47 1.5.62l.37 2.2h3.4l.37-2.2c.53-.15 1.03-.36 1.5-.62l1.82 1.3 2.4-2.4-1.3-1.82c.26-.47.47-.97.62-1.5l2.2-.37ZM12 17.4a5.4 5.4 0 1 1 0-10.8 5.4 5.4 0 0 1 0 10.8Z'/%3E%3C/svg%3E")
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='8.5' fill='none' stroke='%23000' stroke-opacity='.3' stroke-width='2'/%3E%3Ccircle cx='20.5' cy='12' r='2.8' fill='%23000'/%3E%3C/svg%3E")
       center / contain no-repeat;
-    animation: saarc-gear-turn 2.2s linear infinite;
+    animation: skythings-orbit-turn 1.4s linear infinite;
   }
 }
 

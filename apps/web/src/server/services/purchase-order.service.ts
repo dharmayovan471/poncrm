@@ -13,7 +13,11 @@ import {
   purchaseOrderApprovals,
   purchaseOrderItems,
   purchaseOrders,
+  products,
   suppliers,
+  tenants,
+  uoms,
+  users,
   warehouses,
 } from '../db';
 import { ConflictError, NotFoundError } from '@/lib/http';
@@ -181,6 +185,75 @@ export async function getPurchaseOrderById(tenantId: string, id: string) {
   ]);
 
   return { ...order, items, approvals };
+}
+
+/**
+ * Everything the printed Purchase Order needs beyond the order itself: the
+ * buyer's letterhead, the supplier, the ship-to warehouse and each line's
+ * product code, name, HSN and unit. Read-only; every lookup is tenant-scoped.
+ */
+export async function getPurchaseOrderPrintData(tenantId: string, id: string) {
+  const order = await getPurchaseOrderById(tenantId, id);
+
+  const [lines, [company], [supplier], [warehouse], [buyer], [creator]] = await Promise.all([
+    db
+      .select({
+        id: purchaseOrderItems.id,
+        productCode: products.productCode,
+        productName: products.productName,
+        hsnSacCode: products.hsnSacCode,
+        uom: uoms.code,
+      })
+      .from(purchaseOrderItems)
+      .innerJoin(products, eq(products.id, purchaseOrderItems.productId))
+      .leftJoin(uoms, eq(uoms.id, purchaseOrderItems.uomId))
+      .where(and(eq(purchaseOrderItems.purchaseOrderId, id), eq(purchaseOrderItems.tenantId, tenantId))),
+    db
+      .select({
+        companyName: tenants.companyName,
+        legalName: tenants.legalName,
+        email: tenants.email,
+        mobile: tenants.mobile,
+        addressLine1: tenants.addressLine1,
+        addressLine2: tenants.addressLine2,
+        city: tenants.city,
+        state: tenants.state,
+        country: tenants.country,
+        postalCode: tenants.postalCode,
+        taxGstNumber: tenants.taxGstNumber,
+        logoUrl: tenants.logoUrl,
+      })
+      .from(tenants)
+      .where(eq(tenants.id, tenantId))
+      .limit(1),
+    db.select().from(suppliers).where(and(eq(suppliers.id, order.supplierId), eq(suppliers.tenantId, tenantId))).limit(1),
+    db.select().from(warehouses).where(and(eq(warehouses.id, order.warehouseId), eq(warehouses.tenantId, tenantId))).limit(1),
+    order.buyerId
+      ? db.select({ firstName: users.firstName, lastName: users.lastName }).from(users).where(and(eq(users.id, order.buyerId), eq(users.tenantId, tenantId))).limit(1)
+      : Promise.resolve([undefined]),
+    order.createdBy
+      ? db.select({ firstName: users.firstName, lastName: users.lastName }).from(users).where(and(eq(users.id, order.createdBy), eq(users.tenantId, tenantId))).limit(1)
+      : Promise.resolve([undefined]),
+  ]);
+
+  // Same rule as the purchase invoice: IGST across states, CGST + SGST within
+  // one. Unknown state on either side defaults to intra-state.
+  const companyState = company?.state?.trim().toLowerCase();
+  const supplierState = supplier?.state?.trim().toLowerCase();
+  const isInterState = Boolean(companyState && supplierState && companyState !== supplierState);
+
+  const fullName = (u?: { firstName: string; lastName: string }) => (u ? `${u.firstName} ${u.lastName}`.trim() : null);
+
+  return {
+    company: company ?? null,
+    supplier: supplier ?? null,
+    warehouse: warehouse ?? null,
+    buyerName: fullName(buyer),
+    preparedBy: fullName(creator),
+    isInterState,
+    placeOfSupply: company?.state ?? null,
+    lines: Object.fromEntries(lines.map((l) => [l.id, { productCode: l.productCode, productName: l.productName, hsnSacCode: l.hsnSacCode, uom: l.uom }])),
+  };
 }
 
 export async function createPurchaseOrder(tenantId: string, input: CreatePurchaseOrderInput, createdBy: string) {

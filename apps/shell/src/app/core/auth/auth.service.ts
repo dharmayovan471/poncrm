@@ -22,7 +22,13 @@ export interface TenantSessionUser {
   firstName: string;
   lastName: string;
   isTenantAdmin: boolean;
-  tenant: { id: string; companyName: string; tenantCode: string } | null;
+  tenant: {
+    id: string;
+    companyName: string;
+    tenantCode: string;
+    /** Modules the super admin enabled for this tenant. Absent on an older API: treated as "all". */
+    enabledModules?: string[];
+  } | null;
   preferences: UserPreferences;
   /** Exactly the codes the API enforces against. For rendering only. */
   permissions: PermissionCode[];

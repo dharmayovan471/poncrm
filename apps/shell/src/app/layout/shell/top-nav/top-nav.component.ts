@@ -3,9 +3,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
-import { PERMISSIONS, type PermissionCode } from '@pon/shared';
+import { PERMISSIONS, type PermissionCode, type TenantModule } from '@pon/shared';
 import { filter } from 'rxjs/operators';
 
+import { ModuleService } from '../../../core/auth/module.service';
 import { PermissionService } from '../../../core/auth/permission.service';
 
 interface NavChild {
@@ -18,6 +19,8 @@ interface NavChild {
   queryParams?: Record<string, string>;
   /** Hidden entirely when the user lacks this. Advertising a screen they cannot open is noise. */
   permission?: PermissionCode;
+  /** Hidden unless the tenant has this module (any of them, when several). Inherits the item's when omitted. */
+  module?: TenantModule | TenantModule[];
 }
 
 interface NavGroup {
@@ -33,6 +36,8 @@ interface NavItem {
   disabled?: boolean;
   /** Hides the whole module when the user lacks this. */
   permission?: PermissionCode;
+  /** Hides the whole item unless the super admin enabled this module for the tenant. */
+  module?: TenantModule | TenantModule[];
   /** When present the item opens a mega-menu panel instead of navigating directly. */
   groups?: NavGroup[];
 }
@@ -56,6 +61,7 @@ interface NavItem {
 export class TopNavComponent {
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionService);
+  private readonly modules = inject(ModuleService);
 
   private readonly allNavItems: NavItem[] = [
     {
@@ -63,6 +69,7 @@ export class TopNavComponent {
       icon: 'insights',
       route: '/md-dashboard',
       permission: PERMISSIONS.MD_DASHBOARD_VIEW,
+      module: 'CRM',
     },
     {
       label: 'Dashboards',
@@ -72,25 +79,26 @@ export class TopNavComponent {
         {
           title: 'Overview',
           children: [
-            { label: 'Lead Dashboard', description: 'Pipeline value, volume and lead sources', icon: 'insights', route: '/dashboard' },
-            { label: 'CRM Dashboard', description: 'Leads, pipeline and conversion', icon: 'contacts', route: '/crm/dashboard' },
-            { label: 'Purchase Dashboard', description: 'Spend, orders, returns and payables', icon: 'shopping_cart', route: '/purchase/dashboard', permission: PERMISSIONS.REPORT_VIEW },
-            { label: 'Stock Dashboard', description: 'Stock value, low stock and movement', icon: 'warehouse', route: '/inventory/dashboard', permission: PERMISSIONS.STOCK_VIEW },
-            { label: 'Marketing Dashboard', description: 'Campaign spend, leads and channel performance', icon: 'campaign', route: '/marketing/dashboard', permission: PERMISSIONS.CAMPAIGN_VIEW },
+            { label: 'Lead Dashboard', description: 'Pipeline value, volume and lead sources', icon: 'insights', route: '/dashboard', module: 'CRM' },
+            { label: 'CRM Dashboard', description: 'Leads, pipeline and conversion', icon: 'contacts', route: '/crm/dashboard', module: 'CRM' },
+            { label: 'Purchase Dashboard', description: 'Spend, orders, returns and payables', icon: 'shopping_cart', route: '/purchase/dashboard', permission: PERMISSIONS.REPORT_VIEW, module: 'PURCHASE' },
+            { label: 'Stock Dashboard', description: 'Stock value, low stock and movement', icon: 'warehouse', route: '/inventory/dashboard', permission: PERMISSIONS.STOCK_VIEW, module: 'INVENTORY' },
+            { label: 'Marketing Dashboard', description: 'Campaign spend, leads and channel performance', icon: 'campaign', route: '/marketing/dashboard', permission: PERMISSIONS.CAMPAIGN_VIEW, module: 'MARKETING' },
           ],
         },
         {
           title: 'Go deeper',
           children: [
-            { label: 'All Reports', description: '22 purchase and inventory reports', icon: 'summarize', route: '/reports', permission: PERMISSIONS.REPORT_VIEW },
-            { label: 'Stock Overview', description: 'On-hand quantity by product and warehouse', icon: 'inventory_2', route: '/inventory/stock', permission: PERMISSIONS.STOCK_VIEW },
-            { label: 'Supplier Outstanding', description: 'What is owed, and what is overdue', icon: 'account_balance', route: '/reports/supplier-outstanding', permission: PERMISSIONS.REPORT_VIEW },
+            { label: 'All Reports', description: '22 purchase and inventory reports', icon: 'summarize', route: '/reports', permission: PERMISSIONS.REPORT_VIEW, module: ['PURCHASE', 'INVENTORY', 'SALES'] },
+            { label: 'Stock Overview', description: 'On-hand quantity by product and warehouse', icon: 'inventory_2', route: '/inventory/stock', permission: PERMISSIONS.STOCK_VIEW, module: 'INVENTORY' },
+            { label: 'Supplier Outstanding', description: 'What is owed, and what is overdue', icon: 'account_balance', route: '/reports/supplier-outstanding', permission: PERMISSIONS.REPORT_VIEW, module: 'PURCHASE' },
           ],
         },
       ],
     },
     {
       label: 'CRM',
+      module: 'CRM',
       icon: 'contacts',
       route: '/crm/dashboard',
       groups: [
@@ -146,6 +154,7 @@ export class TopNavComponent {
     },
     {
       label: 'Marketing',
+      module: 'MARKETING',
       icon: 'campaign',
       route: '/marketing/dashboard',
       groups: [
@@ -177,6 +186,7 @@ export class TopNavComponent {
     },
     {
       label: 'Purchase',
+      module: 'PURCHASE',
       icon: 'shopping_cart',
       route: '/purchase/dashboard',
       groups: [
@@ -217,6 +227,7 @@ export class TopNavComponent {
     },
     {
       label: 'Sales',
+      module: 'SALES',
       icon: 'point_of_sale',
       route: '/sales/dashboard',
       groups: [
@@ -256,6 +267,13 @@ export class TopNavComponent {
           ],
         },
         {
+          title: 'Customers',
+          children: [
+            { label: 'Customers', description: 'Accounts you sell to, with their contacts', icon: 'apartment', route: '/crm/customers', permission: PERMISSIONS.CUSTOMER_VIEW },
+            { label: 'New Customer', description: 'Add a customer to sell to', icon: 'person_add', route: '/crm/customers/new', permission: PERMISSIONS.CUSTOMER_CREATE },
+          ],
+        },
+        {
           title: 'Pricing',
           children: [
             { label: 'Price Lists', description: 'Named rate sets applied to groups of customers', icon: 'sell', route: '/sales/price-lists', permission: PERMISSIONS.PRICE_LIST_VIEW },
@@ -266,6 +284,7 @@ export class TopNavComponent {
     },
     {
       label: 'Inventory',
+      module: 'INVENTORY',
       icon: 'warehouse',
       route: '/inventory/dashboard',
       groups: [
@@ -294,16 +313,17 @@ export class TopNavComponent {
         {
           title: 'Warehouse Operations',
           children: [
-            { label: 'Warehouse Dashboard', description: 'Capacity, tasks and activity', icon: 'dashboard', route: '/warehouse/dashboard', permission: PERMISSIONS.REPORT_VIEW },
-            { label: 'Putaway Tasks', description: 'Confirm where receipts were placed', icon: 'move_to_inbox', route: '/warehouse/putaway', permission: PERMISSIONS.PUTAWAY_VIEW },
-            { label: 'Pick Tasks', description: 'Confirm what was picked for dispatch', icon: 'outbox', route: '/warehouse/picking', permission: PERMISSIONS.PICK_VIEW },
-            { label: 'Access Scope', description: 'Which warehouses a user can act on', icon: 'admin_panel_settings', route: '/warehouse/access-scope', permission: PERMISSIONS.WAREHOUSE_ACCESS_MANAGE },
+            { label: 'Warehouse Dashboard', description: 'Capacity, tasks and activity', icon: 'dashboard', route: '/warehouse/dashboard', permission: PERMISSIONS.REPORT_VIEW, module: 'WAREHOUSE' },
+            { label: 'Putaway Tasks', description: 'Confirm where receipts were placed', icon: 'move_to_inbox', route: '/warehouse/putaway', permission: PERMISSIONS.PUTAWAY_VIEW, module: 'WAREHOUSE' },
+            { label: 'Pick Tasks', description: 'Confirm what was picked for dispatch', icon: 'outbox', route: '/warehouse/picking', permission: PERMISSIONS.PICK_VIEW, module: 'WAREHOUSE' },
+            { label: 'Access Scope', description: 'Which warehouses a user can act on', icon: 'admin_panel_settings', route: '/warehouse/access-scope', permission: PERMISSIONS.WAREHOUSE_ACCESS_MANAGE, module: 'WAREHOUSE' },
           ],
         },
       ],
     },
     {
       label: 'HRMS',
+      module: ['HRMS', 'PAYROLL'],
       icon: 'badge',
       route: '/hrms/dashboard',
       groups: [
@@ -373,7 +393,43 @@ export class TopNavComponent {
         },
       ],
     },
-    { label: 'Reports', icon: 'insights', route: '/reports', permission: PERMISSIONS.REPORT_VIEW },
+    {
+      label: 'Accounts',
+      icon: 'account_balance',
+      route: '/accounts',
+      module: 'ACCOUNTS',
+      groups: [
+        {
+          title: 'Entries',
+          children: [
+            { label: 'Accounts Home', description: 'Cash, bank and this month at a glance', icon: 'dashboard', route: '/accounts', permission: PERMISSIONS.ACCOUNTS_VIEW },
+            { label: 'Expenses', description: 'EB, rent, salary, tea, diesel...', icon: 'receipt_long', route: '/accounts/expenses', permission: PERMISSIONS.ACCOUNTS_VIEW },
+            { label: 'New Expense', description: 'Record a paid or unpaid expense', icon: 'add_circle', route: '/accounts/expenses/new', permission: PERMISSIONS.EXPENSE_CREATE },
+            { label: 'Unposted Documents', description: 'Purchase/Sales entries not in the books yet', icon: 'sync_problem', route: '/accounts/unposted', permission: PERMISSIONS.ACCOUNTS_VIEW },
+          ],
+        },
+        {
+          title: 'Reports',
+          children: [
+            { label: 'Day Book', description: 'Every voucher, by date', icon: 'menu_book', route: '/accounts/day-book', permission: PERMISSIONS.ACCOUNTS_REPORT_VIEW },
+            { label: 'Ledger', description: 'Statement of any account', icon: 'list_alt', route: '/accounts/reports/ledger', permission: PERMISSIONS.ACCOUNTS_REPORT_VIEW },
+            { label: 'Cash / Bank Book', description: 'Money in and out', icon: 'account_balance_wallet', route: '/accounts/reports/cash-bank', permission: PERMISSIONS.ACCOUNTS_REPORT_VIEW },
+            { label: 'Trial Balance', description: 'All balances, debit equals credit', icon: 'balance', route: '/accounts/reports/trial-balance', permission: PERMISSIONS.ACCOUNTS_REPORT_VIEW },
+            { label: 'Profit & Loss', description: 'Gross and net profit', icon: 'insights', route: '/accounts/reports/profit-loss', permission: PERMISSIONS.ACCOUNTS_REPORT_VIEW },
+          ],
+        },
+        {
+          title: 'Setup',
+          children: [
+            { label: 'Ledgers', description: 'Banks, parties and expense heads', icon: 'account_tree', route: '/accounts/ledgers', permission: PERMISSIONS.ACCOUNTS_VIEW },
+            { label: 'Account Groups', description: 'Tally-style group tree', icon: 'lan', route: '/accounts/groups', permission: PERMISSIONS.ACCOUNTS_VIEW },
+            { label: 'Opening Balances', description: 'Starting figures for the books', icon: 'first_page', route: '/accounts/opening-balances', permission: PERMISSIONS.ACCOUNTS_VIEW },
+            { label: 'Accounts Settings', description: 'Books start date, default bank', icon: 'tune', route: '/accounts/settings', permission: PERMISSIONS.ACCOUNTS_VIEW },
+          ],
+        },
+      ],
+    },
+    { label: 'Reports', icon: 'insights', route: '/reports', permission: PERMISSIONS.REPORT_VIEW, module: ['CRM', 'PURCHASE', 'INVENTORY', 'SALES', 'HRMS', 'PAYROLL'] },
     // Notifications lives on the bell icon in the header, so it is not
     // duplicated here. Production is unbuilt, and greying out a full-width
     // pill to advertise nothing cost the bar ~200px it needed for the
@@ -386,19 +442,19 @@ export class TopNavComponent {
           title: 'Also here',
           children: [
             { label: 'Notifications', description: 'Alerts and follow-up reminders', icon: 'notifications', route: '/notifications', permission: PERMISSIONS.NOTIFICATION_VIEW },
-            { label: 'Lead Reports', description: 'Export and drill into lead data', icon: 'summarize', route: '/reports/leads', permission: PERMISSIONS.REPORT_VIEW },
+            { label: 'Lead Reports', description: 'Export and drill into lead data', icon: 'summarize', route: '/reports/leads', permission: PERMISSIONS.REPORT_VIEW, module: 'CRM' },
           ],
         },
         {
           title: 'Settings',
           children: [
-            { label: 'Setup Master', description: 'The configuration center for every module', icon: 'tune', route: '/settings/setup-master', permission: PERMISSIONS.SETUP_MASTER_VIEW },
-            { label: 'Users', description: 'Who has access to this tenant', icon: 'group', route: '/settings/users', permission: PERMISSIONS.USER_VIEW },
-            { label: 'Roles', description: 'What each role can do', icon: 'badge', route: '/settings/roles', permission: PERMISSIONS.ROLE_VIEW },
-            { label: 'Financial Years', description: 'Fiscal periods used across document numbering', icon: 'calendar_month', route: '/settings/financial-years', permission: PERMISSIONS.FINANCIAL_YEAR_VIEW },
-            { label: 'Document Numbering', description: 'Prefix, customer code, FY and reset rules', icon: 'tag', route: '/settings/document-numbering', permission: PERMISSIONS.NUMBER_CONFIG_VIEW },
-            { label: 'Terms & Conditions', description: 'Reusable clause and special-term sets for printed documents', icon: 'gavel', route: '/settings/terms-conditions', permission: PERMISSIONS.TERMS_SET_VIEW },
-            { label: 'Template Configuration', description: 'Design the printed layout of quotations, orders and invoices', icon: 'design_services', route: '/settings/document-templates', permission: PERMISSIONS.DOC_TEMPLATE_VIEW },
+            { label: 'Setup Master', description: 'The configuration center for every module', icon: 'tune', route: '/settings/setup-master', permission: PERMISSIONS.SETUP_MASTER_VIEW, module: 'SETTINGS' },
+            { label: 'Users', description: 'Who has access to this tenant', icon: 'group', route: '/settings/users', permission: PERMISSIONS.USER_VIEW, module: 'SETTINGS' },
+            { label: 'Roles', description: 'What each role can do', icon: 'badge', route: '/settings/roles', permission: PERMISSIONS.ROLE_VIEW, module: 'SETTINGS' },
+            { label: 'Financial Years', description: 'Fiscal periods used across document numbering', icon: 'calendar_month', route: '/settings/financial-years', permission: PERMISSIONS.FINANCIAL_YEAR_VIEW, module: 'SETTINGS' },
+            { label: 'Document Numbering', description: 'Prefix, customer code, FY and reset rules', icon: 'tag', route: '/settings/document-numbering', permission: PERMISSIONS.NUMBER_CONFIG_VIEW, module: 'SETTINGS' },
+            { label: 'Terms & Conditions', description: 'Reusable clause and special-term sets for printed documents', icon: 'gavel', route: '/settings/terms-conditions', permission: PERMISSIONS.TERMS_SET_VIEW, module: 'SETTINGS' },
+            { label: 'Template Configuration', description: 'Design the printed layout of quotations, orders and invoices', icon: 'design_services', route: '/settings/document-templates', permission: PERMISSIONS.DOC_TEMPLATE_VIEW, module: 'SETTINGS' },
           ],
         },
         {
@@ -424,15 +480,19 @@ export class TopNavComponent {
    */
   protected readonly navItems = computed<NavItem[]>(() => {
     const visible = (permission?: PermissionCode) => !permission || this.permissions.has(permission);
+    const enabled = (module?: TenantModule | TenantModule[]) => !module || this.modules.has(module);
 
     return this.allNavItems
+      .filter((item) => enabled(item.module))
       .map((item) => ({
         ...item,
-        groups: (item.groups ?? [])
-          .map((group) => ({ ...group, children: group.children.filter((c) => visible(c.permission)) }))
+        // Plain link items (no mega panel) keep `groups` undefined, so the
+        // template renders them as links and the filter below keeps them.
+        groups: item.groups
+          ?.map((group) => ({ ...group, children: group.children.filter((c) => visible(c.permission) && enabled(c.module)) }))
           .filter((group) => group.children.length > 0),
       }))
-      .filter((item) => visible(item.permission) && (item.groups.length > 0 || !item.groups));
+      .filter((item) => visible(item.permission) && (!item.groups || item.groups.length > 0));
   });
 
   /** Label of the item whose mega panel is open, or null when all are closed. */

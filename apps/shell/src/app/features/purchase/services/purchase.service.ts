@@ -36,6 +36,7 @@ import type {
   Product,
   PurchaseOrder,
   PurchaseOrderAmendment,
+  PurchaseOrderPrintData,
   PurchaseOrderListRow,
   PurchaseReturn,
   PurchaseReturnListRow,
@@ -139,7 +140,11 @@ export class PurchaseOrderService {
   amend(id: string, body: AmendPurchaseOrderInput): Observable<ApiResponse<PurchaseOrder>> {
     return this.api.post<PurchaseOrder>(`/purchase/orders/${id}/amend`, body);
   }
-  amendments(id: string): Observable<ApiResponse<PurchaseOrderAmendment[]>> {
+  /** Letterhead, supplier, ship-to and line details for the printed copy. */
+  printData(id: string): Observable<ApiResponse<PurchaseOrderPrintData>> {
+    return this.api.get<PurchaseOrderPrintData>(`/purchase/orders/${id}/print`);
+  }
+    amendments(id: string): Observable<ApiResponse<PurchaseOrderAmendment[]>> {
     return this.api.get<PurchaseOrderAmendment[]>(`/purchase/orders/${id}/amend`);
   }
   delete(id: string): Observable<ApiResponse<{ message: string }>> {

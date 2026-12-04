@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+  <!-- SkyThings mark: a cloud circled by an orbit with a satellite "thing" on
+       it. Master asset; skythings-logo.png and favicon.ico are rendered from
+       the same geometry by deploy/brand/render-logo.py. -->
+  <title>SkyThings</title>
+  <defs>
+    <linearGradient id="st-sky" x1="0" y1="0" x2="0" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#38BDF8" />
+      <stop offset="1" stop-color="#1D4ED8" />
+    </linearGradient>
+    <clipPath id="st-front">
+      <rect x="0" y="40" width="64" height="24" />
+    </clipPath>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#st-sky)" />
+  <!-- Orbit, back half (passes behind the cloud) -->
+  <g transform="rotate(-16 32 40)">
+    <ellipse cx="32" cy="40" rx="25" ry="9" stroke="#FBBF24" stroke-width="3" />
+  </g>
+  <!-- Cloud -->
+  <g fill="#FFFFFF">
+    <circle cx="23" cy="38" r="8" />
+    <circle cx="33" cy="31" r="11" />
+    <circle cx="43" cy="37" r="8.5" />
+    <rect x="23" y="37" width="20" height="9" />
+  </g>
+  <!-- Orbit, front half (crosses over the cloud) -->
+  <g transform="rotate(-16 32 40)">
+    <ellipse cx="32" cy="40" rx="25" ry="9" stroke="#FBBF24" stroke-width="3" clip-path="url(#st-front)" />
+  </g>
+  <!-- Satellite -->
+  <circle cx="56" cy="33.1" r="4" fill="#FBBF24" stroke="#FFFFFF" stroke-width="1.6" />
+</svg>

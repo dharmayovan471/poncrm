@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { emailSchema, strongPasswordSchema } from './auth.schema';
 import { TENANT_STATUSES } from '../constants/tenant-status';
 import { BUSINESS_TYPES } from '../constants/business-type';
+import { TENANT_MODULES } from '../constants/tenant-modules';
 
 export const createTenantSchema = z.object({
   companyName: z.string().min(1, 'Company name is required').max(255),
@@ -50,7 +51,7 @@ export const changeTenantStatusSchema = z.object({
 export type ChangeTenantStatusInput = z.infer<typeof changeTenantStatusSchema>;
 
 export const manageModulesSchema = z.object({
-  enabledModules: z.array(z.string().min(1)).max(50),
+  enabledModules: z.array(z.enum(TENANT_MODULES)).max(TENANT_MODULES.length),
 });
 export type ManageModulesInput = z.infer<typeof manageModulesSchema>;
 

@@ -6,7 +6,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { PO_EDITABLE_STATUSES, PO_RECEIVABLE_STATUSES } from '@pon/shared';
+import { PO_EDITABLE_STATUSES, PO_RECEIVABLE_STATUSES, amountInWords } from '@pon/shared';
 import { forkJoin } from 'rxjs';
 
 import { extractApiError } from '../../../core/api/api-error.util';
@@ -15,7 +15,7 @@ import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/bread
 import { confirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { promptDialog } from '../../../shared/components/prompt-dialog/prompt-dialog.component';
 import { StatusChipComponent } from '../../../shared/components/status-chip/status-chip.component';
-import type { Product, PurchaseOrder, PurchaseOrderAmendment, Supplier, Warehouse } from '../models/purchase.models';
+import type { Product, PurchaseOrder, PurchaseOrderAmendment, PurchaseOrderPrintData, Supplier, Warehouse } from '../models/purchase.models';
 import { ProductService, PurchaseOrderService, SupplierService, WarehouseService } from '../services/purchase.service';
 
 type LoadState = 'loading' | 'ready' | 'error';
@@ -33,6 +33,7 @@ type LoadState = 'loading' | 'ready' | 'error';
     BreadcrumbComponent,
   ],
   templateUrl: './purchase-order-detail.component.html',
+  styleUrl: './purchase-order-detail.component.scss',
 })
 export class PurchaseOrderDetailComponent {
   private readonly poService = inject(PurchaseOrderService);
@@ -76,6 +77,23 @@ export class PurchaseOrderDetailComponent {
 
   protected readonly amendments = signal<PurchaseOrderAmendment[]>([]);
 
+  /** Letterhead and line details for the A4 copy; null until loaded. */
+  protected readonly printData = signal<PurchaseOrderPrintData | null>(null);
+
+  protected readonly totalInWords = computed(() => {
+    const po = this.order();
+    return po ? amountInWords(Number(po.grandTotal), po.currency) : '';
+  });
+
+  /** Order tax split for the printed totals: IGST across states, otherwise half CGST and half SGST. */
+  protected readonly taxSplit = computed(() => {
+    const po = this.order();
+    const tax = Number(po?.taxAmount ?? 0);
+    if (this.printData()?.isInterState) return { igst: tax.toFixed(2), cgst: null, sgst: null };
+    const cgst = Math.round((tax / 2) * 100) / 100;
+    return { igst: null, cgst: cgst.toFixed(2), sgst: (tax - cgst).toFixed(2) };
+  });
+
   constructor() {
     this.load();
   }
@@ -101,6 +119,7 @@ export class PurchaseOrderDetailComponent {
         this.state.set('ready');
         this.loadRelated(res.data);
         this.loadAmendments();
+        this.loadPrintData();
       },
       error: (err: unknown) => {
         this.errorMessage.set(extractApiError(err).message);
@@ -123,6 +142,53 @@ export class PurchaseOrderDetailComponent {
       // Related lookups are decoration only — the PO itself already rendered.
       error: () => undefined,
     });
+  }
+
+  private loadPrintData(): void {
+    this.poService.printData(this.orderId).subscribe({
+      next: (res) => {
+        if (res.success) this.printData.set(res.data);
+      },
+      // Only the printed copy needs this; the screen already rendered.
+      error: () => undefined,
+    });
+  }
+
+  /** Opens the browser print dialog against the A4 copy; "Save as PDF" produces the document. */
+  protected print(): void {
+    if (!this.printData()) {
+      this.toast.error('The printable copy is still loading. Try again in a moment.');
+      return;
+    }
+    window.print();
+  }
+
+  protected lineInfo(itemId: string) {
+    return this.printData()?.lines[itemId] ?? null;
+  }
+
+  /** Line value before tax: what the tax % applies to. */
+  protected lineTaxable(item: { lineTotal: string | number; taxAmount: string | number; freight: string | number }): string {
+    return (Number(item.lineTotal) - Number(item.taxAmount) - Number(item.freight)).toFixed(2);
+  }
+
+  protected address(parts: Array<string | null | undefined>): string {
+    return parts.filter((p) => !!p && String(p).trim()).join(', ');
+  }
+
+  protected companyAddress(): string {
+    const c = this.printData()?.company;
+    return c ? this.address([c.addressLine1, c.addressLine2, c.city, c.state, c.postalCode, c.country]) : '';
+  }
+
+  protected supplierAddress(): string {
+    const s = this.printData()?.supplier;
+    return s ? this.address([s.addressLine1, s.addressLine2, s.city, s.state, s.postalCode, s.country]) : '';
+  }
+
+  protected warehouseAddress(): string {
+    const w = this.printData()?.warehouse;
+    return w ? this.address([w.addressLine1, w.city, w.state, w.postalCode, w.country]) : '';
   }
 
   private loadAmendments(): void {

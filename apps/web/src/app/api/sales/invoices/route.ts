@@ -9,6 +9,7 @@ import { createNotification } from '@/server/services/notification.service';
 import { db, saleOrders } from '@/server/db';
 import { eq } from 'drizzle-orm';
 import { ok } from '@/lib/http';
+import { runAccountingHook, syncSalesInvoice } from '@/server/services/accounts/auto-posting.service';
 
 export const GET = withAuth(async (req: NextRequest) => {
   requirePermission(PERMISSIONS.SI_VIEW);
@@ -40,5 +41,7 @@ export const POST = withAuth(async (req: NextRequest) => {
     });
   }
 
+  // Accounts posting runs after the document is saved and never fails this request.
+  await runAccountingHook(tenantId, () => syncSalesInvoice(tenantId, invoice.id));
   return ok(await getInvoiceById(tenantId, invoice.id), 201);
 }, { actorTypes: ['TENANT_USER'] });

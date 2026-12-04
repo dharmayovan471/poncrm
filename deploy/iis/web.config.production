@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  IIS site configuration for Saarc 360 — PRODUCTION
+  IIS site configuration for SkyThings — PRODUCTION
   Domain: saarccrm.netkampus.in (web) / saarcapi.netkampus.in (API)
 
   ONE public origin serves two applications:

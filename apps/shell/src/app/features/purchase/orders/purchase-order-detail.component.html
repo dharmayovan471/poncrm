@@ -16,7 +16,8 @@
   }
   @case ('ready') {
     @if (order(); as po) {
-      <div class="flex flex-col gap-4">
+      <!-- ============================ SCREEN ============================ -->
+      <div class="screen-only flex flex-col gap-4">
         <app-breadcrumb
           [items]="[
             { label: 'Dashboard', route: '/dashboard' },
@@ -65,6 +66,10 @@
                 Receive Goods
               </button>
             }
+            <button type="button" class="btn-secondary" [disabled]="!printData()" (click)="print()">
+              <mat-icon>print</mat-icon>
+              Print PO
+            </button>
             <button mat-icon-button type="button" [matMenuTriggerFor]="actionsMenu" aria-label="More actions" [disabled]="actionBusy()">
               <mat-icon>more_vert</mat-icon>
             </button>
@@ -271,6 +276,208 @@
           </div>
         </div>
       </div>
+
+      <!-- ====================== A4 PURCHASE ORDER COPY ====================== -->
+      <!-- Hidden on screen; this is what the browser prints. Amounts come
+           straight from the stored order. -->
+      @if (printData(); as pd) {
+        <div class="po-copy">
+          <!-- Header -->
+          <table style="width: 100%; border: none; margin-bottom: 4mm">
+            <tr>
+              <td style="border: none; vertical-align: top; width: 62%">
+                @if (pd.company?.logoUrl) {
+                  <img [src]="pd.company!.logoUrl!" alt="" style="max-height: 18mm; margin-bottom: 2mm" />
+                }
+                <div style="font-size: 13pt; font-weight: 700">{{ pd.company?.legalName || pd.company?.companyName }}</div>
+                <div style="font-size: 9pt">{{ companyAddress() }}</div>
+                <div style="font-size: 9pt">
+                  @if (pd.company?.mobile) { Phone: {{ pd.company!.mobile }} }
+                  @if (pd.company?.email) { &nbsp;|&nbsp; {{ pd.company!.email }} }
+                </div>
+                @if (pd.company?.taxGstNumber) {
+                  <div style="font-size: 9pt; font-weight: 600">GSTIN: {{ pd.company!.taxGstNumber }}</div>
+                }
+              </td>
+              <td style="border: none; vertical-align: top; text-align: right">
+                <div class="doc-heading">PURCHASE ORDER</div>
+                @if (po.status === 'CANCELLED') {
+                  <div style="color: #b00; font-weight: 700; font-size: 11pt">CANCELLED</div>
+                } @else if (po.status === 'DRAFT' || po.status === 'PENDING_APPROVAL') {
+                  <div style="color: #b60; font-weight: 700; font-size: 10pt">{{ label(po.status) }}, NOT YET APPROVED</div>
+                }
+                <div style="font-size: 9pt; margin-top: 2mm">
+                  <div><strong>PO No:</strong> {{ po.poNumber }}</div>
+                  <div><strong>PO Date:</strong> {{ po.poDate | date: 'dd MMM yyyy' }}</div>
+                  @if (po.expectedDeliveryDate) {
+                    <div><strong>Delivery By:</strong> {{ po.expectedDeliveryDate | date: 'dd MMM yyyy' }}</div>
+                  }
+                  @if (po.amendmentNumber > 0) {
+                    <div><strong>Amendment:</strong> {{ po.amendmentNumber }}</div>
+                  }
+                  @if (pd.buyerName) {
+                    <div><strong>Buyer:</strong> {{ pd.buyerName }}</div>
+                  }
+                </div>
+              </td>
+            </tr>
+          </table>
+
+          <!-- Supplier / Bill To / Ship To -->
+          <table style="width: 100%; border-collapse: collapse; margin-bottom: 3mm">
+            <tr>
+              <td class="doc-box" style="width: 34%">
+                <div style="font-weight: 700; font-size: 9pt; margin-bottom: 1mm">SUPPLIER</div>
+                <div style="font-weight: 600">{{ pd.supplier?.supplierName }}</div>
+                <div style="font-size: 9pt">{{ supplierAddress() }}</div>
+                @if (po.supplierContact || pd.supplier?.contactPerson) {
+                  <div style="font-size: 9pt">Contact: {{ po.supplierContact || pd.supplier!.contactPerson }}</div>
+                }
+                @if (pd.supplier?.mobile) {
+                  <div style="font-size: 9pt">Phone: {{ pd.supplier!.mobile }}</div>
+                }
+                @if (pd.supplier?.email) {
+                  <div style="font-size: 9pt">{{ pd.supplier!.email }}</div>
+                }
+                @if (pd.supplier?.gstNumber) {
+                  <div style="font-size: 9pt; font-weight: 600">GSTIN: {{ pd.supplier!.gstNumber }}</div>
+                }
+              </td>
+              <td class="doc-box" style="width: 33%">
+                <div style="font-weight: 700; font-size: 9pt; margin-bottom: 1mm">BILL TO</div>
+                <div style="font-weight: 600">{{ pd.company?.legalName || pd.company?.companyName }}</div>
+                <div style="font-size: 9pt">{{ po.billingAddress || companyAddress() }}</div>
+                @if (pd.company?.taxGstNumber) {
+                  <div style="font-size: 9pt; font-weight: 600">GSTIN: {{ pd.company!.taxGstNumber }}</div>
+                }
+              </td>
+              <td class="doc-box" style="width: 33%">
+                <div style="font-weight: 700; font-size: 9pt; margin-bottom: 1mm">SHIP TO</div>
+                @if (pd.warehouse) {
+                  <div style="font-weight: 600">{{ pd.warehouse.name }}</div>
+                }
+                <div style="font-size: 9pt">{{ po.shippingAddress || warehouseAddress() }}</div>
+                @if (pd.warehouse?.contactPerson) {
+                  <div style="font-size: 9pt">
+                    Contact: {{ pd.warehouse!.contactPerson }}@if (pd.warehouse?.contactNumber) { , {{ pd.warehouse!.contactNumber }} }
+                  </div>
+                }
+                @if (pd.warehouse?.gstNumber) {
+                  <div style="font-size: 9pt; font-weight: 600">GSTIN: {{ pd.warehouse!.gstNumber }}</div>
+                }
+              </td>
+            </tr>
+          </table>
+
+          <!-- Items -->
+          <table class="doc-table po-items">
+            <thead>
+              <tr>
+                <th style="width: 8mm">#</th>
+                <th style="width: 22mm">Code</th>
+                <th>Description</th>
+                <th style="width: 16mm">HSN/SAC</th>
+                <th style="width: 16mm" class="num">Qty</th>
+                <th style="width: 12mm">Unit</th>
+                <th style="width: 20mm" class="num">Rate</th>
+                <th style="width: 18mm" class="num">Disc</th>
+                <th style="width: 22mm" class="num">Taxable</th>
+                <th style="width: 12mm" class="num">Tax %</th>
+                <th style="width: 20mm" class="num">Tax</th>
+                <th style="width: 24mm" class="num">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of po.items; track item.id) {
+                <tr>
+                  <td>{{ item.lineNumber }}</td>
+                  <td>{{ lineInfo(item.id)?.productCode }}</td>
+                  <td>
+                    {{ lineInfo(item.id)?.productName }}
+                    @if (item.description) {
+                      <div style="font-size: 8pt; color: #444">{{ item.description }}</div>
+                    }
+                  </td>
+                  <td>{{ lineInfo(item.id)?.hsnSacCode || '—' }}</td>
+                  <td class="num">{{ item.quantity }}</td>
+                  <td>{{ lineInfo(item.id)?.uom || '' }}</td>
+                  <td class="num">{{ item.unitRate }}</td>
+                  <td class="num">{{ item.discountAmount }}</td>
+                  <td class="num">{{ lineTaxable(item) }}</td>
+                  <td class="num">{{ item.taxPercent }}</td>
+                  <td class="num">{{ item.taxAmount }}</td>
+                  <td class="num">{{ item.lineTotal }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+
+          <!-- Totals + amount in words -->
+          <table class="po-totals" style="width: 100%; border-collapse: collapse; margin-top: 3mm">
+            <tr>
+              <td class="doc-box" style="width: 58%; vertical-align: top">
+                <div style="font-size: 9pt"><strong>Amount in words:</strong></div>
+                <div style="font-size: 9.5pt; font-weight: 600; margin-top: 1mm">{{ totalInWords() }}</div>
+
+                <div style="margin-top: 3mm; font-size: 9pt">
+                  <div><strong>Payment Terms:</strong> {{ po.paymentTerms || '—' }}</div>
+                  <div><strong>Delivery Terms:</strong> {{ po.deliveryTerms || '—' }}</div>
+                  @if (po.remarks) {
+                    <div style="margin-top: 1.5mm"><strong>Remarks:</strong> {{ po.remarks }}</div>
+                  }
+                </div>
+              </td>
+              <td style="width: 42%; vertical-align: top; padding-left: 3mm; border: none">
+                <table class="doc-table">
+                  <tr><td>Sub total</td><td class="num">{{ po.grossAmount }}</td></tr>
+                  <tr><td>Discount</td><td class="num">−{{ po.discountAmount }}</td></tr>
+                  <tr><td>Taxable amount</td><td class="num">{{ po.taxableAmount }}</td></tr>
+                  @if (taxSplit().igst !== null) {
+                    <tr><td>IGST</td><td class="num">{{ taxSplit().igst }}</td></tr>
+                  } @else {
+                    <tr><td>CGST</td><td class="num">{{ taxSplit().cgst }}</td></tr>
+                    <tr><td>SGST</td><td class="num">{{ taxSplit().sgst }}</td></tr>
+                  }
+                  <tr><td>Freight</td><td class="num">{{ po.freightAmount }}</td></tr>
+                  <tr><td>Other charges</td><td class="num">{{ po.otherCharges }}</td></tr>
+                  <tr><td>Round off</td><td class="num">{{ po.roundOff }}</td></tr>
+                  <tr style="background: #f1f1f1; font-weight: 700">
+                    <td>GRAND TOTAL</td><td class="num">{{ po.currency }} {{ po.grandTotal }}</td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+          </table>
+
+          <!-- Terms + signatures -->
+          <table class="po-signature" style="width: 100%; border-collapse: collapse; margin-top: 3mm">
+            <tr>
+              <td class="doc-box po-terms" style="width: 62%; vertical-align: top">
+                <div style="font-weight: 700; font-size: 9pt">Terms &amp; Conditions</div>
+                <ol style="font-size: 8.5pt; margin: 1mm 0 0 4mm; padding: 0">
+                  <li>Please quote our PO number on all invoices, delivery challans and correspondence.</li>
+                  <li>Goods are subject to inspection on receipt; rejected material will be returned at the supplier's cost.</li>
+                  <li>Deliver to the Ship To address on or before the delivery date shown.</li>
+                  <li>Payment will be made according to the payment terms above.</li>
+                </ol>
+              </td>
+              <td class="doc-box" style="width: 38%; vertical-align: bottom; height: 30mm; text-align: center">
+                <div style="font-size: 9pt">For {{ pd.company?.legalName || pd.company?.companyName }}</div>
+                <div style="height: 16mm"></div>
+                <div style="border-top: 0.4pt solid #666; padding-top: 1mm; font-size: 9pt">Authorised Signatory</div>
+                @if (pd.preparedBy) {
+                  <div style="font-size: 8pt; color: #444; margin-top: 1mm">Prepared by {{ pd.preparedBy }}</div>
+                }
+              </td>
+            </tr>
+          </table>
+
+          <div class="po-page-footer">
+            <span>{{ po.poNumber }} &middot; {{ pd.company?.companyName }}</span>
+            <span class="po-page-counter"></span>
+          </div>
+        </div>
+      }
     }
   }
 }
