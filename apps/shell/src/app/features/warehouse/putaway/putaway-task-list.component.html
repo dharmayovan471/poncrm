@@ -52,7 +52,7 @@
                   <div>
                     <p class="font-medium text-gray-900 dark:text-gray-100">{{ task.productName }} <span class="text-xs text-gray-400">({{ task.sku }})</span></p>
                     <p class="text-xs text-gray-500 dark:text-gray-400">
-                      {{ task.sourceDocType }} {{ task.sourceDocNumber }} · {{ task.warehouseName }} · Qty {{ task.quantity }}
+                      {{ task.sourceDocType }} {{ task.sourceDocNumber }} · {{ task.warehouseName }} · Qty {{ task.quantity }}<span class="unit-suffix">{{ task.productId | unit: 'stock' }}</span>
                     </p>
                   </div>
                 </div>

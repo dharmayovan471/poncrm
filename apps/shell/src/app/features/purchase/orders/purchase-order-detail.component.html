@@ -142,9 +142,9 @@
                             <span class="text-xs text-gray-500 dark:text-gray-400">{{ productSku(item.productId) }}</span>
                           </div>
                         </td>
-                        <td class="py-2.5 pr-2 text-right">{{ item.quantity }}</td>
+                        <td class="py-2.5 pr-2 text-right">{{ item.quantity }}<span class="unit-suffix">{{ item.productId | unit: 'purchase' : item.uomId }}</span></td>
                         <td class="py-2.5 pr-2 text-right">
-                          <span [class.text-green-600]="+item.receivedQuantity >= +item.quantity">{{ item.receivedQuantity }}</span>
+                          <span [class.text-green-600]="+item.receivedQuantity >= +item.quantity">{{ item.receivedQuantity }}<span class="unit-suffix">{{ item.productId | unit: 'purchase' : item.uomId }}</span></span>
                         </td>
                         <td class="py-2.5 pr-2 text-right">{{ item.unitRate }}</td>
                         <td class="py-2.5 pr-2 text-right">{{ item.discountAmount }}</td>
@@ -399,7 +399,7 @@
                     }
                   </td>
                   <td>{{ lineInfo(item.id)?.hsnSacCode || '—' }}</td>
-                  <td class="num">{{ item.quantity }}</td>
+                  <td class="num">{{ item.quantity }}<span class="unit-suffix">{{ item.productId | unit: 'purchase' : item.uomId }}</span></td>
                   <td>{{ lineInfo(item.id)?.uom || '' }}</td>
                   <td class="num">{{ item.unitRate }}</td>
                   <td class="num">{{ item.discountAmount }}</td>

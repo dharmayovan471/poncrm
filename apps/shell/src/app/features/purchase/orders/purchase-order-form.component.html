@@ -194,6 +194,7 @@
                         formControlName="quantity"
                         (input)="onLineChanged()"
                       />
+                      <span class="unit-suffix unit-suffix-below">{{ line.value.productId | unit: 'purchase' }}</span>
                       @if (isAmend && receivedFor(i) > 0) {
                         <p class="mt-0.5 whitespace-nowrap text-[11px] text-amber-700 dark:text-amber-400">
                           {{ receivedFor(i) }} received — cannot go lower

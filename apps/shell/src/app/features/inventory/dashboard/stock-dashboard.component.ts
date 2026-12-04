@@ -1,4 +1,5 @@
 import { Component, Injectable, computed, inject, signal } from '@angular/core';
+import { UnitPipe } from '../../../shared/units/unit.pipe';
 import { WorkflowPanelComponent } from '../../../shared/components/workflow-panel/workflow-panel.component';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -28,7 +29,7 @@ const DONUT_CIRCUMFERENCE = 2 * Math.PI * 40;
 
 @Component({
   selector: 'app-stock-dashboard',
-  imports: [WorkflowPanelComponent, RouterLink, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent],
+  imports: [UnitPipe, WorkflowPanelComponent, RouterLink, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent],
   templateUrl: './stock-dashboard.component.html',
   styleUrl: './stock-dashboard.component.scss',
 })

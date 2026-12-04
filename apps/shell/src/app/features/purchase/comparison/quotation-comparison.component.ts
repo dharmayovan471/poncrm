@@ -1,4 +1,5 @@
 import { DatePipe } from '@angular/common';
+import { UnitPipe } from '../../../shared/units/unit.pipe';
 import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -28,7 +29,7 @@ type LoadState = 'loading' | 'ready' | 'error';
  */
 @Component({
   selector: 'app-quotation-comparison',
-  imports: [
+  imports: [UnitPipe, 
     DatePipe,
     RouterLink,
     MatButtonModule,

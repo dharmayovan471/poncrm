@@ -126,7 +126,7 @@
                         <span class="text-xs text-gray-500 dark:text-gray-400">{{ productSku(lines()[i].productId) }}</span>
                       </div>
                     </td>
-                    <td class="py-2 pr-2 text-right text-gray-600 dark:text-gray-300">{{ lines()[i].pendingQuantity }}</td>
+                    <td class="py-2 pr-2 text-right text-gray-600 dark:text-gray-300">{{ lines()[i].pendingQuantity }}<span class="unit-suffix">{{ lines()[i].productId | unit: 'purchase' }}</span></td>
                     <td class="py-2 pr-2">
                       <input
                         type="number" min="0" step="0.0001"
@@ -135,7 +135,7 @@
                         aria-label="Received quantity"
                         formControlName="receivedQuantity"
                         (input)="onReceivedChanged(i)"
-                      />
+                      /><span class="unit-suffix unit-suffix-below">{{ lines()[i].productId | unit: 'purchase' }}</span>
                       @if (lineOverPending(i)) {
                         <p class="form-error-text">Exceeds pending</p>
                       }
@@ -148,7 +148,7 @@
                         aria-label="Accepted quantity"
                         formControlName="acceptedQuantity"
                         (input)="onLineChanged()"
-                      />
+                      /><span class="unit-suffix unit-suffix-below">{{ lines()[i].productId | unit: 'purchase' }}</span>
                     </td>
                     <td class="py-2 pr-2">
                       <input type="number" min="0" step="0.0001" class="form-input form-input-sm" aria-label="Rejected quantity" formControlName="rejectedQuantity" (input)="onLineChanged()" />

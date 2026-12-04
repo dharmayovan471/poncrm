@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { UnitPipe } from '../../../shared/units/unit.pipe';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators, type FormGroup } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -39,7 +40,7 @@ const round = (value: number) => Math.round(value * 100) / 100;
 /** Create/edit share this form. Editing is only offered while the order is still DRAFT (`SALE_ORDER_EDITABLE_STATUSES`). */
 @Component({
   selector: 'app-sale-order-form',
-  imports: [ReactiveFormsModule,
+  imports: [UnitPipe, ReactiveFormsModule,
     MatButtonModule,
     MatIconModule,
     MatCheckboxModule,

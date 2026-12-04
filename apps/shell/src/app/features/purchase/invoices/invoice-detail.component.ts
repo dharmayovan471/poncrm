@@ -1,4 +1,5 @@
 import { DatePipe } from '@angular/common';
+import { UnitPipe } from '../../../shared/units/unit.pipe';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators, type FormGroup } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -40,7 +41,7 @@ const STATUS_CLASS: Record<string, string> = {
  */
 @Component({
   selector: 'app-invoice-detail',
-  imports: [DatePipe,
+  imports: [UnitPipe, DatePipe,
     RouterLink,
     ReactiveFormsModule,
     MatButtonModule,

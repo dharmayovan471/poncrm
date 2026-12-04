@@ -1,4 +1,5 @@
 import { DatePipe } from '@angular/common';
+import { UnitPipe } from '../../../shared/units/unit.pipe';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
@@ -20,7 +21,7 @@ import { InventoryService, WarehouseService } from '../../purchase/services/purc
 
 @Component({
   selector: 'app-stock-overview',
-  imports: [DatePipe, MatIconModule, DataTableComponent, DataTableCellDirective, BreadcrumbComponent],
+  imports: [UnitPipe, DatePipe, MatIconModule, DataTableComponent, DataTableCellDirective, BreadcrumbComponent],
   templateUrl: './stock-overview.component.html',
 })
 export class StockOverviewComponent {

@@ -96,7 +96,7 @@
                           </div>
                         </td>
                         <td class="py-2.5 pr-2 text-gray-600 dark:text-gray-300">{{ item.description || '—' }}</td>
-                        <td class="py-2.5 text-right font-medium">{{ item.requestedQuantity }}</td>
+                        <td class="py-2.5 text-right font-medium">{{ item.requestedQuantity }}<span class="unit-suffix">{{ item.productId | unit: 'purchase' : item.uomId }}</span></td>
                       </tr>
                     }
                   </tbody>

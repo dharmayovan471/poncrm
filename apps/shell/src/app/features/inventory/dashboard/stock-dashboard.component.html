@@ -291,7 +291,7 @@
                       <span class="truncate text-xs text-gray-500 dark:text-gray-400">{{ row.warehouseName }}</span>
                     </div>
                     <div class="flex shrink-0 flex-col items-end">
-                      <span class="font-semibold text-amber-700 dark:text-amber-400">{{ row.quantity }}</span>
+                      <span class="font-semibold text-amber-700 dark:text-amber-400">{{ row.quantity }}<span class="unit-suffix">{{ row.productId | unit: 'stock' }}</span></span>
                       <span class="text-[11px] text-gray-500 dark:text-gray-400">of {{ row.reorderLevel }}</span>
                     </div>
                   </div>

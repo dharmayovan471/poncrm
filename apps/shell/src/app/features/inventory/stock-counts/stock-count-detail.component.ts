@@ -1,4 +1,5 @@
 import { DatePipe } from '@angular/common';
+import { UnitPipe } from '../../../shared/units/unit.pipe';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -26,7 +27,7 @@ const STATUS_CLASS: Record<string, string> = {
 
 @Component({
   selector: 'app-stock-count-detail',
-  imports: [DatePipe, FormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, AutoCapitalizeDirective],
+  imports: [UnitPipe, DatePipe, FormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, AutoCapitalizeDirective],
   templateUrl: './stock-count-detail.component.html',
 })
 export class StockCountDetailComponent {

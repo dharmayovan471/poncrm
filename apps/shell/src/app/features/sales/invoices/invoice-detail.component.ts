@@ -1,4 +1,5 @@
 import { DatePipe } from '@angular/common';
+import { UnitPipe } from '../../../shared/units/unit.pipe';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators, type FormGroup } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -29,7 +30,7 @@ type LoadState = 'loading' | 'ready' | 'error';
  */
 @Component({
   selector: 'app-invoice-detail',
-  imports: [DatePipe, RouterLink, ReactiveFormsModule, MatButtonModule, MatIconModule, MatMenuModule, MatProgressSpinnerModule, StatusChipComponent, BreadcrumbComponent, AutoCapitalizeDirective],
+  imports: [UnitPipe, DatePipe, RouterLink, ReactiveFormsModule, MatButtonModule, MatIconModule, MatMenuModule, MatProgressSpinnerModule, StatusChipComponent, BreadcrumbComponent, AutoCapitalizeDirective],
   templateUrl: './invoice-detail.component.html',
   styleUrl: './invoice-detail.component.scss',
 })

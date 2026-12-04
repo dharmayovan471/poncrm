@@ -1,4 +1,5 @@
 import { DatePipe } from '@angular/common';
+import { UnitPipe } from '../../../shared/units/unit.pipe';
 import { Component, inject, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute } from '@angular/router';
@@ -23,7 +24,7 @@ import { InventoryService, ProductService, WarehouseService } from '../../purcha
  */
 @Component({
   selector: 'app-stock-ledger',
-  imports: [DatePipe, MatIconModule, DataTableComponent, DataTableCellDirective, BreadcrumbComponent],
+  imports: [UnitPipe, DatePipe, MatIconModule, DataTableComponent, DataTableCellDirective, BreadcrumbComponent],
   templateUrl: './stock-ledger.component.html',
 })
 export class StockLedgerComponent {

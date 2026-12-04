@@ -1,4 +1,5 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
+import { UnitPipe } from '../../../shared/units/unit.pipe';
 import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -23,7 +24,7 @@ type LoadState = 'loading' | 'ready' | 'error';
 
 @Component({
   selector: 'app-sale-order-detail',
-  imports: [DatePipe, DecimalPipe, RouterLink, MatButtonModule, MatIconModule, MatMenuModule, MatProgressSpinnerModule, StatusChipComponent, BreadcrumbComponent, DeliveryPlanCardComponent],
+  imports: [UnitPipe, DatePipe, DecimalPipe, RouterLink, MatButtonModule, MatIconModule, MatMenuModule, MatProgressSpinnerModule, StatusChipComponent, BreadcrumbComponent, DeliveryPlanCardComponent],
   templateUrl: './sale-order-detail.component.html',
   styleUrl: './sale-order-detail.component.scss',
 })

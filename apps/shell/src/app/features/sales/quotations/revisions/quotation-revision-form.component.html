@@ -122,7 +122,7 @@
                       <input class="form-input form-input-sm" aria-label="Description" formControlName="description" />
                     </td>
                     <td class="py-2 pr-2">
-                      <input type="number" min="0.0001" step="0.0001" class="form-input form-input-sm" aria-label="Quantity" formControlName="quantity" (input)="onLineChanged()" />
+                      <input type="number" min="0.0001" step="0.0001" class="form-input form-input-sm" aria-label="Quantity" formControlName="quantity" (input)="onLineChanged()" /><span class="unit-suffix unit-suffix-below">{{ line.value.productId | unit: 'sales' }}</span>
                     </td>
                     <td class="py-2 pr-2">
                       <input type="number" min="0" step="0.01" class="form-input form-input-sm" aria-label="Unit rate" formControlName="unitRate" (input)="onLineChanged()" />
