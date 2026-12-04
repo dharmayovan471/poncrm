@@ -1,6 +1,6 @@
 import { inject } from '@angular/core';
 import { Router, type ActivatedRouteSnapshot, type CanActivateFn } from '@angular/router';
-import { PERMISSIONS, type PermissionCode } from '@pon/shared';
+import type { PermissionCode } from '@pon/shared';
 import { map, of, switchMap } from 'rxjs';
 
 import { AuthService } from './auth.service';
@@ -40,12 +40,8 @@ export const permissionGuard: CanActivateFn = (route: ActivatedRouteSnapshot) =>
     toast.error('You do not have access to that screen.');
 
     // Home, not the login page: they are signed in, just not entitled here.
-    // But the dashboard is itself guarded, so sending someone there who cannot
-    // have it either would bounce them between two guards forever. `/no-access`
-    // carries no requirement and is always reachable.
-    // The lead dashboard is a CRM screen, so a tenant without CRM goes to
-    // `/no-access` too rather than into the module guard's redirect.
-    const home = permissions.has(PERMISSIONS.DASHBOARD_VIEW) && modules.has('CRM') ? '/dashboard' : '/no-access';
+    // `/home` carries no permission requirement, so this can never loop.
+    const home = modules.landingRoute();
     void router.navigate([home]);
     return false;
   };

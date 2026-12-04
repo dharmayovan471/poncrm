@@ -44,6 +44,10 @@
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
+            <button type="button" class="btn-secondary" [disabled]="!printData()" (click)="print()">
+              <mat-icon>print</mat-icon>
+              Print PO
+            </button>
             @if (canSubmit()) {
               <button type="button" class="btn-primary" [disabled]="actionBusy()" (click)="submitForApproval()">
                 <mat-icon>send</mat-icon>
@@ -66,10 +70,6 @@
                 Receive Goods
               </button>
             }
-            <button type="button" class="btn-secondary" [disabled]="!printData()" (click)="print()">
-              <mat-icon>print</mat-icon>
-              Print PO
-            </button>
             <button mat-icon-button type="button" [matMenuTriggerFor]="actionsMenu" aria-label="More actions" [disabled]="actionBusy()">
               <mat-icon>more_vert</mat-icon>
             </button>
@@ -142,9 +142,9 @@
                             <span class="text-xs text-gray-500 dark:text-gray-400">{{ productSku(item.productId) }}</span>
                           </div>
                         </td>
-                        <td class="py-2.5 pr-2 text-right">{{ item.quantity }}</td>
+                        <td class="py-2.5 pr-2 text-right">{{ item.quantity }}<span class="unit-suffix">{{ item.productId | unit: 'purchase' : item.uomId }}</span></td>
                         <td class="py-2.5 pr-2 text-right">
-                          <span [class.text-green-600]="+item.receivedQuantity >= +item.quantity">{{ item.receivedQuantity }}</span>
+                          <span [class.text-green-600]="+item.receivedQuantity >= +item.quantity">{{ item.receivedQuantity }}<span class="unit-suffix">{{ item.productId | unit: 'purchase' : item.uomId }}</span></span>
                         </td>
                         <td class="py-2.5 pr-2 text-right">{{ item.unitRate }}</td>
                         <td class="py-2.5 pr-2 text-right">{{ item.discountAmount }}</td>
@@ -268,7 +268,7 @@
 
             <!-- Receipts -->
             <div class="theme-card bg-white p-5 dark:bg-gray-900">
-              <h2 class="text-section-heading mb-3">Goods Receipts</h2>
+              <h2 class="text-section-heading mb-3">Material Inward (GRN)</h2>
               <a [routerLink]="['/purchase/grns']" [queryParams]="{ purchaseOrderId: po.id }" class="text-sm font-medium text-accent hover:underline">
                 View receipts for this PO
               </a>
@@ -399,7 +399,7 @@
                     }
                   </td>
                   <td>{{ lineInfo(item.id)?.hsnSacCode || '—' }}</td>
-                  <td class="num">{{ item.quantity }}</td>
+                  <td class="num">{{ item.quantity }}<span class="unit-suffix">{{ item.productId | unit: 'purchase' : item.uomId }}</span></td>
                   <td>{{ lineInfo(item.id)?.uom || '' }}</td>
                   <td class="num">{{ item.unitRate }}</td>
                   <td class="num">{{ item.discountAmount }}</td>

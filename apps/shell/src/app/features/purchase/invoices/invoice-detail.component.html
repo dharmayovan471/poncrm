@@ -74,7 +74,7 @@
               @if (inv.grnId) {
                 <a mat-menu-item [routerLink]="['/purchase/grns', inv.grnId]">
                   <mat-icon>inventory</mat-icon>
-                  <span>View Goods Receipt</span>
+                  <span>View GRN</span>
                 </a>
               }
               @if (inv.purchaseOrderId) {
@@ -168,7 +168,7 @@
                         </div>
                       </td>
                       <td class="py-2.5 pr-2">{{ item.hsnSacCode || '—' }}</td>
-                      <td class="py-2.5 pr-2 text-right">{{ item.quantity }}</td>
+                      <td class="py-2.5 pr-2 text-right">{{ item.quantity }}<span class="unit-suffix">{{ item.productId | unit: 'purchase' }}</span></td>
                       <td class="py-2.5 pr-2 text-right">{{ item.unitRate }}</td>
                       <td class="py-2.5 pr-2 text-right">{{ item.taxableAmount }}</td>
                       <td class="py-2.5 pr-2 text-right">
@@ -357,7 +357,7 @@
                   }
                 </td>
                 <td>{{ item.hsnSacCode || '—' }}</td>
-                <td class="num">{{ item.quantity }}</td>
+                <td class="num">{{ item.quantity }}<span class="unit-suffix">{{ item.productId | unit: 'purchase' }}</span></td>
                 <td class="num">{{ item.unitRate }}</td>
                 <td class="num">{{ item.discountAmount }}</td>
                 <td class="num">{{ item.taxableAmount }}</td>

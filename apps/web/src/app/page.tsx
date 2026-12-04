@@ -7,9 +7,9 @@ export default function LandingPage() {
     <main className="flex min-h-screen flex-col items-center justify-center gap-6 bg-slate-50 px-6 text-center dark:bg-slate-950">
       <a href={COMPANY_URL} target="_blank" rel="noreferrer" className="flex items-center gap-3">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/skythings-logo.svg" alt="" width={44} height={44} className="h-11 w-11" />
+        <img src="/skythinks-ai-mark.png" alt="" width={44} height={44} className="h-11 w-11" />
         <span className="text-3xl font-semibold text-slate-900 dark:text-slate-100">
-          Sky<span className="font-normal opacity-90">Things</span>
+          Sky<span className="font-normal opacity-90">Thinks</span>
         </span>
       </a>
 
@@ -32,7 +32,7 @@ export default function LandingPage() {
       <p className="text-xs text-slate-500 dark:text-slate-500">
         ©&nbsp;{new Date().getFullYear()}{' '}
         <a href={COMPANY_URL} target="_blank" rel="noreferrer" className="underline-offset-2 hover:text-slate-700 hover:underline dark:hover:text-slate-300">
-          SkyThings
+          SkyThinks
         </a>
         . CRM &amp; ERP platform.
       </p>

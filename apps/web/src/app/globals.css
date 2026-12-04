@@ -84,9 +84,137 @@ body {
   animation: blob-drift 14s ease-in-out infinite;
 }
 
+/* ---------------- Sign-in promo panel (auth-showcase.tsx) ----------------
+   Brand colours are fixed here on purpose: this panel is the product's own
+   identity, not a tenant theme. */
+.stk-showcase {
+  background:
+    radial-gradient(120% 80% at 0% 0%, #1e3a8a 0%, transparent 55%),
+    radial-gradient(90% 70% at 100% 100%, #6d28d9 0%, transparent 60%),
+    linear-gradient(150deg, #0b1440 0%, #1e1b6b 45%, #3b1a7a 100%);
+}
+
+.stk-dots {
+  background-image: radial-gradient(rgb(255 255 255 / 0.55) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(ellipse at 40% 45%, #000 20%, transparent 75%);
+}
+
+.stk-gradient-text {
+  background: linear-gradient(90deg, #67e8f9, #93c5fd 40%, #f0abfc);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: stk-shine 6s ease-in-out infinite;
+}
+
+@keyframes stk-shine {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes stk-aurora {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+    opacity: 0.85;
+  }
+  33% {
+    transform: translate(8%, -6%) scale(1.12);
+    opacity: 1;
+  }
+  66% {
+    transform: translate(-6%, 7%) scale(0.92);
+    opacity: 0.7;
+  }
+}
+.stk-aurora {
+  animation: stk-aurora 18s ease-in-out infinite;
+}
+
+/* Rotate only: the rings are centred with Tailwind's separate `translate` property. */
+@keyframes stk-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.stk-orbit {
+  animation: stk-orbit 60s linear infinite;
+}
+.stk-orbit-rev {
+  animation: stk-orbit 40s linear infinite reverse;
+}
+
+@keyframes stk-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+.stk-float {
+  animation: stk-float 6s ease-in-out infinite;
+  transition:
+    transform 0.3s ease,
+    border-color 0.3s ease;
+}
+.stk-float:hover {
+  border-color: rgb(255 255 255 / 0.3);
+}
+
+@keyframes stk-word {
+  0% {
+    opacity: 0;
+    transform: translateY(0.45em);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.stk-word {
+  animation:
+    stk-word 0.5s cubic-bezier(0.16, 1, 0.3, 1) both,
+    stk-shine 6s ease-in-out infinite;
+}
+
+/* Staggered entrance: each block sets its own animation-delay. */
+.stk-in {
+  animation: fade-up 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Sign-in form card on the right. */
+.stk-form-card {
+  border-radius: 1.25rem;
+  background: #fff;
+  box-shadow:
+    0 1px 2px rgb(15 23 42 / 0.04),
+    0 20px 50px -20px rgb(76 29 149 / 0.25);
+  border: 1px solid rgb(226 232 240 / 0.9);
+}
+[data-mode="dark"] .stk-form-card {
+  background: #0f172a;
+  border-color: #1e293b;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-up,
-  .animate-blob {
+  .animate-blob,
+  .stk-aurora,
+  .stk-orbit,
+  .stk-orbit-rev,
+  .stk-float,
+  .stk-word,
+  .stk-gradient-text,
+  .stk-in {
     animation: none !important;
   }
 }

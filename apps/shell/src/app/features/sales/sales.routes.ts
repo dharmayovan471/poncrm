@@ -64,6 +64,10 @@ const ROUTES: Routes = [
   },
 
   {
+    path: 'delivery-plan',
+    loadComponent: () => import('./deliveries/delivery-plan-board.component').then((m) => m.DeliveryPlanBoardComponent),
+  },
+  {
     path: 'deliveries',
     loadComponent: () => import('./deliveries/delivery-list.component').then((m) => m.DeliveryListComponent),
   },
@@ -124,6 +128,7 @@ export const SALES_ROUTES: Routes = withPermissions(ROUTES, {
   orders: PERMISSIONS.SO_VIEW,
   'orders/new': PERMISSIONS.SO_CREATE,
   'orders/:id/edit': PERMISSIONS.SO_EDIT,
+  'delivery-plan': PERMISSIONS.SO_VIEW,
   deliveries: PERMISSIONS.DELIVERY_VIEW,
   'deliveries/new': PERMISSIONS.DELIVERY_CREATE,
   invoices: PERMISSIONS.SI_VIEW,

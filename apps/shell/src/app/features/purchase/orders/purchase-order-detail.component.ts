@@ -1,4 +1,5 @@
 import { DatePipe } from '@angular/common';
+import { UnitPipe } from '../../../shared/units/unit.pipe';
 import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -22,7 +23,7 @@ type LoadState = 'loading' | 'ready' | 'error';
 
 @Component({
   selector: 'app-purchase-order-detail',
-  imports: [
+  imports: [UnitPipe, 
     DatePipe,
     RouterLink,
     MatButtonModule,
@@ -147,7 +148,13 @@ export class PurchaseOrderDetailComponent {
   private loadPrintData(): void {
     this.poService.printData(this.orderId).subscribe({
       next: (res) => {
-        if (res.success) this.printData.set(res.data);
+        if (!res.success) return;
+        this.printData.set(res.data);
+        // Opened from the list's Print button: print once the A4 copy has rendered.
+        if (this.route.snapshot.queryParamMap.get('print')) {
+          void this.router.navigate([], { queryParams: { print: null }, queryParamsHandling: 'merge', replaceUrl: true });
+          setTimeout(() => window.print(), 300);
+        }
       },
       // Only the printed copy needs this; the screen already rendered.
       error: () => undefined,

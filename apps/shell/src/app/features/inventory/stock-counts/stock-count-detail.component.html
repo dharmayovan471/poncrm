@@ -100,7 +100,7 @@
                     <td class="px-4 py-2 text-gray-400">{{ item.lineNumber }}</td>
                     <td class="px-4 py-2 font-medium text-gray-900 dark:text-gray-100">{{ item.productName }}</td>
                     <td class="px-4 py-2 text-gray-500 dark:text-gray-400">{{ item.sku }}</td>
-                    <td class="px-4 py-2 text-right tabular-nums">{{ item.systemQuantity }}</td>
+                    <td class="px-4 py-2 text-right tabular-nums">{{ item.systemQuantity }}<span class="unit-suffix">{{ item.productId | unit: 'stock' }}</span></td>
                     <td class="px-4 py-2 text-right">
                       @if (editable()) {
                         <input
@@ -113,7 +113,7 @@
                           (ngModelChange)="onEntryChange(item.id, $event)"
                         />
                       } @else {
-                        <span class="tabular-nums">{{ item.countedQuantity ?? '—' }}</span>
+                        <span class="tabular-nums">{{ item.countedQuantity ?? '—' }}<span class="unit-suffix">{{ item.productId | unit: 'stock' }}</span></span>
                       }
                     </td>
                     <td class="px-4 py-2 text-right tabular-nums">

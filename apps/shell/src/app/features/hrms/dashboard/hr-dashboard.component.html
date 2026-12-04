@@ -45,6 +45,9 @@
     }
   </div>
 
+  <app-workflow-panel module="HRMS" title="People today and this month" [numbered]="false" moduleLabel="HRMS" (loaded)="hasActivity.set($event.hasActivity)" />
+
+  @if (hasActivity()) {
   @switch (state()) {
     @case ('loading') {
       <div class="flex items-center justify-center gap-3 py-16">
@@ -63,16 +66,6 @@
     }
     @case ('ready') {
       @if (data(); as d) {
-        <!-- KPI strip — every card real data, every card a link to the screen that explains it. -->
-        <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
-          @for (kpi of kpiCards(); track kpi.label) {
-            <a class="kpi-card" [routerLink]="kpi.route" [queryParams]="kpi.queryParams">
-              <span class="kpi-value" [class.text-base]="kpi.isText">{{ kpi.value }}</span>
-              <span class="kpi-label">{{ kpi.label }}</span>
-            </a>
-          }
-        </div>
-
         <!-- A data-quality prompt, deliberately not dressed up as a KPI. -->
         @if (hasUnassigned()) {
           <div class="theme-card flex flex-wrap items-center gap-3 border-l-4 border-amber-500 bg-white p-4 dark:bg-gray-900">
@@ -665,5 +658,6 @@
         }
       }
     }
+  }
   }
 </div>

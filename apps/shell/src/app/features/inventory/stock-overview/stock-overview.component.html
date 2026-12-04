@@ -66,7 +66,7 @@
     </ng-template>
     <ng-template appDataTableCell="quantity" let-row>
       <div class="flex items-center gap-1.5">
-        <span class="font-medium" [class.text-amber-600]="isLow(row)">{{ row.quantity }}</span>
+        <span class="font-medium" [class.text-amber-600]="isLow(row)">{{ row.quantity }}<span class="unit-suffix">{{ row.productId | unit: 'stock' }}</span></span>
         @if (isLow(row)) {
           <mat-icon class="text-[16px] text-amber-600" aria-label="At or below reorder level">warning</mat-icon>
         }

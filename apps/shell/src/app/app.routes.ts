@@ -15,6 +15,11 @@ export const routes: Routes = [
     component: ShellComponent,
     canActivate: [authGuard],
     children: [
+      // Common landing screen for every tenant: only their modules, their to-dos.
+      {
+        path: 'home',
+        loadComponent: () => import('./features/home/home.component').then((m) => m.HomeComponent),
+      },
       {
         path: 'dashboard',
         component: DashboardComponent,

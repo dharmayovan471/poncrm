@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { UomSelectComponent } from '../../../shared/units/uom-select.component';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators, type FormGroup } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -21,7 +22,7 @@ type LoadState = 'loading' | 'ready' | 'error';
 
 @Component({
   selector: 'app-rfq-form',
-  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, AutoCapitalizeDirective],
+  imports: [UomSelectComponent, ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, AutoCapitalizeDirective],
   templateUrl: './rfq-form.component.html',
 })
 export class RfqFormComponent {
@@ -122,6 +123,7 @@ export class RfqFormComponent {
             this.items.push(
               this.fb.group({
                 productId: [line.productId, Validators.required],
+              uomId: [(line as { uomId?: string | null }).uomId ?? ''],
                 description: [line.description ?? ''],
                 requestedQuantity: [Number(line.requestedQuantity), Validators.required],
               }),
@@ -143,6 +145,7 @@ export class RfqFormComponent {
     this.items.push(
       this.fb.group({
         productId: ['', Validators.required],
+        uomId: [''],
         description: [''],
         requestedQuantity: [1, Validators.required],
       }),
@@ -161,6 +164,7 @@ export class RfqFormComponent {
       supplierIds: [...this.selectedSupplierIds()],
       items: (raw['items'] as Record<string, unknown>[]).map((item) => ({
         productId: item['productId'],
+        uomId: (item['uomId'] as string) || undefined,
         description: item['description'] || undefined,
         requestedQuantity: Number(item['requestedQuantity']),
       })),

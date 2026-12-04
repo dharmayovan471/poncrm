@@ -1,4 +1,6 @@
 import { Component, Injectable, computed, inject, signal } from '@angular/core';
+import { UnitPipe } from '../../../shared/units/unit.pipe';
+import { WorkflowPanelComponent } from '../../../shared/components/workflow-panel/workflow-panel.component';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
@@ -27,11 +29,13 @@ const DONUT_CIRCUMFERENCE = 2 * Math.PI * 40;
 
 @Component({
   selector: 'app-stock-dashboard',
-  imports: [RouterLink, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent],
+  imports: [UnitPipe, WorkflowPanelComponent, RouterLink, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent],
   templateUrl: './stock-dashboard.component.html',
   styleUrl: './stock-dashboard.component.scss',
 })
 export class StockDashboardComponent {
+  /** Until the module has any activity the panel shows a getting-started guide instead of empty charts. */
+  protected readonly hasActivity = signal(true);
   private readonly dashboardService = inject(StockDashboardService);
   private readonly warehouseService = inject(WarehouseService);
 

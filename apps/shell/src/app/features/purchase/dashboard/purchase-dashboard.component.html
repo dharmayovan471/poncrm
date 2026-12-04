@@ -4,7 +4,7 @@
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div>
       <h1 class="text-page-title">Purchase Dashboard</h1>
-      <p class="text-sm text-gray-500 dark:text-gray-400">Committed spend, supplier mix and receipt status.</p>
+      <p class="text-sm text-gray-500 dark:text-gray-400">What needs attention, where every order stands, and how much you spend.</p>
     </div>
     <div class="segmented">
       @for (option of ranges; track option.key) {
@@ -15,6 +15,9 @@
     </div>
   </div>
 
+  <app-workflow-panel module="PURCHASE" title="Purchase steps: start to end" [numbered]="true" moduleLabel="Purchase" (loaded)="hasActivity.set($event.hasActivity)" />
+
+  @if (hasActivity()) {
   @switch (state()) {
     @case ('loading') {
       <div class="flex items-center justify-center gap-3 py-16">
@@ -33,98 +36,6 @@
     }
     @case ('ready') {
       @if (data(); as d) {
-        <!-- Cards -->
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div class="theme-card stat-card bg-brand! p-4 text-on-brand">
-            <div class="flex items-center gap-3">
-              <span class="stat-icon bg-white/15 text-white"><mat-icon>payments</mat-icon></span>
-              <div class="flex flex-col">
-                <span class="text-xs font-medium uppercase tracking-wide text-white/70">Total Purchase</span>
-                <span class="text-2xl font-bold leading-tight">{{ compact(d.summary.totalPurchase) }}</span>
-                <span class="text-[11px] text-white/60">{{ d.summary.committedOrderCount }} committed order(s)</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="theme-card stat-card bg-white p-4 dark:bg-gray-900">
-            <div class="flex items-center gap-3">
-              <span class="stat-icon bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300"><mat-icon>calendar_month</mat-icon></span>
-              <div class="flex flex-col">
-                <span class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">This Month</span>
-                <span class="text-2xl font-bold leading-tight">{{ compact(d.summary.currentMonthPurchase) }}</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="theme-card stat-card bg-white p-4 dark:bg-gray-900">
-            <div class="flex items-center gap-3">
-              <span class="stat-icon bg-amber-100 text-amber-600 dark:bg-amber-900/40 dark:text-amber-300"><mat-icon>pending_actions</mat-icon></span>
-              <div class="flex flex-col">
-                <span class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Pending Approval</span>
-                <span class="text-2xl font-bold leading-tight">{{ d.summary.pendingApprovalOrders }}</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="theme-card stat-card bg-white p-4 dark:bg-gray-900">
-            <div class="flex items-center gap-3">
-              <span class="stat-icon bg-purple-100 text-purple-600 dark:bg-purple-900/40 dark:text-purple-300"><mat-icon>verified</mat-icon></span>
-              <div class="flex flex-col">
-                <span class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Approved Orders</span>
-                <span class="text-2xl font-bold leading-tight">{{ d.summary.approvedOrders }}</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="theme-card stat-card bg-white p-4 dark:bg-gray-900">
-            <div class="flex items-center gap-3">
-              <span class="stat-icon bg-orange-100 text-orange-600 dark:bg-orange-900/40 dark:text-orange-300"><mat-icon>local_shipping</mat-icon></span>
-              <div class="flex flex-col">
-                <span class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Awaiting Receipt</span>
-                <span class="text-2xl font-bold leading-tight">{{ d.summary.awaitingReceiptOrders }}</span>
-                <span class="text-[11px] text-gray-400">goods still owed</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="theme-card stat-card bg-white p-4 dark:bg-gray-900">
-            <div class="flex items-center gap-3">
-              <span class="stat-icon bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-300"><mat-icon>assignment_return</mat-icon></span>
-              <div class="flex flex-col">
-                <span class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Purchase Returns</span>
-                <span class="text-2xl font-bold leading-tight">{{ compact(d.summary.purchaseReturnValue) }}</span>
-                <span class="text-[11px] text-gray-400">{{ d.summary.purchaseReturnCount }} return(s)</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="theme-card stat-card bg-white p-4 dark:bg-gray-900">
-            <div class="flex items-center gap-3">
-              <span class="stat-icon bg-green-100 text-green-600 dark:bg-green-900/40 dark:text-green-300"><mat-icon>groups</mat-icon></span>
-              <div class="flex flex-col">
-                <span class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Active Suppliers</span>
-                <span class="text-2xl font-bold leading-tight">{{ d.summary.activeSuppliers }}</span>
-              </div>
-            </div>
-          </div>
-
-          <a class="theme-card stat-card bg-white p-4 dark:bg-gray-900" routerLink="/purchase/invoices">
-            <div class="flex items-center gap-3">
-              <span class="stat-icon bg-rose-100 text-rose-600 dark:bg-rose-900/40 dark:text-rose-300"><mat-icon>account_balance</mat-icon></span>
-              <div class="flex flex-col">
-                <span class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Outstanding to Suppliers</span>
-                <span class="text-2xl font-bold leading-tight">{{ compact(d.summary.supplierOutstanding) }}</span>
-                <span class="text-[11px] text-gray-400">
-                  {{ d.summary.outstandingInvoiceCount }} unpaid invoice(s)
-                  @if (d.summary.supplierOverdue > 0) {
-                    <span class="font-medium text-red-600 dark:text-red-400">&middot; {{ compact(d.summary.supplierOverdue) }} overdue</span>
-                  }
-                </span>
-              </div>
-            </div>
-          </a>
-        </div>
-
         <!-- Trend + supplier mix -->
         <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <div class="theme-card bg-white p-5 dark:bg-gray-900 lg:col-span-2">
@@ -296,7 +207,7 @@
                             <span class="text-xs text-gray-500 dark:text-gray-400">{{ row.sku }}</span>
                           </div>
                         </td>
-                        <td class="py-2.5 pr-3 text-right">{{ row.quantity }}</td>
+                        <td class="py-2.5 pr-3 text-right">{{ row.quantity }}<span class="unit-suffix">{{ row.productId | unit: 'purchase' }}</span></td>
                         <td class="py-2.5 text-right font-medium">{{ compact(row.value) }}</td>
                       </tr>
                     }
@@ -323,5 +234,6 @@
         </div>
       }
     }
+  }
   }
 </div>

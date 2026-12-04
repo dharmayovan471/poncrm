@@ -138,7 +138,7 @@
                           <span class="text-xs text-gray-500 dark:text-gray-400">{{ item.sku }}</span>
                         </div>
                       </td>
-                      <td class="py-2.5 pr-2 text-right">{{ item.quantity }}</td>
+                      <td class="py-2.5 pr-2 text-right">{{ item.quantity }}<span class="unit-suffix">{{ item.productId | unit: 'sales' : item.uomId }}</span></td>
                       <td class="py-2.5 pr-2 text-right">{{ item.unitRate }}</td>
                       <td class="py-2.5 pr-2 text-right">{{ item.taxAmount }}</td>
                       <td class="py-2.5 text-right font-medium">{{ item.lineTotal }}</td>
@@ -272,7 +272,7 @@
               <tr>
                 <td>{{ item.lineNumber }}</td>
                 <td>{{ item.productName }} ({{ item.sku }})</td>
-                <td class="num">{{ item.quantity }}</td>
+                <td class="num">{{ item.quantity }}<span class="unit-suffix">{{ item.productId | unit: 'sales' : item.uomId }}</span></td>
                 <td class="num">{{ item.unitRate }}</td>
                 <td class="num">{{ item.discountAmount }}</td>
                 <td class="num">{{ item.taxPercent }}</td>

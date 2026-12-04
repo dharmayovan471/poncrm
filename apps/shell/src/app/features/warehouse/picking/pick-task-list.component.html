@@ -54,7 +54,7 @@
                     <p class="font-medium text-gray-900 dark:text-gray-100">{{ task.productName }} <span class="text-xs text-gray-400">({{ task.sku }})</span></p>
                     <p class="text-xs text-gray-500 dark:text-gray-400">
                       {{ task.sourceDocType }} {{ task.sourceDocNumber }} · {{ task.warehouseName }} ·
-                      Requested {{ task.requestedQuantity }} · Picked {{ task.pickedQuantity }}
+                      Requested {{ task.requestedQuantity }}<span class="unit-suffix">{{ task.productId | unit: 'stock' }}</span> · Picked {{ task.pickedQuantity }}<span class="unit-suffix">{{ task.productId | unit: 'stock' }}</span>
                       @if (task.batchNumber) { · Batch {{ task.batchNumber }} }
                     </p>
                   </div>

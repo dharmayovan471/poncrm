@@ -181,6 +181,8 @@ export const accVoucherLines = pgTable(
     debit: numeric('debit', { precision: 16, scale: 2 }).default('0').notNull(),
     credit: numeric('credit', { precision: 16, scale: 2 }).default('0').notNull(),
     narration: varchar('narration', { length: 500 }),
+    /** Bank reconciliation: the date this entry appeared on the bank statement (bank ledgers only). */
+    bankDate: date('bank_date'),
   },
   (table) => [
     index('acc_voucher_lines_voucher_idx').on(table.voucherId),
@@ -254,4 +256,39 @@ export const accPostingIssues = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [uniqueIndex('acc_posting_issues_source_idx').on(table.tenantId, table.sourceType, table.sourceId)],
+);
+
+/**
+ * Bill-wise settlement: how much of a bill (a PURCHASE / SALES / EXPENSE /
+ * JOURNAL voucher on a party ledger) a payment, receipt, debit note, credit
+ * note or journal settles. Only counted while both vouchers are POSTED, so
+ * cancelling either side simply re-opens the bill. Whatever part of a party's
+ * balance no bill accounts for is shown as "on account / advance".
+ */
+export const accBillAllocations = pgTable(
+  'acc_bill_allocations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    /** The settling voucher (payment, receipt...). */
+    voucherId: uuid('voucher_id')
+      .notNull()
+      .references(() => accVouchers.id, { onDelete: 'cascade' }),
+    /** The bill being settled. */
+    billVoucherId: uuid('bill_voucher_id')
+      .notNull()
+      .references(() => accVouchers.id),
+    ledgerId: uuid('ledger_id')
+      .notNull()
+      .references(() => accLedgers.id),
+    amount: numeric('amount', { precision: 16, scale: 2 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('acc_bill_allocations_pair_idx').on(table.voucherId, table.billVoucherId),
+    index('acc_bill_allocations_bill_idx').on(table.tenantId, table.billVoucherId),
+    index('acc_bill_allocations_ledger_idx').on(table.tenantId, table.ledgerId),
+  ],
 );

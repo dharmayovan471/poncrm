@@ -8,6 +8,7 @@ import { ACC_VOUCHER_TYPE_LABELS } from '@pon/shared';
 
 import { extractApiError } from '../../../core/api/api-error.util';
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
+import { downloadCsv, num } from '../accounts-export';
 import { AccAmountPipe, DrCrPipe } from '../accounts.pipes';
 import type { AccLedger, LedgerStatement } from '../models/accounts.models';
 import { AccountsService, currentFinancialYear, todayIso } from '../services/accounts.service';
@@ -35,7 +36,7 @@ import { AccountsService, currentFinancialYear, todayIso } from '../services/acc
         <div><label class="form-label" for="lsFrom">From</label><input id="lsFrom" type="date" class="form-input form-input-sm" [(ngModel)]="from" /></div>
         <div><label class="form-label" for="lsTo">To</label><input id="lsTo" type="date" class="form-input form-input-sm" [(ngModel)]="to" /></div>
         <button type="button" class="btn-primary btn-sm" (click)="run()">Show</button>
-        @if (report()) { <button type="button" class="btn-secondary btn-sm" (click)="print()"><mat-icon>print</mat-icon> Print</button> }
+        @if (report()) { <button type="button" class="btn-secondary btn-sm" (click)="print()"><mat-icon>print</mat-icon> Print</button> <button type="button" class="btn-secondary btn-sm" (click)="exportCsv()"><mat-icon>download</mat-icon> Export</button> }
       </div>
 
       @if (loading()) {
@@ -137,6 +138,19 @@ export class LedgerStatementComponent {
         this.error.set(extractApiError(err).message);
       },
     });
+  }
+
+  protected exportCsv(): void {
+    const r = this.report();
+    if (!r) return;
+    const side = (v: string) => (Number(v) >= 0 ? 'Dr' : 'Cr');
+    downloadCsv(`ledger-${r.ledger.name}-${r.from}-to-${r.to}`.replace(/[^\w.-]+/g, '_'), [
+      [r.ledger.name, r.ledger.groupName],
+      ['Date', 'Voucher type', 'Voucher no.', 'Against', 'Narration', 'Reference', 'Debit', 'Credit', 'Balance', ''],
+      ['', '', '', 'Opening balance', '', '', '', '', Math.abs(num(r.opening)), side(r.opening)],
+      ...r.lines.map((l) => [l.voucherDate, l.voucherType, l.voucherNumber, l.against, l.narration, l.referenceNumber, num(l.debit) || null, num(l.credit) || null, Math.abs(num(l.balance)), side(l.balance)]),
+      ['', '', '', 'Closing balance', '', '', num(r.totalDebit), num(r.totalCredit), Math.abs(num(r.closing)), side(r.closing)],
+    ]);
   }
 
   protected print(): void {

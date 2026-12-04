@@ -62,6 +62,7 @@ export class PurchaseOrderListComponent {
     { key: 'expectedDeliveryDate', label: 'Expected' },
     { key: 'grandTotal', label: 'Total', sortable: true },
     { key: 'status', label: 'Status', sortable: true },
+    { key: 'print', label: '' },
   ];
 
   constructor() {
@@ -96,6 +97,12 @@ export class PurchaseOrderListComponent {
 
   protected onRowClick(row: PurchaseOrderListRow): void {
     void this.router.navigate(['/purchase/orders', row.id]);
+  }
+
+  /** Opens the order and starts printing as soon as the A4 copy is ready. */
+  protected printOrder(row: PurchaseOrderListRow, event: Event): void {
+    event.stopPropagation();
+    void this.router.navigate(['/purchase/orders', row.id], { queryParams: { print: 1 } });
   }
 
   protected createOrder(): void {

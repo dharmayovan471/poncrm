@@ -21,7 +21,7 @@
           [items]="[
             { label: 'Dashboard', route: '/dashboard' },
             { label: 'Purchase' },
-            { label: 'Goods Receipts', route: '/purchase/grns' },
+            { label: 'Material Inward (GRN)', route: '/purchase/grns' },
             { label: receipt.grnNumber },
           ]"
         />
@@ -101,10 +101,10 @@
                         <span class="text-xs text-gray-500 dark:text-gray-400">{{ item.sku }}</span>
                       </div>
                     </td>
-                    <td class="py-2.5 pr-2 text-right">{{ item.receivedQuantity }}</td>
-                    <td class="py-2.5 pr-2 text-right font-medium text-green-700 dark:text-green-400">{{ item.acceptedQuantity }}</td>
-                    <td class="py-2.5 pr-2 text-right">{{ item.rejectedQuantity }}</td>
-                    <td class="py-2.5 pr-2 text-right">{{ item.damagedQuantity }}</td>
+                    <td class="py-2.5 pr-2 text-right">{{ item.receivedQuantity }}<span class="unit-suffix">{{ item.productId | unit: 'purchase' }}</span></td>
+                    <td class="py-2.5 pr-2 text-right font-medium text-green-700 dark:text-green-400">{{ item.acceptedQuantity }}<span class="unit-suffix">{{ item.productId | unit: 'purchase' }}</span></td>
+                    <td class="py-2.5 pr-2 text-right">{{ item.rejectedQuantity }}<span class="unit-suffix">{{ item.productId | unit: 'purchase' }}</span></td>
+                    <td class="py-2.5 pr-2 text-right">{{ item.damagedQuantity }}<span class="unit-suffix">{{ item.productId | unit: 'purchase' }}</span></td>
                     <td class="py-2.5 pr-2">{{ item.batchNumber || '—' }}</td>
                     <td class="py-2.5 pr-2 text-right">{{ item.unitRate }}</td>
                     <td class="py-2.5 text-right font-medium">{{ item.lineValue }}</td>

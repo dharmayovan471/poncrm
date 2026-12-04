@@ -1,7 +1,8 @@
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
-import type { DayBookQuery, LedgerStatementQuery } from '@pon/shared';
-import { accGroups, accLedgers, accPostingIssues, accVoucherLines, accVouchers, db } from '../../db';
+import { ACC_MANUAL_VOUCHER_TYPES, type DayBookQuery, type LedgerStatementQuery } from '@pon/shared';
+import { accGroups, accLedgers, accPostingIssues, accVoucherLines, accVouchers, db, tenants, users } from '../../db';
 import { NotFoundError } from '@/lib/http';
+import { voucherAllocations } from './bill.service';
 import { round2 } from './posting.service';
 import { ensureAccountsSetup } from './setup.service';
 
@@ -168,7 +169,39 @@ export async function getVoucher(tenantId: string, id: string) {
     .innerJoin(accLedgers, eq(accLedgers.id, accVoucherLines.ledgerId))
     .where(eq(accVoucherLines.voucherId, id))
     .orderBy(asc(accVoucherLines.lineNumber));
-  return { ...voucher, lines };
+  const isManual = !voucher.sourceType && (ACC_MANUAL_VOUCHER_TYPES as readonly string[]).includes(voucher.voucherType);
+  return { ...voucher, isManual, lines, ...(await voucherAllocations(tenantId, id)) };
+}
+
+/** A voucher plus the company letterhead, for printing. */
+export async function voucherPrintData(tenantId: string, id: string) {
+  const voucher = await getVoucher(tenantId, id);
+  const [[company], [creator]] = await Promise.all([
+    db
+      .select({
+        companyName: tenants.companyName,
+        legalName: tenants.legalName,
+        email: tenants.email,
+        mobile: tenants.mobile,
+        addressLine1: tenants.addressLine1,
+        addressLine2: tenants.addressLine2,
+        city: tenants.city,
+        state: tenants.state,
+        postalCode: tenants.postalCode,
+        taxGstNumber: tenants.taxGstNumber,
+        logoUrl: tenants.logoUrl,
+      })
+      .from(tenants)
+      .where(eq(tenants.id, tenantId))
+      .limit(1),
+    db
+      .select({ firstName: users.firstName, lastName: users.lastName })
+      .from(accVouchers)
+      .innerJoin(users, eq(users.id, accVouchers.createdBy))
+      .where(eq(accVouchers.id, id))
+      .limit(1),
+  ]);
+  return { voucher, company: company ?? null, preparedBy: creator ? `${creator.firstName ?? ''} ${creator.lastName ?? ''}`.trim() : null };
 }
 
 // ----------------------------------------------------------- trial balance
@@ -330,6 +363,92 @@ async function notInvoicedWarnings(tenantId: string, to: string) {
           and not exists (select 1 from sales_invoices si where si.delivery_id = d.id and si.status <> 'CANCELLED' and si.deleted_at is null)) as deliveries,
       (select count(*)::int from acc_posting_issues i where i.tenant_id = ${tenantId} and i.resolved_at is null) as unposted`);
   return { grnsNotInvoiced: r?.grns ?? 0, deliveriesNotInvoiced: r?.deliveries ?? 0, unpostedDocuments: r?.unposted ?? 0 };
+}
+
+// ----------------------------------------------------------- balance sheet
+
+interface BsNode {
+  groupId: string;
+  name: string;
+  amount: number;
+  ledgers: Array<{ ledgerId: string; name: string; amount: number }>;
+  children: BsNode[];
+}
+
+/**
+ * Balance Sheet as of a date, Tally layout: Capital and Liabilities (with the
+ * Profit & Loss A/c since books start) on one side, Assets (with closing stock
+ * at weighted-average cost from inventory) on the other. A gap between the
+ * two sides is shown as "Difference in opening balances", never hidden.
+ */
+export async function balanceSheet(tenantId: string, asOf: string) {
+  const settings = await ensureAccountsSetup(tenantId);
+  const from = settings.booksStartDate < asOf ? settings.booksStartDate : asOf;
+  const [totals, groups, pl] = await Promise.all([
+    ledgerTotals(tenantId, from, asOf),
+    db.select({ id: accGroups.id, name: accGroups.name, parentId: accGroups.parentId, nature: accGroups.nature, sortOrder: accGroups.sortOrder })
+      .from(accGroups)
+      .where(eq(accGroups.tenantId, tenantId)),
+    profitAndLoss(tenantId, from, asOf),
+  ]);
+
+  const nodes = new Map<string, BsNode & { parentId: string | null; nature: string; sortOrder: number }>();
+  for (const g of groups) nodes.set(g.id, { groupId: g.id, name: g.name, amount: 0, ledgers: [], children: [], parentId: g.parentId, nature: g.nature, sortOrder: g.sortOrder });
+
+  for (const r of totals) {
+    if (r.nature === 'INCOME' || r.nature === 'EXPENSE') continue;
+    const closing = round2(num(r.opening) + num(r.debit) - num(r.credit));
+    if (closing === 0) continue;
+    // Assets read Dr-positive; capital and liabilities Cr-positive.
+    const amount = r.nature === 'ASSET' ? closing : -closing;
+    nodes.get(r.group_id)?.ledgers.push({ ledgerId: r.id, name: r.name, amount });
+  }
+
+  const roots: Array<BsNode & { nature: string; sortOrder: number }> = [];
+  for (const n of nodes.values()) {
+    if (n.parentId && nodes.has(n.parentId)) nodes.get(n.parentId)!.children.push(n);
+    else roots.push(n);
+  }
+  const total = (n: BsNode): number => {
+    n.amount = round2(n.ledgers.reduce((t, l) => t + l.amount, 0) + n.children.reduce((t, c) => t + total(c), 0));
+    return n.amount;
+  };
+  const prune = (n: BsNode): boolean => {
+    n.children = n.children.filter(prune);
+    return n.ledgers.length > 0 || n.children.length > 0;
+  };
+  const shape = (n: BsNode): unknown => ({
+    groupId: n.groupId,
+    name: n.name,
+    amount: money(n.amount),
+    ledgers: n.ledgers.sort((a, b) => a.name.localeCompare(b.name)).map((l) => ({ ...l, amount: money(l.amount) })),
+    children: n.children.map(shape),
+  });
+  roots.forEach(total);
+  const side = (natures: string[]) => roots.filter((r) => natures.includes(r.nature) && prune(r)).sort((a, b) => a.sortOrder - b.sortOrder);
+
+  const liabilities = side(['EQUITY', 'LIABILITY']);
+  const assets = side(['ASSET']);
+  const netProfit = num(pl.profitAndLoss.netProfit);
+  const closingStock = num(pl.trading.closingStock);
+  const totalLiabilities = round2(liabilities.reduce((t, n) => t + n.amount, 0) + netProfit);
+  const totalAssets = round2(assets.reduce((t, n) => t + n.amount, 0) + closingStock);
+  const difference = round2(totalAssets - totalLiabilities);
+
+  return {
+    asOf,
+    from,
+    liabilities: liabilities.map(shape),
+    assets: assets.map(shape),
+    netProfit: money(netProfit),
+    closingStock: money(closingStock),
+    openingStock: pl.trading.openingStock,
+    /** Positive: assets side is bigger, so the difference sits on the liabilities side. */
+    difference: money(difference),
+    totalLiabilities: money(totalLiabilities + Math.max(difference, 0)),
+    totalAssets: money(totalAssets + Math.max(-difference, 0)),
+    warnings: pl.warnings,
+  };
 }
 
 // ------------------------------------------------------------------- home

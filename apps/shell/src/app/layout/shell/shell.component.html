@@ -1,11 +1,11 @@
 <div class="flex h-screen flex-col">
   <header class="app-header">
-    <a routerLink="/crm/dashboard" class="flex items-center gap-2 pr-4 text-on-brand no-underline">
+    <a routerLink="/" class="flex items-center gap-2 pr-4 text-on-brand no-underline">
       <app-brand-logo [pixelSize]="28" />
       <!-- Wordmark yields to the module names when the bar gets tight; the
            logo alone still identifies the product. -->
       <span class="brand-wordmark text-lg font-semibold tracking-tight">
-        Sky<span class="font-normal opacity-90">Things</span>
+        Sky<span class="font-normal opacity-90">Thinks</span>
       </span>
     </a>
 
@@ -54,7 +54,7 @@
   <main class="isolate relative flex-1 overflow-auto bg-slate-50 p-6 dark:bg-slate-950">
     @if (navigating()) {
       <div class="route-loader">
-        <app-brand-loader [pixelSize]="56" message="Loading..." />
+        <app-brand-loader [pixelSize]="88" message="Loading..." [bar]="true" />
       </div>
     }
     <div class="page-enter">

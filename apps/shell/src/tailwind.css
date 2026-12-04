@@ -851,3 +851,20 @@ mat-icon.mat-icon svg {
 .page-btn-active:hover {
   background-color: var(--color-primary);
 }
+
+/* Unit beside a quantity ("250 Kg"): every purchase, sales and stock screen. */
+.unit-suffix {
+  margin-left: 0.25rem;
+  font-size: 0.75em;
+  font-weight: 500;
+  color: #6b7280;
+  white-space: nowrap;
+}
+.unit-suffix:empty {
+  display: none;
+}
+.unit-suffix-below {
+  display: block;
+  margin: 0.125rem 0 0;
+  font-size: 0.6875rem;
+}

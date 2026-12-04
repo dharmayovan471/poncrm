@@ -46,7 +46,7 @@
           <div class="flex items-center gap-2">
             <a class="btn-secondary" [routerLink]="['/purchase/grns', ret.grnId]">
               <mat-icon>inventory</mat-icon>
-              View Goods Receipt
+              View GRN
             </a>
             <a class="btn-secondary" [routerLink]="['/inventory/ledger']">
               <mat-icon>list_alt</mat-icon>
@@ -87,7 +87,7 @@
                         <span class="text-xs text-gray-500 dark:text-gray-400">{{ item.sku }}</span>
                       </div>
                     </td>
-                    <td class="py-2.5 pr-6 text-right font-medium text-red-700 dark:text-red-400">−{{ item.quantity }}</td>
+                    <td class="py-2.5 pr-6 text-right font-medium text-red-700 dark:text-red-400">−{{ item.quantity }}<span class="unit-suffix">{{ item.productId | unit: 'purchase' }}</span></td>
                     <td class="py-2.5 pr-2">{{ item.batchNumber || '—' }}</td>
                     <td class="py-2.5 pr-2 text-xs">{{ item.reason ? item.reason.replace('_', ' ') : '—' }}</td>
                     <td class="py-2.5 pr-2 text-right">{{ item.unitRate }}</td>

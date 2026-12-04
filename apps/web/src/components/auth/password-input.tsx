@@ -26,7 +26,7 @@ export function PasswordInput({ label, value, onChange, error, autoComplete = 'c
           value={value}
           onChange={(e) => onChange(e.target.value)}
           autoComplete={autoComplete}
-          className="w-full rounded-theme border border-slate-300 px-3 py-2 pr-16 text-sm focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+          className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 pr-16 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
         />
         <button
           type="button"

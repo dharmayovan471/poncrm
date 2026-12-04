@@ -155,7 +155,7 @@
                           <span class="text-xs text-gray-500 dark:text-gray-400">{{ row.sku }}</span>
                         </div>
                       </td>
-                      <td class="py-3 pr-4 text-right text-gray-600 dark:text-gray-300">{{ row.quantity }}</td>
+                      <td class="py-3 pr-4 text-right text-gray-600 dark:text-gray-300">{{ row.quantity }}<span class="unit-suffix">{{ row.productId | unit: 'purchase' }}</span></td>
 
                       @for (quotation of data.quotations; track quotation.id) {
                         <td

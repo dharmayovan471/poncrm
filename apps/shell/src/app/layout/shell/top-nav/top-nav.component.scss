@@ -28,7 +28,7 @@
    chrome around the nav instead (see shell.component.scss, which drops the
    brand wordmark and the account name), and from the pills' own padding
    here. */
-@media (min-width: 1024px) and (max-width: 1180px) {
+@media (min-width: 1024px) and (max-width: 1440px) {
   .nav-pill {
     padding: 0.5rem 0.45rem;
     font-size: 0.8125rem;
@@ -556,4 +556,11 @@
 
 .drawer-child-overview {
   font-weight: 600;
+}
+
+/* Numbered flow steps (1, 2, 3...) read as a sequence from start to end. */
+.mega-link-step {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }

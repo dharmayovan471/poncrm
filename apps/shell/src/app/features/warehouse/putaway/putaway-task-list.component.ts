@@ -1,4 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
+import { UnitPipe } from '../../../shared/units/unit.pipe';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -17,7 +18,7 @@ type LoadState = 'loading' | 'ready' | 'error';
 
 @Component({
   selector: 'app-putaway-task-list',
-  imports: [FormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, AutoCapitalizeDirective],
+  imports: [UnitPipe, FormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, AutoCapitalizeDirective],
   templateUrl: './putaway-task-list.component.html',
 })
 export class PutawayTaskListComponent {

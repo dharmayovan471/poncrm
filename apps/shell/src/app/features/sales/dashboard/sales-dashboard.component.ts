@@ -1,4 +1,5 @@
 import { DatePipe } from '@angular/common';
+import { WorkflowPanelComponent } from '../../../shared/components/workflow-panel/workflow-panel.component';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -28,11 +29,13 @@ const DONUT_CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS;
 
 @Component({
   selector: 'app-sales-dashboard',
-  imports: [DatePipe, FormsModule, RouterLink, MatIconModule, MatProgressSpinnerModule, StatusChipComponent, BreadcrumbComponent,],
+  imports: [WorkflowPanelComponent, DatePipe, FormsModule, RouterLink, MatIconModule, MatProgressSpinnerModule, StatusChipComponent, BreadcrumbComponent,],
   templateUrl: './sales-dashboard.component.html',
   styleUrl: './sales-dashboard.component.scss',
 })
 export class SalesDashboardComponent {
+  /** Until the module has any activity the panel shows a getting-started guide instead of empty charts. */
+  protected readonly hasActivity = signal(true);
   private readonly dashboardService = inject(SalesDashboardService);
   private readonly warehouseService = inject(WarehouseService);
   private readonly customerService = inject(CustomerService);

@@ -89,6 +89,7 @@ const purchaseRegister: ReportSpec = {
     { key: 'poNumber', label: 'PO Number' },
     { key: 'grnNumber', label: 'GRN Number' },
     { key: 'productName', label: 'Product' },
+    { key: 'uom', label: 'Unit' },
     { key: 'quantity', label: 'Qty', type: 'number', total: true },
     { key: 'unitRate', label: 'Rate', type: 'money' },
     { key: 'grossAmount', label: 'Gross', type: 'money', total: true },
@@ -116,6 +117,7 @@ const purchaseRegister: ReportSpec = {
         poNumber: purchaseOrders.poNumber,
         grnNumber: goodsReceiptNotes.grnNumber,
         productName: products.productName,
+        uom: sql<string>`(select u.code from uoms u where u.id = coalesce(${products.purchaseUomId}, ${products.uomId}))`,
         quantity: purchaseInvoiceItems.quantity,
         unitRate: purchaseInvoiceItems.unitRate,
         // Rounded here: numeric * numeric keeps both scales, so an unrounded
@@ -270,6 +272,7 @@ const pendingPurchaseOrders: ReportSpec = {
     { key: 'poNumber', label: 'PO Number' },
     { key: 'supplierName', label: 'Supplier' },
     { key: 'productName', label: 'Product' },
+    { key: 'uom', label: 'Unit' },
     { key: 'orderedQuantity', label: 'Ordered', type: 'number', total: true },
     { key: 'receivedQuantity', label: 'Received', type: 'number', total: true },
     { key: 'pendingQuantity', label: 'Pending', type: 'number', total: true },
@@ -293,6 +296,7 @@ const pendingPurchaseOrders: ReportSpec = {
         poNumber: purchaseOrders.poNumber,
         supplierName: suppliers.supplierName,
         productName: products.productName,
+        uom: sql<string>`(select u.code from uoms u where u.id = coalesce(${products.purchaseUomId}, ${products.uomId}))`,
         orderedQuantity: purchaseOrderItems.quantity,
         receivedQuantity: purchaseOrderItems.receivedQuantity,
         pendingQuantity: sql<string>`${purchaseOrderItems.quantity} - ${purchaseOrderItems.receivedQuantity}`,
@@ -406,6 +410,7 @@ const productPurchase: ReportSpec = {
   filters: ['dateFrom', 'dateTo', 'productId', 'productCategoryId', 'supplierId'],
   columns: [
     { key: 'productName', label: 'Product' },
+    { key: 'uom', label: 'Unit' },
     { key: 'sku', label: 'SKU' },
     { key: 'categoryName', label: 'Category' },
     { key: 'quantity', label: 'Quantity', type: 'number', total: true },
@@ -423,6 +428,7 @@ const productPurchase: ReportSpec = {
     const rows = await db
       .select({
         productName: products.productName,
+        uom: sql<string>`(select u.code from uoms u where u.id = coalesce(${products.purchaseUomId}, ${products.uomId}))`,
         sku: products.sku,
         categoryName: sql<string>`coalesce(${productCategories.name}, 'Uncategorised')`,
         quantity: sql<string>`coalesce(sum(${purchaseOrderItems.quantity}), 0)`,
@@ -437,7 +443,7 @@ const productPurchase: ReportSpec = {
       .innerJoin(products, eq(products.id, purchaseOrderItems.productId))
       .leftJoin(productCategories, eq(productCategories.id, products.productCategoryId))
       .where(and(...c))
-      .groupBy(purchaseOrderItems.productId, products.productName, products.sku, productCategories.name)
+      .groupBy(purchaseOrderItems.productId, products.productName, products.sku, productCategories.name, products.uomId, products.purchaseUomId)
       .orderBy(desc(sql`sum(${purchaseOrderItems.lineTotal})`));
 
     return { rows: paged(rows, q), totals: sumColumns(rows, ['quantity', 'totalValue']), total: rows.length };
@@ -516,6 +522,7 @@ const grnReport: ReportSpec = {
     { key: 'supplierName', label: 'Supplier' },
     { key: 'warehouseName', label: 'Warehouse' },
     { key: 'productName', label: 'Product' },
+    { key: 'uom', label: 'Unit' },
     { key: 'receivedQuantity', label: 'Received', type: 'number', total: true },
     { key: 'acceptedQuantity', label: 'Accepted', type: 'number', total: true },
     { key: 'rejectedQuantity', label: 'Rejected', type: 'number', total: true },
@@ -540,6 +547,7 @@ const grnReport: ReportSpec = {
         supplierName: suppliers.supplierName,
         warehouseName: warehouses.name,
         productName: products.productName,
+        uom: sql<string>`(select u.code from uoms u where u.id = coalesce(${products.purchaseUomId}, ${products.uomId}))`,
         receivedQuantity: grnItems.receivedQuantity,
         acceptedQuantity: grnItems.acceptedQuantity,
         rejectedQuantity: grnItems.rejectedQuantity,
@@ -578,6 +586,7 @@ const purchaseReturnReport: ReportSpec = {
     { key: 'supplierName', label: 'Supplier' },
     { key: 'grnNumber', label: 'Against GRN' },
     { key: 'productName', label: 'Product' },
+    { key: 'uom', label: 'Unit' },
     { key: 'quantity', label: 'Quantity', type: 'number', total: true },
     { key: 'unitRate', label: 'Rate', type: 'money' },
     { key: 'lineValue', label: 'Amount', type: 'money', total: true },
@@ -597,6 +606,7 @@ const purchaseReturnReport: ReportSpec = {
         supplierName: suppliers.supplierName,
         grnNumber: goodsReceiptNotes.grnNumber,
         productName: products.productName,
+        uom: sql<string>`(select u.code from uoms u where u.id = coalesce(${products.purchaseUomId}, ${products.uomId}))`,
         quantity: purchaseReturnItems.quantity,
         unitRate: purchaseReturnItems.unitRate,
         lineValue: purchaseReturnItems.lineValue,
@@ -681,6 +691,7 @@ const stockSummary: ReportSpec = {
   filters: ['warehouseId', 'productCategoryId', 'search'],
   columns: [
     { key: 'productName', label: 'Product' },
+    { key: 'uom', label: 'Unit' },
     { key: 'sku', label: 'SKU' },
     { key: 'categoryName', label: 'Category' },
     { key: 'warehouseName', label: 'Warehouse' },
@@ -699,6 +710,7 @@ const stockSummary: ReportSpec = {
     const rows = await db
       .select({
         productName: products.productName,
+        uom: sql<string>`(select u.code from uoms u where u.id = ${products.uomId})`,
         sku: products.sku,
         categoryName: sql<string>`coalesce(${productCategories.name}, 'Uncategorised')`,
         warehouseName: warehouses.name,
@@ -736,6 +748,7 @@ const stockLedgerReport: ReportSpec = {
     { key: 'referenceNumber', label: 'Transaction No' },
     { key: 'txnType', label: 'Type', type: 'badge' },
     { key: 'productName', label: 'Product' },
+    { key: 'uom', label: 'Unit' },
     { key: 'sku', label: 'SKU' },
     { key: 'warehouseName', label: 'Warehouse' },
     { key: 'batchNumber', label: 'Batch' },
@@ -759,6 +772,7 @@ const stockLedgerReport: ReportSpec = {
         referenceNumber: stockLedger.referenceNumber,
         txnType: stockLedger.txnType,
         productName: products.productName,
+        uom: sql<string>`(select u.code from uoms u where u.id = ${products.uomId})`,
         sku: products.sku,
         warehouseName: warehouses.name,
         batchNumber: stockLedger.batchNumber,
@@ -797,6 +811,7 @@ function stockLevelReport(
     filters: ['warehouseId', 'productCategoryId', 'search'],
     columns: [
       { key: 'productName', label: 'Product' },
+      { key: 'uom', label: 'Unit' },
       { key: 'sku', label: 'SKU' },
       { key: 'warehouseName', label: 'Warehouse' },
       { key: 'quantity', label: 'Current Stock', type: 'number', total: true },
@@ -814,6 +829,7 @@ function stockLevelReport(
       const rows = await db
         .select({
           productName: products.productName,
+          uom: sql<string>`(select u.code from uoms u where u.id = ${products.uomId})`,
           sku: products.sku,
           warehouseName: warehouses.name,
           quantity: stockBalances.quantity,
@@ -868,6 +884,7 @@ function movementAgeReport(id: string, name: string, description: string, defaul
     filters: ['warehouseId', 'productCategoryId'],
     columns: [
       { key: 'productName', label: 'Product' },
+      { key: 'uom', label: 'Unit' },
       { key: 'sku', label: 'SKU' },
       { key: 'warehouseName', label: 'Warehouse' },
       { key: 'quantity', label: 'Quantity', type: 'number', total: true },
@@ -889,6 +906,7 @@ function movementAgeReport(id: string, name: string, description: string, defaul
       const rows = await db
         .select({
           productName: products.productName,
+          uom: sql<string>`(select u.code from uoms u where u.id = ${products.uomId})`,
           sku: products.sku,
           warehouseName: warehouses.name,
           quantity: stockBalances.quantity,
@@ -975,6 +993,7 @@ const adjustmentReport: ReportSpec = {
     { key: 'adjustmentDate', label: 'Date', type: 'date' },
     { key: 'warehouseName', label: 'Warehouse' },
     { key: 'productName', label: 'Product' },
+    { key: 'uom', label: 'Unit' },
     { key: 'systemQuantity', label: 'System Qty', type: 'number' },
     { key: 'physicalQuantity', label: 'Physical Qty', type: 'number' },
     { key: 'adjustmentQuantity', label: 'Variance', type: 'number', total: true },
@@ -996,6 +1015,7 @@ const adjustmentReport: ReportSpec = {
         adjustmentDate: stockAdjustments.adjustmentDate,
         warehouseName: warehouses.name,
         productName: products.productName,
+        uom: sql<string>`(select u.code from uoms u where u.id = ${products.uomId})`,
         systemQuantity: stockAdjustmentItems.systemQuantity,
         physicalQuantity: stockAdjustmentItems.physicalQuantity,
         adjustmentQuantity: stockAdjustmentItems.adjustmentQuantity,
@@ -1028,6 +1048,7 @@ const transferReport: ReportSpec = {
     { key: 'sourceWarehouseName', label: 'Source' },
     { key: 'destinationWarehouseName', label: 'Destination' },
     { key: 'productName', label: 'Product' },
+    { key: 'uom', label: 'Unit' },
     { key: 'quantity', label: 'Quantity', type: 'number', total: true },
     { key: 'dispatchedQuantity', label: 'Dispatched', type: 'number', total: true },
     { key: 'receivedQuantity', label: 'Received', type: 'number', total: true },
@@ -1047,6 +1068,7 @@ const transferReport: ReportSpec = {
         sourceWarehouseId: stockTransfers.sourceWarehouseId,
         destinationWarehouseId: stockTransfers.destinationWarehouseId,
         productName: products.productName,
+        uom: sql<string>`(select u.code from uoms u where u.id = ${products.uomId})`,
         quantity: stockTransferItems.quantity,
         dispatchedQuantity: stockTransferItems.dispatchedQuantity,
         receivedQuantity: stockTransferItems.receivedQuantity,
@@ -1174,6 +1196,7 @@ const batchStock: ReportSpec = {
   columns: [
     { key: 'batchNumber', label: 'Batch Number' },
     { key: 'productName', label: 'Product' },
+    { key: 'uom', label: 'Unit' },
     { key: 'sku', label: 'SKU' },
     { key: 'supplierName', label: 'Supplier' },
     { key: 'grnNumber', label: 'GRN' },
@@ -1194,6 +1217,7 @@ const batchStock: ReportSpec = {
       .select({
         batchNumber: batches.batchNumber,
         productName: products.productName,
+        uom: sql<string>`(select u.code from uoms u where u.id = ${products.uomId})`,
         sku: products.sku,
         supplierName: suppliers.supplierName,
         grnNumber: goodsReceiptNotes.grnNumber,
@@ -1233,6 +1257,7 @@ function expiryReport(id: string, name: string, description: string, expired: bo
     columns: [
       { key: 'batchNumber', label: 'Batch' },
       { key: 'productName', label: 'Product' },
+      { key: 'uom', label: 'Unit' },
       { key: 'sku', label: 'SKU' },
       { key: 'warehouseName', label: 'Warehouse' },
       { key: 'manufacturingDate', label: 'Mfg Date', type: 'date' },
@@ -1259,6 +1284,7 @@ function expiryReport(id: string, name: string, description: string, expired: bo
         .select({
           batchNumber: batches.batchNumber,
           productName: products.productName,
+          uom: sql<string>`(select u.code from uoms u where u.id = ${products.uomId})`,
           sku: products.sku,
           warehouseName: warehouses.name,
           manufacturingDate: batches.manufacturingDate,
@@ -1306,6 +1332,7 @@ const serialStock: ReportSpec = {
   columns: [
     { key: 'serialNumber', label: 'Serial Number' },
     { key: 'productName', label: 'Product' },
+    { key: 'uom', label: 'Unit' },
     { key: 'sku', label: 'SKU' },
     { key: 'batchNumber', label: 'Batch' },
     { key: 'supplierName', label: 'Supplier' },
@@ -1326,6 +1353,7 @@ const serialStock: ReportSpec = {
       .select({
         serialNumber: serialNumbers.serialNumber,
         productName: products.productName,
+        uom: sql<string>`(select u.code from uoms u where u.id = ${products.uomId})`,
         sku: products.sku,
         batchNumber: batches.batchNumber,
         supplierName: suppliers.supplierName,
@@ -1360,6 +1388,7 @@ const physicalCountVariance: ReportSpec = {
     { key: 'countDate', label: 'Date', type: 'date' },
     { key: 'warehouseName', label: 'Warehouse' },
     { key: 'productName', label: 'Product' },
+    { key: 'uom', label: 'Unit' },
     { key: 'sku', label: 'SKU' },
     { key: 'systemQuantity', label: 'System Qty', type: 'number', total: true },
     { key: 'countedQuantity', label: 'Counted Qty', type: 'number', total: true },
@@ -1381,6 +1410,7 @@ const physicalCountVariance: ReportSpec = {
         countDate: stockCounts.countDate,
         warehouseName: warehouses.name,
         productName: products.productName,
+        uom: sql<string>`(select u.code from uoms u where u.id = ${products.uomId})`,
         sku: products.sku,
         systemQuantity: stockCountItems.systemQuantity,
         countedQuantity: stockCountItems.countedQuantity,

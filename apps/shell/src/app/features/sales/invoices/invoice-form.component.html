@@ -87,6 +87,7 @@
               <thead>
                 <tr class="border-b border-gray-100 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:text-gray-400">
                   <th class="pb-2 pr-2 font-medium">Product</th>
+                  <th class="w-20 pb-2 pr-2 font-medium">UOM</th>
                   <th class="w-24 pb-2 pr-2 font-medium">Qty</th>
                   <th class="w-28 pb-2 pr-2 font-medium">Rate</th>
                   <th class="w-20 pb-2 pr-2 font-medium">Disc %</th>
@@ -97,6 +98,7 @@
                 @for (line of items.controls; track $index; let i = $index) {
                   <tr [formGroupName]="i" class="border-b border-gray-50 dark:border-gray-800/60">
                     <td class="py-2 pr-2 font-medium text-gray-900 dark:text-gray-100">{{ productName(i) }}</td>
+                    <td class="py-2 pr-2 text-sm font-medium text-gray-700 dark:text-gray-300">{{ (line.value.productId | unit: 'sales') || '—' }}</td>
                     <td class="py-2 pr-2">
                       <input type="number" min="0.0001" step="0.0001" class="form-input form-input-sm" aria-label="Quantity" formControlName="quantity" (input)="onLineChanged()" />
                     </td>

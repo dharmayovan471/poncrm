@@ -6,6 +6,7 @@ import type {
   CreateAccGroupInput,
   CreateAccLedgerBody,
   CreateExpenseBody,
+  CreateVoucherBody,
   ExpenseListQuery,
   PayExpenseBody,
   SaveOpeningBalancesInput,
@@ -20,14 +21,21 @@ import type {
   AccLedger,
   AccSettings,
   AccSummary,
+  BalanceSheet,
+  BankReco,
+  GstSummary,
   DayBook,
   ExpenseList,
   LedgerStatement,
+  OpenBill,
+  Outstanding,
   OpeningBalances,
   PostingIssue,
   ProfitLoss,
+  TdsReport,
   TrialBalance,
   VoucherDetail,
+  VoucherPrintData,
 } from '../models/accounts.models';
 
 @Injectable({ providedIn: 'root' })
@@ -95,6 +103,36 @@ export class AccountsService {
   }
   voucher(id: string): Observable<ApiResponse<VoucherDetail>> {
     return this.api.get<VoucherDetail>(`/accounts/vouchers/${id}`);
+  }
+  createVoucher(body: CreateVoucherBody): Observable<ApiResponse<VoucherDetail>> {
+    return this.api.post<VoucherDetail>('/accounts/vouchers', body);
+  }
+  voucherPrint(id: string): Observable<ApiResponse<VoucherPrintData>> {
+    return this.api.get<VoucherPrintData>(`/accounts/vouchers/${id}/print`);
+  }
+  cancelVoucher(id: string, reason: string): Observable<ApiResponse<VoucherDetail>> {
+    return this.api.post<VoucherDetail>(`/accounts/vouchers/${id}/cancel`, { reason });
+  }
+  bills(query: { ledgerId: string; asOf?: string; includeSettled?: boolean }): Observable<ApiResponse<OpenBill[]>> {
+    return this.api.get<OpenBill[]>('/accounts/bills', query as ApiQueryParams);
+  }
+  outstanding(query: { side: 'PAYABLE' | 'RECEIVABLE'; asOf: string }): Observable<ApiResponse<Outstanding>> {
+    return this.api.get<Outstanding>('/accounts/reports/outstanding', query);
+  }
+  balanceSheet(asOf: string): Observable<ApiResponse<BalanceSheet>> {
+    return this.api.get<BalanceSheet>('/accounts/reports/balance-sheet', { asOf });
+  }
+  gstSummary(query: { from: string; to: string }): Observable<ApiResponse<GstSummary>> {
+    return this.api.get<GstSummary>('/accounts/reports/gst', query);
+  }
+  tdsReport(query: { from: string; to: string; side: 'PAYABLE' | 'RECEIVABLE' }): Observable<ApiResponse<TdsReport>> {
+    return this.api.get<TdsReport>('/accounts/reports/tds', query);
+  }
+  bankReco(query: { ledgerId: string; asOf: string; showCleared?: boolean }): Observable<ApiResponse<BankReco>> {
+    return this.api.get<BankReco>('/accounts/bank-reco', query as ApiQueryParams);
+  }
+  saveBankReco(rows: Array<{ lineId: string; bankDate: string | null }>): Observable<ApiResponse<{ updated: number; cleared: number }>> {
+    return this.api.put<{ updated: number; cleared: number }>('/accounts/bank-reco', { rows });
   }
   ledgerStatement(query: { ledgerId: string; from: string; to: string }): Observable<ApiResponse<LedgerStatement>> {
     return this.api.get<LedgerStatement>('/accounts/reports/ledger', query);

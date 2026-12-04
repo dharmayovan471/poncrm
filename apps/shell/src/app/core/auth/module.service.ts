@@ -42,8 +42,8 @@ export class ModuleService {
     return modules.some((m) => enabled.has(m));
   }
 
-  /** The first screen of the first enabled module: the tenant's home page. */
+  /** Every tenant lands on the common Home screen, which shows only their own modules. */
   landingRoute(): string {
-    return MODULE_LANDING.find((entry) => this.has(entry.module))?.route ?? '/no-access';
+    return MODULE_LANDING.some((entry) => this.has(entry.module)) ? '/home' : '/no-access';
   }
 }

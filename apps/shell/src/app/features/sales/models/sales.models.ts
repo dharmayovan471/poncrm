@@ -1031,3 +1031,65 @@ export interface TermsSet {
   createdAt: string;
   updatedAt: string;
 }
+
+/* ---------------------------------------------------------- delivery plan */
+
+export interface DeliveryPlanItem {
+  id: string;
+  lineNumber: number;
+  productId: string;
+  productName: string;
+  sku: string | null;
+  uom: string | null;
+  quantity: string;
+  dispatchedQuantity: string;
+  plannedQuantity: number;
+  unplannedQuantity: number;
+}
+
+export interface DeliveryPlanLot {
+  id: string;
+  saleOrderItemId: string;
+  scheduleDate: string;
+  quantity: number;
+  deliveryAddress: string | null;
+  remarks: string | null;
+  deliveredQuantity: number;
+  pendingQuantity: number;
+  status: 'PENDING' | 'PARTIAL' | 'DELIVERED';
+}
+
+export interface DeliveryPlan {
+  order: { id: string; orderNumber: string; status: string; shippingAddress: string | null; expectedDeliveryDate: string | null };
+  items: DeliveryPlanItem[];
+  lots: DeliveryPlanLot[];
+}
+
+export interface DeliveryPlanBoardRow {
+  scheduleId: string | null;
+  planned: boolean;
+  saleOrderId: string;
+  saleOrderItemId: string;
+  orderNumber: string;
+  customerId: string;
+  customerName: string;
+  productId: string;
+  productName: string;
+  sku: string | null;
+  uom: string | null;
+  warehouseId: string;
+  warehouseName: string | null;
+  inStock: number;
+  dueDate: string;
+  pendingQuantity: number;
+  deliveredQuantity: number;
+  lotQuantity: number;
+  address: string | null;
+  remarks: string | null;
+}
+
+export interface DeliveryPlanBoard {
+  today: string;
+  rows: DeliveryPlanBoardRow[];
+  summary: { overdue: number; today: number; thisWeek: number; later: number; unplanned: number; shortOfStock: number };
+}

@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { UomSelectComponent } from '../../../shared/units/uom-select.component';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators, type FormGroup } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -35,7 +36,7 @@ const round = (value: number) => Math.round(value * 100) / 100;
 
 @Component({
   selector: 'app-purchase-order-form',
-  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, AutoCapitalizeDirective],
+  imports: [UomSelectComponent, ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, AutoCapitalizeDirective],
   templateUrl: './purchase-order-form.component.html',
 })
 export class PurchaseOrderFormComponent {
@@ -202,6 +203,7 @@ export class PurchaseOrderFormComponent {
           this.items.push(
             this.fb.group({
               productId: [item.productId, Validators.required],
+              uomId: [(item as { uomId?: string | null }).uomId ?? ''],
               description: [item.description ?? ''],
               quantity: [Number(item.quantity), Validators.required],
               unitRate: [Number(item.unitRate), Validators.required],
@@ -248,6 +250,7 @@ export class PurchaseOrderFormComponent {
     this.items.push(
       this.fb.group({
         productId: ['', Validators.required],
+        uomId: [''],
         description: [''],
         quantity: [1, Validators.required],
         unitRate: [0, Validators.required],
@@ -285,6 +288,7 @@ export class PurchaseOrderFormComponent {
       otherCharges: Number(raw['otherCharges']) || 0,
       items: (raw['items'] as Record<string, unknown>[]).map((item) => ({
         productId: item['productId'],
+        uomId: (item['uomId'] as string) || undefined,
         description: item['description'] || undefined,
         quantity: Number(item['quantity']),
         unitRate: Number(item['unitRate']),

@@ -19,6 +19,9 @@
     </select>
   </div>
 
+  <app-workflow-panel module="INVENTORY" title="Stock at a glance" [numbered]="false" moduleLabel="Stock" (loaded)="hasActivity.set($event.hasActivity)" />
+
+  @if (hasActivity()) {
   @switch (state()) {
     @case ('loading') {
       <div class="flex items-center justify-center gap-3 py-16">
@@ -37,99 +40,6 @@
     }
     @case ('ready') {
       @if (data(); as d) {
-        <!-- Cards -->
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div class="theme-card stat-card bg-brand! p-4 text-on-brand">
-            <div class="flex items-center gap-3">
-              <span class="stat-icon bg-white/15 text-white"><mat-icon>account_balance_wallet</mat-icon></span>
-              <div class="flex flex-col">
-                <span class="text-xs font-medium uppercase tracking-wide text-white/70">Total Stock Value</span>
-                <span class="text-2xl font-bold leading-tight">{{ compact(d.summary.totalStockValue) }}</span>
-                <span class="text-[11px] text-white/60">at weighted-average cost</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="theme-card stat-card bg-white p-4 dark:bg-gray-900">
-            <div class="flex items-center gap-3">
-              <span class="stat-icon bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300"><mat-icon>inventory_2</mat-icon></span>
-              <div class="flex flex-col">
-                <span class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Quantity On Hand</span>
-                <span class="text-2xl font-bold leading-tight">{{ compact(d.summary.totalQuantityOnHand) }}</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="theme-card stat-card bg-white p-4 dark:bg-gray-900">
-            <div class="flex items-center gap-3">
-              <span class="stat-icon bg-purple-100 text-purple-600 dark:bg-purple-900/40 dark:text-purple-300"><mat-icon>category</mat-icon></span>
-              <div class="flex flex-col">
-                <span class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Active Products</span>
-                <span class="text-2xl font-bold leading-tight">{{ d.summary.activeProducts }}</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="theme-card stat-card bg-white p-4 dark:bg-gray-900">
-            <div class="flex items-center gap-3">
-              <span class="stat-icon bg-green-100 text-green-600 dark:bg-green-900/40 dark:text-green-300"><mat-icon>warehouse</mat-icon></span>
-              <div class="flex flex-col">
-                <span class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Warehouses</span>
-                <span class="text-2xl font-bold leading-tight">{{ d.summary.warehouseCount }}</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="theme-card stat-card bg-white p-4 dark:bg-gray-900">
-            <div class="flex items-center gap-3">
-              <span class="stat-icon bg-amber-100 text-amber-600 dark:bg-amber-900/40 dark:text-amber-300"><mat-icon>warning</mat-icon></span>
-              <div class="flex flex-col">
-                <span class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">At / Below Reorder</span>
-                <span class="text-2xl font-bold leading-tight">{{ d.summary.lowStockCount }}</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="theme-card stat-card bg-white p-4 dark:bg-gray-900">
-            <div class="flex items-center gap-3">
-              <span class="stat-icon bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-300"><mat-icon>remove_shopping_cart</mat-icon></span>
-              <div class="flex flex-col">
-                <span class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Out Of Stock</span>
-                <span class="text-2xl font-bold leading-tight">{{ d.summary.outOfStockCount }}</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Data-integrity check, not a business metric: this must always be zero. -->
-          <div
-            class="theme-card stat-card bg-white p-4 dark:bg-gray-900"
-            [class.border-l-4]="d.summary.negativeStockCount > 0"
-            [class.border-red-500]="d.summary.negativeStockCount > 0"
-          >
-            <div class="flex items-center gap-3">
-              <span
-                class="stat-icon"
-                [class]="d.summary.negativeStockCount > 0 ? 'bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-300' : 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400'"
-              >
-                <mat-icon>{{ d.summary.negativeStockCount > 0 ? 'error' : 'verified_user' }}</mat-icon>
-              </span>
-              <div class="flex flex-col">
-                <span class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Negative Balances</span>
-                <span class="text-2xl font-bold leading-tight">{{ d.summary.negativeStockCount }}</span>
-                <span class="text-[11px] text-gray-400">integrity check — expected 0</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="theme-card flex flex-col justify-center bg-white p-4 dark:bg-gray-900">
-            <span class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Reserved &amp; expiring</span>
-            <span class="mt-1 text-sm text-gray-400">Not available</span>
-            <span class="mt-1 text-[11px] leading-snug text-gray-400">
-              Reservation and per-batch expiry balances arrive with the sales and batch phases.
-            </span>
-          </div>
-        </div>
-
         <!-- Movement + category value -->
         <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <div class="theme-card bg-white p-5 dark:bg-gray-900 lg:col-span-2">
@@ -289,7 +199,7 @@
                       <span class="truncate text-xs text-gray-500 dark:text-gray-400">{{ row.warehouseName }}</span>
                     </div>
                     <div class="flex shrink-0 flex-col items-end">
-                      <span class="font-semibold text-amber-700 dark:text-amber-400">{{ row.quantity }}</span>
+                      <span class="font-semibold text-amber-700 dark:text-amber-400">{{ row.quantity }}<span class="unit-suffix">{{ row.productId | unit: 'stock' }}</span></span>
                       <span class="text-[11px] text-gray-500 dark:text-gray-400">of {{ row.reorderLevel }}</span>
                     </div>
                   </div>
@@ -300,5 +210,6 @@
         </div>
       }
     }
+  }
   }
 </div>

@@ -160,10 +160,10 @@
                             </span>
                           </div>
                         </td>
-                        <td class="py-2.5 pr-2 text-right">{{ item.quantity }}</td>
-                        <td class="py-2.5 pr-2 text-right">{{ item.reservedQuantity }}</td>
+                        <td class="py-2.5 pr-2 text-right">{{ item.quantity }}<span class="unit-suffix">{{ item.productId | unit: 'sales' : item.uomId }}</span></td>
+                        <td class="py-2.5 pr-2 text-right">{{ item.reservedQuantity }}<span class="unit-suffix">{{ item.productId | unit: 'sales' : item.uomId }}</span></td>
                         <td class="py-2.5 pr-2 text-right">
-                          <span [class.text-green-600]="+item.dispatchedQuantity >= +item.quantity">{{ item.dispatchedQuantity }}</span>
+                          <span [class.text-green-600]="+item.dispatchedQuantity >= +item.quantity">{{ item.dispatchedQuantity }}<span class="unit-suffix">{{ item.productId | unit: 'sales' : item.uomId }}</span></span>
                         </td>
                         <td class="py-2.5 pr-2 text-right">{{ item.unitRate }}</td>
                         <td class="py-2.5 text-right font-medium">{{ item.lineTotal }}</td>
@@ -173,6 +173,8 @@
                 </table>
               </div>
             </div>
+
+            <app-delivery-plan-card [orderId]="o.id" [status]="o.status" />
 
             <!--
               The commercial chain this order came out of (spec §25). Derived
@@ -504,7 +506,7 @@
                   }
                 </td>
                 <td>{{ item.mpnNumber || item.sku }}</td>
-                <td class="num">{{ item.quantity }}</td>
+                <td class="num">{{ item.quantity }}<span class="unit-suffix">{{ item.productId | unit: 'sales' : item.uomId }}</span></td>
                 <td class="num">{{ item.unitRate }}</td>
                 <td class="num">{{ taxableAmount(item) | number: '1.2-2' }}</td>
               </tr>

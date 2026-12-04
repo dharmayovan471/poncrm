@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { UnitPipe } from '../../../shared/units/unit.pipe';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators, type FormGroup } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -23,7 +24,7 @@ const round = (value: number) => Math.round(value * 100) / 100;
 
 @Component({
   selector: 'app-delivery-form',
-  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, AutoCapitalizeDirective],
+  imports: [UnitPipe, ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, AutoCapitalizeDirective],
   templateUrl: './delivery-form.component.html',
 })
 export class DeliveryFormComponent {
@@ -156,6 +157,24 @@ export class DeliveryFormComponent {
     });
   }
 
+  /**
+   * Opened from a Delivery Plan lot (?itemId=&qty=&address=): deliver just
+   * that lot — its item and quantity, others at zero — to the lot's address.
+   * Without those parameters the form behaves exactly as before.
+   */
+  private applyPlanLot(saleOrderId: string): void {
+    const q = this.route.snapshot.queryParamMap;
+    const itemId = q.get('itemId');
+    if (!itemId || q.get('saleOrderId') !== saleOrderId) return;
+    const lotQty = Number(q.get('qty'));
+    this.lines().forEach((line, i) => {
+      const deliver = line.id === itemId ? Math.min(lotQty > 0 ? lotQty : line.pendingQuantity, line.pendingQuantity) : 0;
+      this.items.at(i).patchValue({ deliveredQuantity: deliver });
+    });
+    const address = q.get('address');
+    if (address) this.form.patchValue({ shippingAddress: address });
+  }
+
   protected selectOrder(saleOrderId: string): void {
     if (!saleOrderId) return;
     this.state.set('loading');
@@ -192,6 +211,7 @@ export class DeliveryFormComponent {
             }),
           );
         }
+        this.applyPlanLot(saleOrder.id);
         this.onLineChanged();
         this.state.set('ready');
       },

@@ -5,6 +5,7 @@ import { RequestContext } from '@/server/context/request-context';
 import { markRunPaid } from '@/server/services/payroll-run.service';
 import { audit } from '@/server/services/audit.service';
 import { ok } from '@/lib/http';
+import { runAccountingHook, syncPayrollRun } from '@/server/services/accounts/auto-posting.service';
 
 /**
  * Marks an approved run as paid and publishes its payslips (§37).
@@ -27,6 +28,9 @@ export const POST = withAuth<{ id: string }>(async (_req, ctx) => {
     entityId: id,
     newValue: { documentNumber: run.documentNumber, netPayable: run.netPayable, employeeCount: run.employeeCount },
   });
+
+  // Accounts posting runs after the payroll action is saved and never fails this request.
+  await runAccountingHook(tenantId, () => syncPayrollRun(tenantId, id));
 
   return ok(run);
 }, { actorTypes: ['TENANT_USER'] });

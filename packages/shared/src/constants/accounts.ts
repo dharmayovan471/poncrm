@@ -49,6 +49,19 @@ export const ACC_VOUCHER_PREFIXES: Record<AccVoucherType, string> = {
   JOURNAL: 'JV',
 };
 
+/** Vouchers an accountant enters by hand (the rest are posted automatically). */
+export const ACC_MANUAL_VOUCHER_TYPES = ['PAYMENT', 'RECEIPT', 'CONTRA', 'JOURNAL', 'DEBIT_NOTE', 'CREDIT_NOTE'] as const;
+export type AccManualVoucherType = (typeof ACC_MANUAL_VOUCHER_TYPES)[number];
+
+/** Outstanding ageing buckets, in days from the bill's due date (or bill date when it has none). */
+export const ACC_AGEING_BUCKETS = [
+  { key: 'd0_30', label: '0-30 days', min: 0, max: 30 },
+  { key: 'd31_60', label: '31-60 days', min: 31, max: 60 },
+  { key: 'd61_90', label: '61-90 days', min: 61, max: 90 },
+  { key: 'd90_plus', label: 'Over 90 days', min: 91, max: Number.MAX_SAFE_INTEGER },
+] as const;
+export type AccAgeingBucket = (typeof ACC_AGEING_BUCKETS)[number]['key'];
+
 /** Documents in other modules that post a voucher automatically. */
 export const ACC_SOURCE_TYPES = [
   'PURCHASE_INVOICE',
@@ -58,6 +71,8 @@ export const ACC_SOURCE_TYPES = [
   'SALES_PAYMENT',
   'EXPENSE',
   'EXPENSE_PAYMENT',
+  'PAYROLL_RUN',
+  'PAYROLL_PAYMENT',
 ] as const;
 export type AccSourceType = (typeof ACC_SOURCE_TYPES)[number];
 
@@ -69,6 +84,8 @@ export const ACC_SOURCE_TYPE_LABELS: Record<AccSourceType, string> = {
   SALES_PAYMENT: 'Customer Receipt',
   EXPENSE: 'Expense',
   EXPENSE_PAYMENT: 'Expense Payment',
+  PAYROLL_RUN: 'Payroll (salary)',
+  PAYROLL_PAYMENT: 'Salary Payment',
 };
 
 export const ACC_EXPENSE_STATUSES = ['PAID', 'UNPAID', 'CANCELLED'] as const;

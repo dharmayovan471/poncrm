@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ACC_LEDGER_KINDS } from '../constants/accounts';
+import { ACC_LEDGER_KINDS, ACC_MANUAL_VOUCHER_TYPES } from '../constants/accounts';
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
 const money = z.coerce.number().finite().min(0).max(9_999_999_999);
@@ -144,8 +144,102 @@ export const dayBookQuerySchema = accPeriodQuerySchema.extend({
 });
 export type DayBookQuery = z.infer<typeof dayBookQuerySchema>;
 
+/** Settles part of an open bill (purchase/sales invoice, unpaid expense...) from a party line. */
+const billAllocationSchema = z.object({
+  billVoucherId: z.string().uuid(),
+  amount: z.coerce.number().finite().positive().max(9_999_999_999),
+});
+
+const voucherLineSchema = z
+  .object({
+    ledgerId: z.string().uuid('Choose a ledger'),
+    debit: money.default(0),
+    credit: money.default(0),
+    narration: optionalText(500),
+    allocations: z.array(billAllocationSchema).max(200).default([]),
+  })
+  .superRefine((l, ctx) => {
+    if ((l.debit > 0) === (l.credit > 0)) {
+      ctx.addIssue({ code: 'custom', path: ['debit'], message: 'Each line needs either a debit or a credit amount' });
+    }
+    const allocated = l.allocations.reduce((s, a) => s + a.amount, 0);
+    if (allocated - Math.max(l.debit, l.credit) > 0.005) {
+      ctx.addIssue({ code: 'custom', path: ['allocations'], message: 'Bills allocated are more than the line amount' });
+    }
+  });
+
+/**
+ * A hand-entered voucher. The lines carry the double entry; the type decides
+ * which ledgers are allowed (payment needs a cash/bank credit, contra is cash
+ * and bank only...). Checked again on the server against the ledgers.
+ */
+export const createVoucherSchema = z
+  .object({
+    type: z.enum(ACC_MANUAL_VOUCHER_TYPES),
+    date: isoDate,
+    narration: optionalText(1000),
+    referenceNumber: optionalText(100),
+    lines: z.array(voucherLineSchema).min(2, 'A voucher needs at least two lines').max(100),
+  })
+  .superRefine((v, ctx) => {
+    const dr = v.lines.reduce((s, l) => s + l.debit, 0);
+    const cr = v.lines.reduce((s, l) => s + l.credit, 0);
+    if (Math.abs(dr - cr) > 0.005) {
+      ctx.addIssue({ code: 'custom', path: ['lines'], message: `Debit (${dr.toFixed(2)}) and credit (${cr.toFixed(2)}) must be equal` });
+    }
+  });
+export type CreateVoucherInput = z.infer<typeof createVoucherSchema>;
+
+export const billListQuerySchema = z.object({
+  ledgerId: z.string().uuid(),
+  asOf: isoDate.optional(),
+  /** Leave out fully settled bills (the default). */
+  includeSettled: z.coerce.boolean().optional(),
+});
+export type BillListQuery = z.infer<typeof billListQuerySchema>;
+
+export const outstandingQuerySchema = z.object({
+  side: z.enum(['PAYABLE', 'RECEIVABLE']),
+  asOf: isoDate,
+});
+export type OutstandingQuery = z.infer<typeof outstandingQuerySchema>;
+
+export const asOfQuerySchema = z.object({
+  asOf: isoDate,
+});
+export type AsOfQuery = z.infer<typeof asOfQuerySchema>;
+
+export const bankRecoQuerySchema = z.object({
+  ledgerId: z.string().uuid(),
+  asOf: isoDate,
+  /** Also list entries already cleared in the bank (to correct a date). */
+  showCleared: z.coerce.boolean().optional(),
+});
+export type BankRecoQuery = z.infer<typeof bankRecoQuerySchema>;
+
+export const saveBankRecoSchema = z.object({
+  rows: z
+    .array(
+      z.object({
+        lineId: z.string().uuid(),
+        /** Date the bank statement shows; null marks it uncleared again. */
+        bankDate: isoDate.nullable(),
+      }),
+    )
+    .min(1)
+    .max(2000),
+});
+export type SaveBankRecoInput = z.infer<typeof saveBankRecoSchema>;
+
+export const tdsReportQuerySchema = accPeriodQuerySchema.extend({
+  /** PAYABLE: TDS we deducted from suppliers. RECEIVABLE: TDS customers deducted from us. */
+  side: z.enum(['PAYABLE', 'RECEIVABLE']).default('PAYABLE'),
+});
+export type TdsReportQuery = z.infer<typeof tdsReportQuerySchema>;
+
 /* Request bodies as the client sends them (before defaults/transforms run). */
 export type CreateAccLedgerBody = z.input<typeof createAccLedgerSchema>;
 export type UpdateAccLedgerBody = z.input<typeof updateAccLedgerSchema>;
 export type CreateExpenseBody = z.input<typeof createExpenseSchema>;
 export type PayExpenseBody = z.input<typeof payExpenseSchema>;
+export type CreateVoucherBody = z.input<typeof createVoucherSchema>;

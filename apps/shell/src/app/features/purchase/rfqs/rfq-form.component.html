@@ -120,6 +120,7 @@
                   <th class="pb-2 pr-2 font-medium">Product</th>
                   <th class="pb-2 pr-2 font-medium">Description</th>
                   <th class="w-32 pb-2 pr-2 font-medium">Quantity</th>
+                  <th class="w-24 pb-2 pr-2 font-medium">UOM</th>
                   <th class="w-10 pb-2"></th>
                 </tr>
               </thead>
@@ -139,7 +140,8 @@
                       <input class="form-input form-input-sm" aria-label="Description" formControlName="description" placeholder="Optional" />
                     </td>
                     <td class="py-2 pr-2">
-                      <input type="number" min="0.0001" step="0.0001" class="form-input form-input-sm" aria-label="Quantity" formControlName="requestedQuantity" />
+                      <input type="number" min="0.0001" step="0.0001" class="form-input form-input-sm" aria-label="Quantity" formControlName="requestedQuantity" /></td>
+                    <td class="py-2 pr-2"><app-uom-select formControlName="uomId" [productId]="line.value.productId" kind="purchase" />
                     </td>
                     <td class="py-2">
                       <button type="button" class="text-gray-400 hover:text-red-600" (click)="removeLine(i)" [disabled]="items.length === 1" aria-label="Remove line">

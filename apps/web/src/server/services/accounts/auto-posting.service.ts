@@ -3,8 +3,13 @@ import {
   accLedgers,
   accPostingIssues,
   accSettings,
+  accVoucherLines,
+  accVouchers,
   customers,
   db,
+  payrollRuns,
+  payslipItems,
+  payslips,
   purchaseInvoiceItems,
   purchaseInvoicePayments,
   purchaseInvoices,
@@ -16,8 +21,9 @@ import {
 } from '../../db';
 import type { DbLike } from '../number-series.service';
 import { ConflictError, NotFoundError } from '@/lib/http';
+import { linkSourceSettlement } from './bill.service';
 import { cancelForSource, cr, dr, partyLedger, postOnce, rateToBase, round2, type VoucherLineInput } from './posting.service';
-import { ensureAccountsSetup, isAccountsEnabled, systemLedger } from './setup.service';
+import { ensureAccountsSetup, ensureLedger, isAccountsEnabled, systemLedger } from './setup.service';
 
 /*
  * Automatic posting from Purchase and Sales.
@@ -134,6 +140,7 @@ export async function syncPurchaseInvoice(tenantId: string, invoiceId: string) {
         createdBy: p.createdBy,
       };
     });
+    await linkSourceSettlement(tenantId, { type: 'PURCHASE_PAYMENT', id: p.id }, { type: 'PURCHASE_INVOICE', id: inv.id });
   }
 }
 
@@ -201,6 +208,7 @@ export async function syncPurchaseReturn(tenantId: string, returnId: string) {
       createdBy: ret.postedBy ?? ret.createdBy,
     };
   });
+  await linkSourceSettlement(tenantId, { type: 'PURCHASE_RETURN', id: ret.id }, { type: 'PURCHASE_INVOICE', id: inv.id });
 }
 
 // ------------------------------------------------------------------ sales
@@ -272,6 +280,114 @@ export async function syncSalesInvoice(tenantId: string, invoiceId: string) {
         createdBy: p.createdBy,
       };
     });
+    await linkSourceSettlement(tenantId, { type: 'SALES_PAYMENT', id: p.id }, { type: 'SALES_INVOICE', id: inv.id });
+  }
+}
+
+// ---------------------------------------------------------------- payroll
+
+const POSTED_PAYROLL_STATUSES = ['APPROVED', 'PAID'];
+
+/** Date part of a timestamp in India, for a voucher dated "the day it happened". */
+function istDate(ts: Date | null) {
+  return (ts ?? new Date()).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+}
+
+/** Component code → a safe ledger code part. */
+const codePart = (c: string) => c.toUpperCase().replace(/[^A-Z0-9]+/g, '_').slice(0, 30);
+
+/**
+ * Salary for a payroll run.
+ *
+ * Approved: a salary journal dated the last day of the period — Dr Salary &
+ * Wages (all earnings) and Dr employer contributions; Cr each deduction's
+ * payable ledger, Cr employer contributions payable, Cr Salary Payable (net).
+ * Paid: a payment from the default bank clearing Salary Payable.
+ * Reopened or cancelled: the journal is cancelled.
+ */
+export async function syncPayrollRun(tenantId: string, runId: string) {
+  const run = await db.query.payrollRuns.findFirst({ where: and(eq(payrollRuns.id, runId), eq(payrollRuns.tenantId, tenantId)) });
+  if (!run) return;
+  const start = await booksStart(tenantId);
+
+  if (!POSTED_PAYROLL_STATUSES.includes(run.status) || run.deletedAt) {
+    await cancelForSource(tenantId, 'PAYROLL_RUN', run.id, `Payroll ${run.documentNumber} is ${run.status.toLowerCase().replace(/_/g, ' ')}`);
+    return;
+  }
+  if (run.periodEnd < start) return;
+
+  await postOnce(tenantId, { type: 'PAYROLL_RUN', id: run.id, number: run.documentNumber, date: run.periodEnd }, async (tx) => {
+    const items = await tx
+      .select({ code: payslipItems.componentCode, name: payslipItems.componentName, kind: payslipItems.kind, amount: sql<string>`sum(${payslipItems.amount})` })
+      .from(payslipItems)
+      .innerJoin(payslips, eq(payslips.id, payslipItems.payslipId))
+      .where(and(eq(payslips.tenantId, tenantId), eq(payslips.payrollRunId, run.id)))
+      .groupBy(payslipItems.componentCode, payslipItems.componentName, payslipItems.kind);
+    if (items.length === 0) throw new ConflictError(`Payroll ${run.documentNumber} has no payslip lines`);
+
+    const salary = await ensureLedger(tx, tenantId, { systemKey: 'SALARY_EXPENSE', code: 'EXP_SALARY', name: 'Salary & Wages', groupCode: 'INDIRECT_EXPENSES' });
+    const payable = await ensureLedger(tx, tenantId, { systemKey: 'SALARY_PAYABLE', code: 'SALARY_PAYABLE', name: 'Salary Payable', groupCode: 'CURRENT_LIABILITIES' });
+    const liability = async (code: string, name: string) =>
+      /^(TDS|IT|INCOME_?TAX)$/i.test(code)
+        ? ensureLedger(tx, tenantId, { systemKey: 'TDS_PAYABLE', code: 'TDS_PAYABLE', name: 'TDS Payable', groupCode: 'DUTIES_TAXES' })
+        : ensureLedger(tx, tenantId, { systemKey: `PAY_D_${codePart(code)}`, code: `PAY_D_${codePart(code)}`, name: `${name} Payable`, groupCode: 'CURRENT_LIABILITIES' });
+
+    let earnings = 0;
+    let deductions = 0;
+    const lines: VoucherLineInput[] = [];
+    for (const i of items) {
+      const amt = round2(Number(i.amount));
+      if (amt === 0) continue;
+      if (i.kind === 'EARNING') earnings += amt;
+      else if (i.kind === 'DEDUCTION') {
+        deductions += amt;
+        lines.push(cr(await liability(i.code, i.name), amt, i.name));
+      } else {
+        const expense = await ensureLedger(tx, tenantId, { systemKey: `PAY_E_${codePart(i.code)}`, code: `PAY_E_${codePart(i.code)}`, name: `Employer ${i.name}`, groupCode: 'INDIRECT_EXPENSES' });
+        lines.push(dr(expense, amt, i.name), cr(await liability(i.code, i.name), amt, i.name));
+      }
+    }
+    const net = round2(earnings - deductions);
+    if (earnings <= 0) throw new ConflictError(`Payroll ${run.documentNumber} has no earnings`);
+    return {
+      type: 'JOURNAL',
+      date: run.periodEnd,
+      narration: `Salary for ${run.periodStart} to ${run.periodEnd} (${run.documentNumber}, ${run.employeeCount} employees)`,
+      lines: [dr(salary, round2(earnings), 'Gross earnings'), ...lines, cr(payable, net, 'Net salary payable')],
+      createdBy: run.approvedBy ?? run.createdBy,
+    };
+  });
+
+  if (run.status === 'PAID') {
+    const paidOn = istDate(run.paidAt);
+    if (paidOn < start) return;
+    await postOnce(tenantId, { type: 'PAYROLL_PAYMENT', id: run.id, number: run.documentNumber, date: paidOn }, async (tx) => {
+      // Pay exactly what the salary journal left in Salary Payable.
+      const payable = await systemLedger(tx, tenantId, 'SALARY_PAYABLE');
+      const [row] = await tx
+        .select({ amt: sql<string>`coalesce(sum(${accVoucherLines.credit} - ${accVoucherLines.debit}), 0)` })
+        .from(accVoucherLines)
+        .innerJoin(accVouchers, eq(accVouchers.id, accVoucherLines.voucherId))
+        .where(
+          and(
+            eq(accVouchers.tenantId, tenantId),
+            eq(accVouchers.sourceType, 'PAYROLL_RUN'),
+            eq(accVouchers.sourceId, run.id),
+            eq(accVouchers.status, 'POSTED'),
+            eq(accVoucherLines.ledgerId, payable),
+          ),
+        );
+      const net = round2(Number(row?.amt ?? 0));
+      if (net <= 0) throw new ConflictError(`Salary journal for ${run.documentNumber} is not posted yet`);
+      const bank = await moneyLedger(tx, tenantId, 'BANK_TRANSFER');
+      return {
+        type: 'PAYMENT',
+        date: paidOn,
+        narration: `Salary paid for ${run.periodStart} to ${run.periodEnd} (${run.documentNumber})`,
+        lines: [dr(payable, net), cr(bank, net)],
+        createdBy: run.paidBy,
+      };
+    });
   }
 }
 
@@ -304,6 +420,9 @@ async function syncBySource(tenantId: string, sourceType: string, sourceId: stri
       const [p] = await db.select({ inv: salesInvoicePayments.salesInvoiceId }).from(salesInvoicePayments).where(eq(salesInvoicePayments.id, sourceId));
       return p ? syncSalesInvoice(tenantId, p.inv) : undefined;
     }
+    case 'PAYROLL_RUN':
+    case 'PAYROLL_PAYMENT':
+      return syncPayrollRun(tenantId, sourceId);
     default:
       return undefined;
   }
@@ -366,11 +485,26 @@ export async function postPendingDocuments(tenantId: string) {
       .limit(1000),
   ]);
 
+  const runs = await db
+    .select({ id: payrollRuns.id })
+    .from(payrollRuns)
+    .where(
+      and(
+        eq(payrollRuns.tenantId, tenantId),
+        isNull(payrollRuns.deletedAt),
+        inArray(payrollRuns.status, POSTED_PAYROLL_STATUSES as Array<'APPROVED'>),
+        gte(payrollRuns.periodEnd, start),
+        sql`(${notPosted('PAYROLL_RUN', payrollRuns.id)} or (${payrollRuns.status} = 'PAID' and ${notPosted('PAYROLL_PAYMENT', payrollRuns.id)}))`,
+      ),
+    )
+    .limit(500);
+  for (const r of runs) await syncPayrollRun(tenantId, r.id);
+
   const purchaseIds = new Set([...pInv, ...pPay].map((r) => r.id));
   const salesIds = new Set([...sInv, ...sPay].map((r) => r.id));
   for (const id of purchaseIds) await syncPurchaseInvoice(tenantId, id);
   for (const id of salesIds) await syncSalesInvoice(tenantId, id);
   for (const r of rets) await syncPurchaseReturn(tenantId, r.id);
 
-  return { checked: purchaseIds.size + salesIds.size + rets.length };
+  return { checked: purchaseIds.size + salesIds.size + rets.length + runs.length };
 }

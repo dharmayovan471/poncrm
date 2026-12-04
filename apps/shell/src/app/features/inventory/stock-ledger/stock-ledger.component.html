@@ -86,23 +86,23 @@
       </div>
     </ng-template>
     <ng-template appDataTableCell="batchNumber" let-row>{{ row.batchNumber || '—' }}</ng-template>
-    <ng-template appDataTableCell="openingQuantity" let-row>{{ row.openingQuantity }}</ng-template>
+    <ng-template appDataTableCell="openingQuantity" let-row>{{ row.openingQuantity }}<span class="unit-suffix">{{ row.productId | unit: 'stock' }}</span></ng-template>
     <ng-template appDataTableCell="inQuantity" let-row>
       @if (+row.inQuantity > 0) {
-        <span class="font-medium text-green-700 dark:text-green-400">+{{ row.inQuantity }}</span>
+        <span class="font-medium text-green-700 dark:text-green-400">+{{ row.inQuantity }}<span class="unit-suffix">{{ row.productId | unit: 'stock' }}</span></span>
       } @else {
         <span class="text-gray-400">—</span>
       }
     </ng-template>
     <ng-template appDataTableCell="outQuantity" let-row>
       @if (+row.outQuantity > 0) {
-        <span class="font-medium text-red-700 dark:text-red-400">−{{ row.outQuantity }}</span>
+        <span class="font-medium text-red-700 dark:text-red-400">−{{ row.outQuantity }}<span class="unit-suffix">{{ row.productId | unit: 'stock' }}</span></span>
       } @else {
         <span class="text-gray-400">—</span>
       }
     </ng-template>
     <ng-template appDataTableCell="balanceQuantity" let-row>
-      <span class="font-medium">{{ row.balanceQuantity }}</span>
+      <span class="font-medium">{{ row.balanceQuantity }}<span class="unit-suffix">{{ row.productId | unit: 'stock' }}</span></span>
     </ng-template>
     <ng-template appDataTableCell="balanceUnitCost" let-row>{{ row.balanceUnitCost }}</ng-template>
     <ng-template appDataTableCell="stockValue" let-row>{{ row.stockValue }}</ng-template>
