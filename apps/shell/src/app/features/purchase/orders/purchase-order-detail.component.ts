@@ -147,7 +147,13 @@ export class PurchaseOrderDetailComponent {
   private loadPrintData(): void {
     this.poService.printData(this.orderId).subscribe({
       next: (res) => {
-        if (res.success) this.printData.set(res.data);
+        if (!res.success) return;
+        this.printData.set(res.data);
+        // Opened from the list's Print button: print once the A4 copy has rendered.
+        if (this.route.snapshot.queryParamMap.get('print')) {
+          void this.router.navigate([], { queryParams: { print: null }, queryParamsHandling: 'merge', replaceUrl: true });
+          setTimeout(() => window.print(), 300);
+        }
       },
       // Only the printed copy needs this; the screen already rendered.
       error: () => undefined,

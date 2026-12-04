@@ -1,10 +1,13 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { RouterLink } from '@angular/router';
-import type { ReportDefinition } from '@pon/shared';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import type { ReportDefinition, TenantModule } from '@pon/shared';
+import { map } from 'rxjs/operators';
 
 import { extractApiError } from '../../../core/api/api-error.util';
+import { ModuleService } from '../../../core/auth/module.service';
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
 import { ReportService } from '../services/report.service';
 
@@ -23,11 +26,45 @@ export class ReportIndexComponent {
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly reports = signal<ReportDefinition[]>([]);
   protected readonly search = signal('');
+  private readonly modules = inject(ModuleService);
+
+  /** Report group → the tenant module it belongs to; reports of modules the tenant lacks are hidden. */
+  private readonly GROUP_MODULE: Record<string, TenantModule[]> = {
+    CRM: ['CRM'],
+    MARKETING: ['MARKETING'],
+    COMMERCIAL: ['SALES', 'CRM'],
+    SALES: ['SALES'],
+    PURCHASE: ['PURCHASE'],
+    INVENTORY: ['INVENTORY'],
+    HRMS: ['HRMS'],
+    PAYROLL: ['PAYROLL', 'HRMS'],
+  };
+
+  /** `?group=SALES` (or `HRMS,PAYROLL`) opens the page on one module's reports, from that module's menu. */
+  protected readonly onlyGroups = toSignal(
+    inject(ActivatedRoute).queryParamMap.pipe(map((q) => (q.get('group') ?? '').split(',').map((g) => g.trim().toUpperCase()).filter(Boolean))),
+    { initialValue: [] as string[] },
+  );
+
+  protected readonly pageTitle = computed(() => {
+    const g = this.onlyGroups();
+    if (g.length === 0) return 'Reports';
+    return g.map((x) => this.GROUP_META[x]?.title ?? x).join(' & ');
+  });
+
+  private readonly available = computed(() => {
+    const only = this.onlyGroups();
+    return this.reports().filter((r) => {
+      const mods = this.GROUP_MODULE[r.group];
+      if (mods && !this.modules.has(mods)) return false;
+      return only.length === 0 || only.includes(r.group);
+    });
+  });
 
   private readonly filtered = computed(() => {
     const term = this.search().trim().toLowerCase();
-    if (!term) return this.reports();
-    return this.reports().filter(
+    if (!term) return this.available();
+    return this.available().filter(
       (r) => r.name.toLowerCase().includes(term) || r.description.toLowerCase().includes(term),
     );
   });

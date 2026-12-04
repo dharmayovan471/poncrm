@@ -5,7 +5,11 @@ import { permissionGuard } from '../../core/auth/permission.guard';
 
 /** Lazy-loaded children for `/settings`, mounted under the authenticated shell. */
 export const SETTINGS_ROUTES: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'roles' },
+  {
+    path: '',
+    pathMatch: 'full',
+    loadComponent: () => import('./settings-home.component').then((m) => m.SettingsHomeComponent),
+  },
 
   {
     path: 'setup-master',

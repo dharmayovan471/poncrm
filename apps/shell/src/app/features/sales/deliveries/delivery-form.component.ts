@@ -156,6 +156,24 @@ export class DeliveryFormComponent {
     });
   }
 
+  /**
+   * Opened from a Delivery Plan lot (?itemId=&qty=&address=): deliver just
+   * that lot — its item and quantity, others at zero — to the lot's address.
+   * Without those parameters the form behaves exactly as before.
+   */
+  private applyPlanLot(saleOrderId: string): void {
+    const q = this.route.snapshot.queryParamMap;
+    const itemId = q.get('itemId');
+    if (!itemId || q.get('saleOrderId') !== saleOrderId) return;
+    const lotQty = Number(q.get('qty'));
+    this.lines().forEach((line, i) => {
+      const deliver = line.id === itemId ? Math.min(lotQty > 0 ? lotQty : line.pendingQuantity, line.pendingQuantity) : 0;
+      this.items.at(i).patchValue({ deliveredQuantity: deliver });
+    });
+    const address = q.get('address');
+    if (address) this.form.patchValue({ shippingAddress: address });
+  }
+
   protected selectOrder(saleOrderId: string): void {
     if (!saleOrderId) return;
     this.state.set('loading');
@@ -192,6 +210,7 @@ export class DeliveryFormComponent {
             }),
           );
         }
+        this.applyPlanLot(saleOrder.id);
         this.onLineChanged();
         this.state.set('ready');
       },

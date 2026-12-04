@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { WorkflowPanelComponent } from '../../../shared/components/workflow-panel/workflow-panel.component';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
@@ -30,7 +31,7 @@ const DONUT_CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS;
 
 @Component({
   selector: 'app-purchase-dashboard',
-  imports: [RouterLink, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent],
+  imports: [WorkflowPanelComponent, RouterLink, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent],
   templateUrl: './purchase-dashboard.component.html',
   styleUrl: './purchase-dashboard.component.scss',
 })

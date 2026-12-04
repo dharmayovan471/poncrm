@@ -10,6 +10,7 @@ import type {
   CreateCustomerSpecialPriceInput,
   CreateDeliveryInput,
   CreateNegotiationInput,
+  SaveDeliveryPlanBody,
   CreatePriceListInput,
   CreatePriceListItemInput,
   CreateProposalInput,
@@ -75,6 +76,8 @@ import type {
   Transporter,
   UninvoicedDelivery,
   Vehicle,
+  DeliveryPlan,
+  DeliveryPlanBoard,
 } from '../models/sales.models';
 
 @Injectable({ providedIn: 'root' })
@@ -138,6 +141,15 @@ export class SaleOrderService {
   /** Outstanding lines still open to deliver — the starting point for building a Delivery. */
   deliverableLines(id: string): Observable<ApiResponse<{ saleOrder: DeliverableSaleOrder; lines: DeliverableLine[] }>> {
     return this.api.get<{ saleOrder: DeliverableSaleOrder; lines: DeliverableLine[] }>(`/sales/orders/${id}/deliverable-lines`);
+  }
+  deliveryPlan(id: string): Observable<ApiResponse<DeliveryPlan>> {
+    return this.api.get<DeliveryPlan>(`/sales/orders/${id}/delivery-plan`);
+  }
+  saveDeliveryPlan(id: string, body: SaveDeliveryPlanBody): Observable<ApiResponse<DeliveryPlan>> {
+    return this.api.put<DeliveryPlan>(`/sales/orders/${id}/delivery-plan`, body);
+  }
+  deliveryPlanBoard(query: { to?: string; customerId?: string; warehouseId?: string; search?: string }): Observable<ApiResponse<DeliveryPlanBoard>> {
+    return this.api.get<DeliveryPlanBoard>('/sales/delivery-plan', query as ApiQueryParams);
   }
 }
 

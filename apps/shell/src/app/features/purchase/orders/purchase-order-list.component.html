@@ -64,5 +64,10 @@
     <ng-template appDataTableCell="status" let-row>
       <app-status-chip [status]="row.status" variant="po-status" />
     </ng-template>
+    <ng-template appDataTableCell="print" let-row>
+      <button type="button" class="btn-secondary btn-sm" title="Print this purchase order" (click)="printOrder(row, $event)">
+        <mat-icon>print</mat-icon> Print
+      </button>
+    </ng-template>
   </app-data-table>
 </div>

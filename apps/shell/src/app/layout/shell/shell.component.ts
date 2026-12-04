@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { PERMISSIONS, type PermissionCode } from '@pon/shared';
 import { MatButtonModule } from '@angular/material/button';
@@ -46,6 +46,7 @@ import { TopNavComponent } from './top-nav/top-nav.component';
 export class ShellComponent {
   private readonly permissions = inject(PermissionService);
   private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
 
   /**
    * Shown while a route's lazy chunk is still being fetched — the one moment
@@ -59,7 +60,32 @@ export class ShellComponent {
       if (event instanceof NavigationStart) this.navigating.set(true);
       else if (event instanceof NavigationEnd || event instanceof NavigationCancel || event instanceof NavigationError) {
         this.navigating.set(false);
+        if (event instanceof NavigationEnd) document.title = this.companyName();
       }
+    });
+    this.retitlePrints();
+  }
+
+  private companyName(): string {
+    return this.auth.user()?.tenant?.companyName || 'SkyThings';
+  }
+
+  /**
+   * Browsers print the tab title at the top of every page. Show the
+   * company and the report's own heading there ("ASHVARA TEX - Trial
+   * Balance") instead of the product name.
+   */
+  private retitlePrints(): void {
+    const before = () => {
+      const heading = document.querySelector('main .text-page-title')?.textContent?.trim();
+      document.title = [this.companyName(), heading].filter(Boolean).join(' - ');
+    };
+    const after = () => (document.title = this.companyName());
+    window.addEventListener('beforeprint', before);
+    window.addEventListener('afterprint', after);
+    inject(DestroyRef).onDestroy(() => {
+      window.removeEventListener('beforeprint', before);
+      window.removeEventListener('afterprint', after);
     });
   }
 
@@ -68,8 +94,6 @@ export class ShellComponent {
   protected can(code: PermissionCode): boolean {
     return this.permissions.has(code);
   }
-
-  private readonly auth = inject(AuthService);
 
   protected readonly currentUser = this.auth.user;
 

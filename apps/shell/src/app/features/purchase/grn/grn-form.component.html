@@ -3,12 +3,12 @@
     [items]="[
       { label: 'Dashboard', route: '/dashboard' },
       { label: 'Purchase' },
-      { label: 'Goods Receipts', route: '/purchase/grns' },
+      { label: 'Material Inward (GRN)', route: '/purchase/grns' },
       { label: 'New GRN' },
     ]"
   />
 
-  <h1 class="text-page-title">New Goods Receipt</h1>
+  <h1 class="text-page-title">New Material Inward (GRN)</h1>
 
   @switch (state()) {
     @case ('loading') {
@@ -23,7 +23,7 @@
           <mat-icon>error_outline</mat-icon>
           <span>{{ errorMessage() }}</span>
         </div>
-        <button type="button" class="btn-secondary" (click)="cancel()">Back to Goods Receipts</button>
+        <button type="button" class="btn-secondary" (click)="cancel()">Back to Material Inward</button>
       </div>
     }
     @case ('selecting-po') {
@@ -37,7 +37,7 @@
             <p class="text-sm text-gray-500 dark:text-gray-400">
               No purchase orders are ready to receive. Approve a purchase order first.
             </p>
-            <button type="button" class="btn-secondary" (click)="cancel()">Back to Goods Receipts</button>
+            <button type="button" class="btn-secondary" (click)="cancel()">Back to Material Inward</button>
           </div>
         } @else {
           <div class="max-w-md">
@@ -196,7 +196,7 @@
             @if (saving()) {
               <mat-spinner diameter="16" />
             }
-            Post Goods Receipt
+            Post GRN (add to stock)
           </button>
           <button type="button" class="btn-tertiary" (click)="cancel()" [disabled]="saving()">Cancel</button>
         </div>

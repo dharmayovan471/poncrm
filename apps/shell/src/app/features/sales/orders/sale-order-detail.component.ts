@@ -16,13 +16,14 @@ import { promptDialog } from '../../../shared/components/prompt-dialog/prompt-di
 import { StatusChipComponent } from '../../../shared/components/status-chip/status-chip.component';
 import type { SaleOrder } from '../models/sales.models';
 import { SaleOrderService } from '../services/sales.service';
+import { DeliveryPlanCardComponent } from './delivery-plan-card.component';
 import { DocumentPrintDialogComponent } from '../../../shared/components/document-print/document-print-dialog.component';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
 @Component({
   selector: 'app-sale-order-detail',
-  imports: [DatePipe, DecimalPipe, RouterLink, MatButtonModule, MatIconModule, MatMenuModule, MatProgressSpinnerModule, StatusChipComponent, BreadcrumbComponent],
+  imports: [DatePipe, DecimalPipe, RouterLink, MatButtonModule, MatIconModule, MatMenuModule, MatProgressSpinnerModule, StatusChipComponent, BreadcrumbComponent, DeliveryPlanCardComponent],
   templateUrl: './sale-order-detail.component.html',
   styleUrl: './sale-order-detail.component.scss',
 })

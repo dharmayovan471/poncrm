@@ -59,3 +59,4 @@ export * from './employees.schema';
 export * from './employee-movements.schema';
 export * from './ai.schema';
 export * from './accounts.schema';
+export * from './delivery-plan.schema';

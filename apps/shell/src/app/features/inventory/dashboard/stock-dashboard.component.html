@@ -19,6 +19,8 @@
     </select>
   </div>
 
+  <app-workflow-panel module="INVENTORY" title="Stock at a glance" [numbered]="false" />
+
   @switch (state()) {
     @case ('loading') {
       <div class="flex items-center justify-center gap-3 py-16">

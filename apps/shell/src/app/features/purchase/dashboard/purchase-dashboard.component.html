@@ -4,7 +4,7 @@
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div>
       <h1 class="text-page-title">Purchase Dashboard</h1>
-      <p class="text-sm text-gray-500 dark:text-gray-400">Committed spend, supplier mix and receipt status.</p>
+      <p class="text-sm text-gray-500 dark:text-gray-400">What needs attention, where every order stands, and how much you spend.</p>
     </div>
     <div class="segmented">
       @for (option of ranges; track option.key) {
@@ -14,6 +14,8 @@
       }
     </div>
   </div>
+
+  <app-workflow-panel module="PURCHASE" title="Purchase steps: start to end" [numbered]="true" />
 
   @switch (state()) {
     @case ('loading') {

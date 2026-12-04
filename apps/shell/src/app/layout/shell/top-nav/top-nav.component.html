@@ -38,9 +38,9 @@
               <p class="drawer-group-title">{{ group.title }}</p>
               @for (child of group.children; track child.label) {
                 @if (child.route) {
-                  <a class="drawer-child" [routerLink]="child.route" routerLinkActive="drawer-child-active" (click)="closeDrawer()">
+                  <a class="drawer-child" [routerLink]="child.route" [queryParams]="child.queryParams ?? null" routerLinkActive="drawer-child-active" (click)="closeDrawer()">
                     <mat-icon>{{ child.icon }}</mat-icon>
-                    <span>{{ child.label }}</span>
+                    <span>{{ child.step ? child.step + '. ' : '' }}{{ child.label }}</span>
                   </a>
                 } @else {
                   <span class="drawer-child drawer-row-disabled">
@@ -100,8 +100,8 @@
                 @for (child of group.children; track child.label) {
                   @if (child.route) {
                     <a class="mega-link" [routerLink]="child.route" [queryParams]="child.queryParams ?? null" (click)="closeMenu()">
-                      <span class="mega-link-icon">
-                        <mat-icon>{{ child.icon }}</mat-icon>
+                      <span class="mega-link-icon" [class.mega-link-step]="!!child.step">
+                        @if (child.step) { {{ child.step }} } @else { <mat-icon>{{ child.icon }}</mat-icon> }
                       </span>
                       <span class="mega-link-text">
                         <span class="mega-link-label">{{ child.label }}</span>

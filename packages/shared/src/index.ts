@@ -86,3 +86,4 @@ export * from './validation/leave.schema';
 export * from './validation/attendance-request.schema';
 export * from './validation/attendance.schema';
 export * from './validation/salary-structure.schema';
+export * from './validation/delivery-plan.schema';

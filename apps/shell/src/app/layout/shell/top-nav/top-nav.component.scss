@@ -557,3 +557,10 @@
 .drawer-child-overview {
   font-weight: 600;
 }
+
+/* Numbered flow steps (1, 2, 3...) read as a sequence from start to end. */
+.mega-link-step {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}

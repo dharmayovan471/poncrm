@@ -1,14 +1,14 @@
 <div class="flex flex-col gap-4">
-  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'Purchase' }, { label: 'Goods Receipts' }]" />
+  <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'Purchase' }, { label: 'Material Inward (GRN)' }]" />
 
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div>
-      <h1 class="text-page-title">Goods Receipts</h1>
+      <h1 class="text-page-title">Material Inward (GRN)</h1>
       <p class="text-sm text-gray-500 dark:text-gray-400">Receipts against purchase orders. Posting a GRN moves stock.</p>
     </div>
     <button class="btn-primary" type="button" (click)="createGrn()">
       <mat-icon>add</mat-icon>
-      New Goods Receipt
+      New Material Inward (GRN)
     </button>
   </div>
 

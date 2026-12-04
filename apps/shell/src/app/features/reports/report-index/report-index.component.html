@@ -16,12 +16,13 @@
   }
   @case ('ready') {
     <div class="flex flex-col gap-4">
-      <app-breadcrumb [items]="[{ label: 'Dashboard', route: '/dashboard' }, { label: 'Reports' }]" />
+      <app-breadcrumb [items]="[{ label: 'Reports', route: '/reports' }]" />
 
       <div>
-        <h1 class="text-page-title">Reports</h1>
+        <h1 class="text-page-title">{{ pageTitle() }}</h1>
         <p class="text-sm text-gray-500 dark:text-gray-400">
-          {{ reports().length }} reports across purchasing and inventory. Every one supports filtering, Excel export and print.
+          @if (onlyGroups().length) { <a routerLink="/reports" class="text-accent hover:underline">Show all reports</a> · }
+          Every report supports filtering, Excel export and print.
         </p>
       </div>
 

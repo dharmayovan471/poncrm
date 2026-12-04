@@ -1,4 +1,5 @@
 import { DatePipe } from '@angular/common';
+import { WorkflowPanelComponent } from '../../../shared/components/workflow-panel/workflow-panel.component';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -105,7 +106,7 @@ export interface HrDashboard {
  */
 @Component({
   selector: 'app-hr-dashboard',
-  imports: [DatePipe, FormsModule, RouterLink, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, MoneyPipe],
+  imports: [WorkflowPanelComponent, DatePipe, FormsModule, RouterLink, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, MoneyPipe],
   templateUrl: './hr-dashboard.component.html',
 })
 export class HrDashboardComponent {
