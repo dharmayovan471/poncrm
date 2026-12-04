@@ -41,7 +41,7 @@ export function SuperAdminLoginForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex w-full max-w-sm flex-col gap-4">
+    <form onSubmit={handleSubmit} className="flex w-full flex-col gap-4">
       <div className="flex flex-col gap-1">
         <label htmlFor="email" className="text-sm font-medium text-slate-700">
           Email
@@ -52,7 +52,7 @@ export function SuperAdminLoginForm() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           autoComplete="username"
-          className="w-full rounded-theme border border-slate-300 px-3 py-2 text-sm focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+          className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
         />
         {fieldErrors.email ? <p className="text-xs text-red-600">{fieldErrors.email[0]}</p> : null}
       </div>
@@ -60,7 +60,7 @@ export function SuperAdminLoginForm() {
       <PasswordInput label="Password" value={password} onChange={setPassword} error={fieldErrors.password?.[0]} />
 
       <div className="flex justify-end text-sm">
-        <a href="/forgot-password" className="text-accent hover:underline">
+        <a href="/forgot-password" className="font-medium text-indigo-600 hover:underline">
           Forgot password?
         </a>
       </div>
@@ -70,7 +70,7 @@ export function SuperAdminLoginForm() {
       <button
         type="submit"
         disabled={submitting}
-        className="group relative overflow-hidden rounded-theme bg-accent px-4 py-2.5 text-sm font-medium text-accent-foreground shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-accent/30 active:translate-y-0 disabled:translate-y-0 disabled:opacity-50 disabled:shadow-none"
+        className="group relative overflow-hidden rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-indigo-600/20 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-indigo-600/30 active:translate-y-0 disabled:translate-y-0 disabled:opacity-50 disabled:shadow-none"
       >
         {/* Sheen sweeps across once on hover. */}
         <span
@@ -122,7 +122,7 @@ export function TenantLoginForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex w-full max-w-sm flex-col gap-4">
+    <form onSubmit={handleSubmit} className="flex w-full flex-col gap-4">
       <div className="flex flex-col gap-1">
         <label htmlFor="tenantCode" className="text-sm font-medium text-slate-700">
           Business code
@@ -132,7 +132,7 @@ export function TenantLoginForm() {
           value={tenantCode}
           onChange={(e) => setTenantCode(e.target.value)}
           placeholder="e.g. TCP-482913"
-          className="w-full rounded-theme border border-slate-300 px-3 py-2 text-sm focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+          className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
         />
         {fieldErrors.tenantCode ? <p className="text-xs text-red-600">{fieldErrors.tenantCode[0]}</p> : null}
       </div>
@@ -147,7 +147,7 @@ export function TenantLoginForm() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           autoComplete="username"
-          className="w-full rounded-theme border border-slate-300 px-3 py-2 text-sm focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+          className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
         />
         {fieldErrors.email ? <p className="text-xs text-red-600">{fieldErrors.email[0]}</p> : null}
       </div>
@@ -155,7 +155,7 @@ export function TenantLoginForm() {
       <PasswordInput label="Password" value={password} onChange={setPassword} error={fieldErrors.password?.[0]} />
 
       <div className="flex justify-end text-sm">
-        <a href="/forgot-password" className="text-accent hover:underline">
+        <a href="/forgot-password" className="font-medium text-indigo-600 hover:underline">
           Forgot password?
         </a>
       </div>
@@ -165,7 +165,7 @@ export function TenantLoginForm() {
       <button
         type="submit"
         disabled={submitting}
-        className="group relative overflow-hidden rounded-theme bg-accent px-4 py-2.5 text-sm font-medium text-accent-foreground shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-accent/30 active:translate-y-0 disabled:translate-y-0 disabled:opacity-50 disabled:shadow-none"
+        className="group relative overflow-hidden rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-indigo-600/20 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-indigo-600/30 active:translate-y-0 disabled:translate-y-0 disabled:opacity-50 disabled:shadow-none"
       >
         {/* Sheen sweeps across once on hover. */}
         <span
