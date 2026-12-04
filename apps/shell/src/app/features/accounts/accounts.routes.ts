@@ -83,4 +83,22 @@ export const ACCOUNTS_ROUTES: Routes = [
     data: { permission: PERMISSIONS.ACCOUNTS_REPORT_VIEW },
     loadComponent: () => import('./reports/profit-loss.component').then((m) => m.ProfitLossComponent),
   },
+  {
+    path: 'vouchers/new/:type',
+    canActivate: [permissionGuard],
+    data: { permission: PERMISSIONS.VOUCHER_CREATE },
+    loadComponent: () => import('./vouchers/voucher-form.component').then((m) => m.VoucherFormComponent),
+  },
+  {
+    path: 'reports/balance-sheet',
+    canActivate: [permissionGuard],
+    data: { permission: PERMISSIONS.ACCOUNTS_REPORT_VIEW },
+    loadComponent: () => import('./reports/balance-sheet.component').then((m) => m.BalanceSheetComponent),
+  },
+  {
+    path: 'reports/outstanding',
+    canActivate: [permissionGuard],
+    data: { permission: PERMISSIONS.ACCOUNTS_REPORT_VIEW },
+    loadComponent: () => import('./reports/outstanding.component').then((m) => m.OutstandingComponent),
+  },
 ];

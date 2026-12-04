@@ -2,11 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { and, count, desc, eq, gte, ilike, lte, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { CreateExpenseInput, ExpenseListQuery, PayExpenseInput } from '@pon/shared';
-import { accExpenses, accGroups, accLedgers, accSettings, db } from '../../db';
+import { accExpenses, accGroups, accLedgers, db } from '../../db';
 import type { DbLike } from '../number-series.service';
 import { ConflictError, NotFoundError } from '@/lib/http';
 import { cancelVoucher, cr, createVoucher, dr, round2 } from './posting.service';
-import { ensureAccountsSetup, systemLedger } from './setup.service';
+import { linkVouchers } from './bill.service';
+import { assertNotBeforeBooks, ensureAccountsSetup, systemLedger } from './setup.service';
 
 /*
  * Daily expenses (EB, rent, tea, diesel...). Unlike auto-posting, this is
@@ -23,13 +24,6 @@ async function ledgerWithNature(conn: DbLike, tenantId: string, id: string) {
     .limit(1);
   if (!row) throw new NotFoundError('Ledger');
   return row;
-}
-
-async function assertNotBeforeBooks(tenantId: string, date: string) {
-  const s = await db.query.accSettings.findFirst({ where: eq(accSettings.tenantId, tenantId) });
-  if (s && date < s.booksStartDate) {
-    throw new ConflictError(`Date is before the books start date (${s.booksStartDate}). Enter it in opening balances instead.`);
-  }
 }
 
 export async function createExpense(tenantId: string, input: CreateExpenseInput, userId: string) {
@@ -216,6 +210,8 @@ export async function payExpense(tenantId: string, id: string, input: PayExpense
       source: { type: 'EXPENSE_PAYMENT', id: exp.id, number: exp.expenseNumber },
       createdBy: userId,
     });
+    // The payment settles the expense's own bill, so it drops off Outstanding.
+    if (exp.voucherId && exp.creditorLedgerId) await linkVouchers(tx, tenantId, voucher.id, exp.voucherId, exp.creditorLedgerId, input.paymentDate);
     await tx
       .update(accExpenses)
       .set({ status: 'PAID', paidFromLedgerId: from.id, paidOn: input.paymentDate, paymentVoucherId: voucher.id, updatedAt: new Date() })

@@ -226,3 +226,11 @@ export async function systemLedger(conn: DbLike, tenantId: string, systemKey: st
 export async function requireAccountsModule(tenantId: string) {
   if (!(await isAccountsEnabled(tenantId))) throw new ForbiddenError('ACCOUNTS_MODULE');
 }
+
+/** Entries dated before the books start belong in opening balances, not vouchers. */
+export async function assertNotBeforeBooks(tenantId: string, date: string) {
+  const s = await db.query.accSettings.findFirst({ where: eq(accSettings.tenantId, tenantId) });
+  if (s && date < s.booksStartDate) {
+    throw new ConflictError(`Date is before the books start date (${s.booksStartDate}). Enter it in opening balances instead.`);
+  }
+}

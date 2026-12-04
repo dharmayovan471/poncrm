@@ -16,6 +16,7 @@ import {
 } from '../../db';
 import type { DbLike } from '../number-series.service';
 import { ConflictError, NotFoundError } from '@/lib/http';
+import { linkSourceSettlement } from './bill.service';
 import { cancelForSource, cr, dr, partyLedger, postOnce, rateToBase, round2, type VoucherLineInput } from './posting.service';
 import { ensureAccountsSetup, isAccountsEnabled, systemLedger } from './setup.service';
 
@@ -134,6 +135,7 @@ export async function syncPurchaseInvoice(tenantId: string, invoiceId: string) {
         createdBy: p.createdBy,
       };
     });
+    await linkSourceSettlement(tenantId, { type: 'PURCHASE_PAYMENT', id: p.id }, { type: 'PURCHASE_INVOICE', id: inv.id });
   }
 }
 
@@ -201,6 +203,7 @@ export async function syncPurchaseReturn(tenantId: string, returnId: string) {
       createdBy: ret.postedBy ?? ret.createdBy,
     };
   });
+  await linkSourceSettlement(tenantId, { type: 'PURCHASE_RETURN', id: ret.id }, { type: 'PURCHASE_INVOICE', id: inv.id });
 }
 
 // ------------------------------------------------------------------ sales
@@ -272,6 +275,7 @@ export async function syncSalesInvoice(tenantId: string, invoiceId: string) {
         createdBy: p.createdBy,
       };
     });
+    await linkSourceSettlement(tenantId, { type: 'SALES_PAYMENT', id: p.id }, { type: 'SALES_INVOICE', id: inv.id });
   }
 }
 

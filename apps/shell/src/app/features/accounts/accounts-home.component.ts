@@ -21,10 +21,12 @@ import { AccountsService } from './services/accounts.service';
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 class="text-page-title">Accounts</h1>
-          <p class="text-sm text-gray-500 dark:text-gray-400">Purchase and Sales post here automatically. Record daily expenses below.</p>
+          <p class="text-sm text-gray-500 dark:text-gray-400">Purchase and Sales post here automatically. Record expenses, payments and receipts here.</p>
         </div>
         <div class="flex flex-wrap gap-2">
           <a *appHasPermission="perms.EXPENSE_CREATE" routerLink="/accounts/expenses/new" class="btn-primary"><mat-icon>add</mat-icon> New Expense</a>
+          <a *appHasPermission="perms.VOUCHER_CREATE" routerLink="/accounts/vouchers/new/payment" class="btn-secondary"><mat-icon>north_east</mat-icon> Payment</a>
+          <a *appHasPermission="perms.VOUCHER_CREATE" routerLink="/accounts/vouchers/new/receipt" class="btn-secondary"><mat-icon>south_west</mat-icon> Receipt</a>
           <a routerLink="/accounts/reports/profit-loss" class="btn-secondary"><mat-icon>insights</mat-icon> Profit &amp; Loss</a>
         </div>
       </div>
@@ -47,13 +49,20 @@ import { AccountsService } from './services/accounts.service';
             { label: 'Sales this month', value: s.month.sales, icon: 'point_of_sale' },
             { label: 'Purchases this month', value: s.month.purchases, icon: 'shopping_cart' },
             { label: 'Expenses this month', value: s.month.expenses, icon: 'receipt_long' },
-            { label: 'Receivable (customers)', value: s.receivable, icon: 'call_received' },
-            { label: 'Payable (suppliers)', value: s.payable, icon: 'call_made' }
+            { label: 'Receivable (customers)', value: s.receivable, icon: 'call_received', side: 'RECEIVABLE' },
+            { label: 'Payable (suppliers)', value: s.payable, icon: 'call_made', side: 'PAYABLE' }
           ]; track card.label) {
-            <div class="theme-card bg-white p-4 dark:bg-gray-900">
-              <div class="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400"><mat-icon class="text-[18px]">{{ card.icon }}</mat-icon>{{ card.label }}</div>
-              <div class="mt-1 text-xl font-semibold tabular-nums">₹{{ card.value | accAmount: false }}</div>
-            </div>
+            @if (card.side) {
+              <a routerLink="/accounts/reports/outstanding" [queryParams]="{ side: card.side }" class="theme-card bg-white p-4 hover:border-[var(--app-accent)] dark:bg-gray-900" title="See bill-wise outstanding">
+                <div class="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400"><mat-icon class="text-[18px]">{{ card.icon }}</mat-icon>{{ card.label }}</div>
+                <div class="mt-1 text-xl font-semibold tabular-nums">₹{{ card.value | accAmount: false }}</div>
+              </a>
+            } @else {
+              <div class="theme-card bg-white p-4 dark:bg-gray-900">
+                <div class="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400"><mat-icon class="text-[18px]">{{ card.icon }}</mat-icon>{{ card.label }}</div>
+                <div class="mt-1 text-xl font-semibold tabular-nums">₹{{ card.value | accAmount: false }}</div>
+              </div>
+            }
           }
         </div>
 
@@ -109,6 +118,8 @@ export class AccountsHomeComponent {
     { label: 'Cash / Bank Book', hint: 'Money in and out', icon: 'account_balance_wallet', route: '/accounts/reports/cash-bank' },
     { label: 'Trial Balance', hint: 'All balances, Dr = Cr', icon: 'balance', route: '/accounts/reports/trial-balance' },
     { label: 'Profit & Loss', hint: 'Gross and net profit', icon: 'insights', route: '/accounts/reports/profit-loss' },
+    { label: 'Balance Sheet', hint: 'Assets vs capital & liabilities', icon: 'account_balance', route: '/accounts/reports/balance-sheet' },
+    { label: 'Outstanding', hint: 'Who owes what, bill-wise', icon: 'pending_actions', route: '/accounts/reports/outstanding' },
     { label: 'Ledgers', hint: 'Banks, parties, expense heads', icon: 'account_tree', route: '/accounts/ledgers' },
     { label: 'Opening Balances', hint: 'Starting figures', icon: 'first_page', route: '/accounts/opening-balances' },
     { label: 'Settings', hint: 'Books start date, default bank', icon: 'tune', route: '/accounts/settings' },

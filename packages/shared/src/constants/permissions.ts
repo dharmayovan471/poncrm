@@ -379,6 +379,7 @@ export const PERMISSIONS = {
   ACCOUNTS_VIEW: 'ACCOUNTS_VIEW',
   ACCOUNTS_MASTER_MANAGE: 'ACCOUNTS_MASTER_MANAGE',
   EXPENSE_CREATE: 'EXPENSE_CREATE',
+  VOUCHER_CREATE: 'VOUCHER_CREATE',
   VOUCHER_CANCEL: 'VOUCHER_CANCEL',
   ACCOUNTS_REPORT_VIEW: 'ACCOUNTS_REPORT_VIEW',
 } as const;
@@ -736,6 +737,7 @@ export const PERMISSION_CATALOG: Array<{ code: PermissionCode; module: string; d
   { code: PERMISSIONS.ACCOUNTS_VIEW, module: 'ACCOUNTS', description: 'View ledgers, vouchers and expenses' },
   { code: PERMISSIONS.ACCOUNTS_MASTER_MANAGE, module: 'ACCOUNTS', description: 'Manage account groups, ledgers, opening balances and accounts settings' },
   { code: PERMISSIONS.EXPENSE_CREATE, module: 'ACCOUNTS', description: 'Record expenses and pay unpaid expenses' },
+  { code: PERMISSIONS.VOUCHER_CREATE, module: 'ACCOUNTS', description: 'Enter payment, receipt, contra, journal, debit note and credit note vouchers' },
   { code: PERMISSIONS.VOUCHER_CANCEL, module: 'ACCOUNTS', description: 'Cancel expenses and vouchers' },
-  { code: PERMISSIONS.ACCOUNTS_REPORT_VIEW, module: 'ACCOUNTS', description: 'View day book, ledger, cash/bank book, trial balance and profit & loss' },
+  { code: PERMISSIONS.ACCOUNTS_REPORT_VIEW, module: 'ACCOUNTS', description: 'View day book, ledger, cash/bank book, trial balance, profit & loss, balance sheet and outstanding' },
 ];

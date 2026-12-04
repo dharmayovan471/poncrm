@@ -1,11 +1,16 @@
 import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { ACC_SOURCE_TYPE_LABELS, ACC_VOUCHER_TYPES, ACC_VOUCHER_TYPE_LABELS, type AccSourceType } from '@pon/shared';
+import { RouterLink } from '@angular/router';
+import { ACC_SOURCE_TYPE_LABELS, ACC_VOUCHER_TYPES, ACC_VOUCHER_TYPE_LABELS, PERMISSIONS, type AccSourceType } from '@pon/shared';
 
 import { extractApiError } from '../../../core/api/api-error.util';
+import { PermissionService } from '../../../core/auth/permission.service';
+import { ToastService } from '../../../core/notifications/toast.service';
+import { promptDialog } from '../../../shared/components/prompt-dialog/prompt-dialog.component';
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
 import { AccAmountPipe } from '../accounts.pipes';
 import type { DayBook, VoucherDetail } from '../models/accounts.models';
@@ -14,11 +19,23 @@ import { AccountsService, monthStartIso, todayIso } from '../services/accounts.s
 /** Every voucher in a period. Click one to see its debit and credit lines. */
 @Component({
   selector: 'app-day-book',
-  imports: [DatePipe, FormsModule, MatIconModule, MatProgressSpinnerModule, BreadcrumbComponent, AccAmountPipe],
+  imports: [DatePipe, FormsModule, MatIconModule, MatProgressSpinnerModule, RouterLink, BreadcrumbComponent, AccAmountPipe],
   template: `
     <div class="flex flex-col gap-4">
       <app-breadcrumb [items]="[{ label: 'Accounts', route: '/accounts' }, { label: 'Day Book' }]" />
-      <h1 class="text-page-title">Day Book</h1>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h1 class="text-page-title">Day Book</h1>
+        @if (canCreate) {
+          <div class="flex flex-wrap gap-2 print:hidden">
+            <a routerLink="/accounts/vouchers/new/payment" class="btn-primary btn-sm"><mat-icon>add</mat-icon> Payment</a>
+            <a routerLink="/accounts/vouchers/new/receipt" class="btn-secondary btn-sm"><mat-icon>add</mat-icon> Receipt</a>
+            <a routerLink="/accounts/vouchers/new/contra" class="btn-secondary btn-sm">Contra</a>
+            <a routerLink="/accounts/vouchers/new/journal" class="btn-secondary btn-sm">Journal</a>
+            <a routerLink="/accounts/vouchers/new/debit-note" class="btn-secondary btn-sm">Debit Note</a>
+            <a routerLink="/accounts/vouchers/new/credit-note" class="btn-secondary btn-sm">Credit Note</a>
+          </div>
+        }
+      </div>
 
       <div class="theme-card flex flex-wrap items-end gap-3 bg-white p-4 print:hidden dark:bg-gray-900">
         <div><label class="form-label" for="dbFrom">From</label><input id="dbFrom" type="date" class="form-input form-input-sm" [(ngModel)]="from" /></div>
@@ -65,7 +82,21 @@ import { AccountsService, monthStartIso, todayIso } from '../services/accounts.s
                               <tr><td class="py-1">{{ l.ledgerName }}</td><td class="py-1 text-right tabular-nums">{{ l.debit | accAmount }}</td><td class="py-1 text-right tabular-nums">{{ l.credit | accAmount }}</td></tr>
                             }
                           </table>
+                          @if (d.narration) { <p class="mt-1 text-gray-600 dark:text-gray-400">{{ d.narration }}</p> }
+                          @if (d.settles.length) {
+                            <p class="mt-1 text-gray-600 dark:text-gray-400">Settles:
+                              @for (a of d.settles; track a.billVoucherId) { <span class="mr-2" [class.line-through]="a.billCancelled">{{ a.billNumber }} ₹{{ a.amount | accAmount: false }}</span> }
+                            </p>
+                          }
+                          @if (d.settledBy.length) {
+                            <p class="mt-1 text-gray-600 dark:text-gray-400">Settled by:
+                              @for (a of d.settledBy; track a.voucherId) { <span class="mr-2" [class.line-through]="a.cancelled">{{ a.voucherNumber }} ({{ a.voucherDate | date: 'dd MMM' }}) ₹{{ a.amount | accAmount: false }}</span> }
+                            </p>
+                          }
                           @if (d.cancelReason) { <p class="mt-1 text-red-600">Cancelled: {{ d.cancelReason }}</p> }
+                          @if (d.isManual && d.status === 'POSTED' && canCancel) {
+                            <button type="button" class="btn-secondary btn-sm mt-2 print:hidden" (click)="cancel(d.id, d.voucherNumber); $event.stopPropagation()">Cancel voucher</button>
+                          }
                         } @else { <mat-spinner diameter="18" /> }
                       </td>
                     </tr>
@@ -84,6 +115,11 @@ import { AccountsService, monthStartIso, todayIso } from '../services/accounts.s
 })
 export class DayBookComponent {
   private readonly accounts = inject(AccountsService);
+  private readonly dialog = inject(MatDialog);
+  private readonly toast = inject(ToastService);
+  private readonly permissions = inject(PermissionService);
+  protected readonly canCreate = this.permissions.has(PERMISSIONS.VOUCHER_CREATE);
+  protected readonly canCancel = this.permissions.has(PERMISSIONS.VOUCHER_CANCEL);
   protected readonly types = ACC_VOUCHER_TYPES;
   protected from = monthStartIso();
   protected to = todayIso();
@@ -128,6 +164,20 @@ export class DayBookComponent {
     this.openId.set(id);
     this.detail.set(null);
     this.accounts.voucher(id).subscribe((res) => res.success && this.openId() === id && this.detail.set(res.data));
+  }
+
+  protected cancel(id: string, number: string): void {
+    promptDialog(this.dialog, { title: `Cancel ${number}?`, label: 'Reason', confirmLabel: 'Cancel voucher', required: true, maxLength: 500 }).subscribe((reason) => {
+      if (!reason) return;
+      this.accounts.cancelVoucher(id, reason).subscribe({
+        next: (res) => {
+          if (!res.success) return this.toast.error(res.error.message);
+          this.toast.success(`${number} cancelled.`);
+          this.run();
+        },
+        error: (err: unknown) => this.toast.error(extractApiError(err).message),
+      });
+    });
   }
 
   protected print(): void {

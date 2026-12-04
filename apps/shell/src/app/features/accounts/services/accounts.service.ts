@@ -6,6 +6,7 @@ import type {
   CreateAccGroupInput,
   CreateAccLedgerBody,
   CreateExpenseBody,
+  CreateVoucherBody,
   ExpenseListQuery,
   PayExpenseBody,
   SaveOpeningBalancesInput,
@@ -20,9 +21,12 @@ import type {
   AccLedger,
   AccSettings,
   AccSummary,
+  BalanceSheet,
   DayBook,
   ExpenseList,
   LedgerStatement,
+  OpenBill,
+  Outstanding,
   OpeningBalances,
   PostingIssue,
   ProfitLoss,
@@ -95,6 +99,21 @@ export class AccountsService {
   }
   voucher(id: string): Observable<ApiResponse<VoucherDetail>> {
     return this.api.get<VoucherDetail>(`/accounts/vouchers/${id}`);
+  }
+  createVoucher(body: CreateVoucherBody): Observable<ApiResponse<VoucherDetail>> {
+    return this.api.post<VoucherDetail>('/accounts/vouchers', body);
+  }
+  cancelVoucher(id: string, reason: string): Observable<ApiResponse<VoucherDetail>> {
+    return this.api.post<VoucherDetail>(`/accounts/vouchers/${id}/cancel`, { reason });
+  }
+  bills(query: { ledgerId: string; asOf?: string; includeSettled?: boolean }): Observable<ApiResponse<OpenBill[]>> {
+    return this.api.get<OpenBill[]>('/accounts/bills', query as ApiQueryParams);
+  }
+  outstanding(query: { side: 'PAYABLE' | 'RECEIVABLE'; asOf: string }): Observable<ApiResponse<Outstanding>> {
+    return this.api.get<Outstanding>('/accounts/reports/outstanding', query);
+  }
+  balanceSheet(asOf: string): Observable<ApiResponse<BalanceSheet>> {
+    return this.api.get<BalanceSheet>('/accounts/reports/balance-sheet', { asOf });
   }
   ledgerStatement(query: { ledgerId: string; from: string; to: string }): Observable<ApiResponse<LedgerStatement>> {
     return this.api.get<LedgerStatement>('/accounts/reports/ledger', query);

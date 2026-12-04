@@ -1,4 +1,4 @@
-import type { AccLedgerKind, AccNature, AccVoucherType } from '@pon/shared';
+import type { AccAgeingBucket, AccLedgerKind, AccNature, AccVoucherType } from '@pon/shared';
 
 type Money = string;
 
@@ -129,7 +129,74 @@ export interface VoucherDetail extends DayBookVoucher {
   cancelledAt: string | null;
   cancelReason: string | null;
   createdAt: string;
+  /** Entered by hand in Accounts (can be cancelled here). */
+  isManual: boolean;
   lines: Array<{ id: string; lineNumber: number; ledgerId: string; ledgerName: string; debit: Money; credit: Money; narration: string | null }>;
+  /** Bills this voucher settles. */
+  settles: Array<{ billVoucherId: string; billNumber: string; ledgerName: string; amount: Money; billCancelled: boolean }>;
+  /** Payments/receipts that settle this voucher (when it is a bill). */
+  settledBy: Array<{ voucherId: string; voucherNumber: string; voucherType: AccVoucherType; voucherDate: string; amount: Money; cancelled: boolean }>;
+}
+
+export interface OpenBill {
+  billVoucherId: string;
+  ledgerId: string;
+  voucherType: AccVoucherType;
+  voucherNumber: string;
+  billNumber: string;
+  referenceNumber: string | null;
+  narration: string | null;
+  billDate: string;
+  dueDate: string;
+  ageDays: number;
+  overdueDays: number;
+  bucket: AccAgeingBucket;
+  amount: Money;
+  settled: Money;
+  pending: Money;
+}
+
+export interface OutstandingParty {
+  ledgerId: string;
+  code: string;
+  name: string;
+  groupName: string;
+  billCount: number;
+  buckets: Record<AccAgeingBucket, Money>;
+  pendingBills: Money;
+  overdue: Money;
+  onAccount: Money;
+  balance: Money;
+  oldestBillDate: string | null;
+}
+
+export interface Outstanding {
+  side: 'PAYABLE' | 'RECEIVABLE';
+  asOf: string;
+  parties: OutstandingParty[];
+  totals: { buckets: Record<AccAgeingBucket, Money>; pendingBills: Money; overdue: Money; onAccount: Money; balance: Money };
+}
+
+export interface BalanceSheetNode {
+  groupId: string;
+  name: string;
+  amount: Money;
+  ledgers: Array<{ ledgerId: string; name: string; amount: Money }>;
+  children: BalanceSheetNode[];
+}
+
+export interface BalanceSheet {
+  asOf: string;
+  from: string;
+  liabilities: BalanceSheetNode[];
+  assets: BalanceSheetNode[];
+  netProfit: Money;
+  closingStock: Money;
+  openingStock: Money;
+  difference: Money;
+  totalLiabilities: Money;
+  totalAssets: Money;
+  warnings: { grnsNotInvoiced: number; deliveriesNotInvoiced: number; unpostedDocuments: number };
 }
 
 export interface LedgerStatement {

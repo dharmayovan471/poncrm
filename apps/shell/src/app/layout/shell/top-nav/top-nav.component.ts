@@ -405,6 +405,9 @@ export class TopNavComponent {
             { label: 'Accounts Home', description: 'Cash, bank and this month at a glance', icon: 'dashboard', route: '/accounts', permission: PERMISSIONS.ACCOUNTS_VIEW },
             { label: 'Expenses', description: 'EB, rent, salary, tea, diesel...', icon: 'receipt_long', route: '/accounts/expenses', permission: PERMISSIONS.ACCOUNTS_VIEW },
             { label: 'New Expense', description: 'Record a paid or unpaid expense', icon: 'add_circle', route: '/accounts/expenses/new', permission: PERMISSIONS.EXPENSE_CREATE },
+            { label: 'Payment', description: 'Pay suppliers, advances, several bills at once', icon: 'north_east', route: '/accounts/vouchers/new/payment', permission: PERMISSIONS.VOUCHER_CREATE },
+            { label: 'Receipt', description: 'Money received from customers and others', icon: 'south_west', route: '/accounts/vouchers/new/receipt', permission: PERMISSIONS.VOUCHER_CREATE },
+            { label: 'Contra / Journal / Notes', description: 'Cash-bank transfer, adjustments, debit & credit notes', icon: 'swap_horiz', route: '/accounts/vouchers/new/journal', permission: PERMISSIONS.VOUCHER_CREATE },
             { label: 'Unposted Documents', description: 'Purchase/Sales entries not in the books yet', icon: 'sync_problem', route: '/accounts/unposted', permission: PERMISSIONS.ACCOUNTS_VIEW },
           ],
         },
@@ -416,6 +419,8 @@ export class TopNavComponent {
             { label: 'Cash / Bank Book', description: 'Money in and out', icon: 'account_balance_wallet', route: '/accounts/reports/cash-bank', permission: PERMISSIONS.ACCOUNTS_REPORT_VIEW },
             { label: 'Trial Balance', description: 'All balances, debit equals credit', icon: 'balance', route: '/accounts/reports/trial-balance', permission: PERMISSIONS.ACCOUNTS_REPORT_VIEW },
             { label: 'Profit & Loss', description: 'Gross and net profit', icon: 'insights', route: '/accounts/reports/profit-loss', permission: PERMISSIONS.ACCOUNTS_REPORT_VIEW },
+            { label: 'Balance Sheet', description: 'Assets against capital & liabilities', icon: 'account_balance', route: '/accounts/reports/balance-sheet', permission: PERMISSIONS.ACCOUNTS_REPORT_VIEW },
+            { label: 'Outstanding', description: 'Receivables & payables, bill-wise, aged', icon: 'pending_actions', route: '/accounts/reports/outstanding', permission: PERMISSIONS.ACCOUNTS_REPORT_VIEW },
           ],
         },
         {
