@@ -67,7 +67,7 @@ export class ShellComponent {
   }
 
   private companyName(): string {
-    return this.auth.user()?.tenant?.companyName || 'SkyThinks';
+    return this.auth.user()?.tenant?.companyName || 'SkyThings';
   }
 
   /**

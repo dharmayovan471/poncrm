@@ -1,14 +1,14 @@
 import { Component, Input, signal } from '@angular/core';
 
 /**
- * Loading mark: the SkyThinks "S" turning gently, with an optional caption.
- * Uses the same transparent asset as the app bar (`public/skythinks-mark.png`).
+ * Loading mark: the SkyThings "S" turning gently, with an optional caption.
+ * Uses the same transparent asset as the app bar (`public/skythings-mark.png`).
  */
 @Component({
   selector: 'app-brand-loader',
   template: `
     <div class="loader" role="status" [attr.aria-label]="message || 'Loading'">
-      <img src="skythinks-mark.png" alt="" [style.width.px]="size()" [style.height.px]="size()" class="mark" />
+      <img src="skythings-mark.png" alt="" [style.width.px]="size()" [style.height.px]="size()" class="mark" />
       @if (message) {
         <span class="loader-message">{{ message }}</span>
       }

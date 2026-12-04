@@ -47,7 +47,7 @@ interface ChatTurn {
             <div class="flex items-center gap-2">
               <mat-icon class="text-[color:var(--app-accent)]">forum</mat-icon>
               <div>
-                <h2 class="text-sm font-semibold leading-tight">Ask SkyThinks</h2>
+                <h2 class="text-sm font-semibold leading-tight">Ask SkyThings</h2>
                 <p class="text-[11px] opacity-70">Answers from your own records</p>
               </div>
             </div>

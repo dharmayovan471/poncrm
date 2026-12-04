@@ -80,7 +80,7 @@ export function AuthShowcase({ slides = CRM_SLIDES }: { slides?: Slide[] }) {
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/skythinks-mark.png"
+          src="/skythings-mark.png"
           alt=""
           width={52}
           height={52}
@@ -88,7 +88,7 @@ export function AuthShowcase({ slides = CRM_SLIDES }: { slides?: Slide[] }) {
           style={{ height: '3.25rem', width: '3.25rem' }}
         />
         <span>
-          Sky<span className="font-normal opacity-90">Thinks</span>
+          Sky<span className="font-normal opacity-90">Things</span>
         </span>
       </a>
 
@@ -132,7 +132,7 @@ export function AuthShowcase({ slides = CRM_SLIDES }: { slides?: Slide[] }) {
       <p className="relative z-10 text-xs text-white/50">
         ©&nbsp;{new Date().getFullYear()}{' '}
         <a href={COMPANY_URL} target="_blank" rel="noreferrer" className="underline-offset-2 hover:text-white/80 hover:underline">
-          SkyThinks
+          SkyThings
         </a>
         . CRM &amp; ERP platform.
       </p>

@@ -5,11 +5,11 @@ import { THEME_INIT_SCRIPT } from '@/lib/theme';
 import { ThemeProvider } from '@/components/theme/theme-provider';
 
 export const metadata: Metadata = {
-  title: 'SkyThinks — CRM & ERP',
-  description: 'SkyThinks — multi-tenant CRM and ERP platform for sales, purchasing and inventory.',
+  title: 'SkyThings — CRM & ERP',
+  description: 'SkyThings — multi-tenant CRM and ERP platform for sales, purchasing and inventory.',
   icons: {
-    icon: [{ url: '/skythinks-mark-192.png', type: 'image/png', sizes: '192x192' }],
-    apple: '/skythinks-mark.png',
+    icon: [{ url: '/skythings-mark-192.png', type: 'image/png', sizes: '192x192' }],
+    apple: '/skythings-mark.png',
   },
 };
 

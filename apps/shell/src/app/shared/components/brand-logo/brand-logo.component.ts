@@ -1,18 +1,18 @@
 import { Component, Input, signal } from '@angular/core';
 
 /**
- * The SkyThinks mark (the multicolour "S"), served from
- * `public/skythinks-mark.png`. Transparent, so it reads on the purple app
+ * The SkyThings mark (the multicolour "S"), served from
+ * `public/skythings-mark.png`. Transparent, so it reads on the purple app
  * bar and on white alike.
  */
 @Component({
   selector: 'app-brand-logo',
   template: `
     <img
-      src="skythinks-mark.png"
+      src="skythings-mark.png"
       [attr.width]="size()"
       [attr.height]="size()"
-      [attr.alt]="label ? 'SkyThinks' : ''"
+      [attr.alt]="label ? 'SkyThings' : ''"
       [attr.aria-hidden]="label ? null : 'true'"
       [style.width.px]="size()"
       [style.height.px]="size()"
