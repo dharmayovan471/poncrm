@@ -129,9 +129,10 @@ export function AuthShowcase({ slides = CRM_SLIDES }: { slides?: Slide[] }) {
     <div className="stk-showcase relative hidden overflow-hidden text-white lg:flex lg:w-[52%] lg:flex-col lg:justify-between lg:gap-6 lg:p-12 xl:p-14 [@media(max-height:820px)]:lg:py-8">
       {/* ---------- backdrop: aurora, dot grid, orbits ---------- */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-        <div className="stk-aurora absolute -left-32 -top-40 h-[34rem] w-[34rem] rounded-full bg-cyan-400/30 blur-3xl" />
-        <div className="stk-aurora absolute -right-40 top-1/4 h-[30rem] w-[30rem] rounded-full bg-fuchsia-500/25 blur-3xl [animation-delay:-6s]" />
-        <div className="stk-aurora absolute -bottom-48 left-1/4 h-[36rem] w-[36rem] rounded-full bg-blue-600/35 blur-3xl [animation-delay:-11s]" />
+        <div className="stk-aurora absolute -left-32 -top-40 h-[34rem] w-[34rem] rounded-full bg-cyan-400/20 blur-3xl" />
+        <div className="stk-aurora absolute -right-40 top-1/4 h-[30rem] w-[30rem] rounded-full bg-fuchsia-500/15 blur-3xl [animation-delay:-6s]" />
+        <div className="stk-aurora absolute -bottom-48 left-1/4 h-[36rem] w-[36rem] rounded-full bg-indigo-600/20 blur-3xl [animation-delay:-11s]" />
+        <div className="stk-aurora absolute right-10 top-8 h-56 w-56 rounded-full bg-amber-300/10 blur-3xl [animation-delay:-3s]" />
         <div className="stk-dots absolute inset-0 opacity-[0.18]" />
         <div className="stk-orbit absolute left-1/2 top-1/2 h-[46rem] w-[46rem] -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/10">
           <span className="absolute -top-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rounded-full bg-cyan-300 shadow-[0_0_18px_6px_rgba(103,232,249,0.55)]" />

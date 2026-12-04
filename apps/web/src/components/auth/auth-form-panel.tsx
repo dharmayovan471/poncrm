@@ -1,15 +1,12 @@
 /**
  * Right half of the sign-in pages: logo, heading, the form in a card and a
- * short trust line. Soft brand-coloured light in the corners echoes the promo
- * panel without competing with the form.
+ * short trust line, on a neutral dotted canvas so the logo stands out.
  */
 export function AuthFormPanel({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
   return (
-    <div className="relative flex flex-1 flex-col items-center justify-center overflow-hidden px-6 py-12">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-        <div className="stk-aurora absolute -right-24 -top-24 h-72 w-72 rounded-full bg-cyan-300/20 blur-3xl" />
-        <div className="stk-aurora absolute -bottom-28 -left-20 h-80 w-80 rounded-full bg-violet-400/20 blur-3xl [animation-delay:-9s]" />
-      </div>
+    <div className="stk-form-side relative flex flex-1 flex-col items-center justify-center overflow-hidden px-6 py-12">
+      {/* Soft white glow behind the logo and card lifts them off the dot grid. */}
+      <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 h-[36rem] w-[36rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/80 blur-3xl" />
 
       <div className="relative flex w-full max-w-md flex-col gap-6">
         <div className="stk-in flex justify-center">

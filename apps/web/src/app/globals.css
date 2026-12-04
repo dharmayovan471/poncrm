@@ -88,10 +88,13 @@ body {
    Brand colours are fixed here on purpose: this panel is the product's own
    identity, not a tenant theme. */
 .stk-showcase {
+  /* Midnight base so the colourful logo and gradient headline stand out
+     instead of melting into a background of the same blue-purple. */
   background:
-    radial-gradient(120% 80% at 0% 0%, #1e3a8a 0%, transparent 55%),
-    radial-gradient(90% 70% at 100% 100%, #6d28d9 0%, transparent 60%),
-    linear-gradient(150deg, #0b1440 0%, #1e1b6b 45%, #3b1a7a 100%);
+    radial-gradient(70% 55% at 0% 0%, rgb(34 211 238 / 0.16) 0%, transparent 60%),
+    radial-gradient(60% 50% at 100% 100%, rgb(217 70 239 / 0.14) 0%, transparent 60%),
+    radial-gradient(40% 35% at 85% 10%, rgb(251 191 36 / 0.07) 0%, transparent 70%),
+    linear-gradient(160deg, #050816 0%, #0a1024 55%, #0f172a 100%);
 }
 
 .stk-dots {
@@ -196,9 +199,21 @@ body {
   border-radius: 1.25rem;
   background: #fff;
   box-shadow:
-    0 1px 2px rgb(15 23 42 / 0.04),
-    0 20px 50px -20px rgb(76 29 149 / 0.25);
-  border: 1px solid rgb(226 232 240 / 0.9);
+    0 1px 2px rgb(15 23 42 / 0.05),
+    0 24px 48px -24px rgb(15 23 42 / 0.25);
+  border: 1px solid #e2e8f0;
+}
+
+/* Right half: neutral light canvas with a faint dot grid, so the logo's
+   colours are the brightest thing on that side. */
+.stk-form-side {
+  background-color: #f1f5f9;
+  background-image: radial-gradient(rgb(100 116 139 / 0.18) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+[data-mode="dark"] .stk-form-side {
+  background-color: #020617;
+  background-image: radial-gradient(rgb(148 163 184 / 0.12) 1px, transparent 1px);
 }
 [data-mode="dark"] .stk-form-card {
   background: #0f172a;
