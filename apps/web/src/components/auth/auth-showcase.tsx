@@ -24,6 +24,16 @@ const BRAND_URL = 'https://skythinks.com/';
 /** Tenant sign-in: what the product does for a business. */
 export const CRM_SLIDES: Slide[] = [
   {
+    icon: <UsersIcon />,
+    title: 'Leads to loyal customers',
+    description: 'Capture leads, follow up on time and move deals through your pipeline to a confirmed order.',
+  },
+  {
+    icon: <MegaphoneIcon />,
+    title: 'Campaigns that convert',
+    description: 'Segment your contacts, run campaigns on every channel and see which ones bring business.',
+  },
+  {
     icon: <CartIcon />,
     title: 'Purchase to payment, in one flow',
     description: 'Requisition, PO, material inward, supplier bill and payment, with approvals and print-ready documents.',
@@ -65,10 +75,10 @@ export const PLATFORM_SLIDES: Slide[] = [
 ];
 
 const TENANT_CARDS: FloatCard[] = [
+  { icon: <UsersIcon />, label: 'New leads', value: '24', note: 'This week, 6 hot', tone: 'cyan' },
+  { icon: <MegaphoneIcon />, label: 'Campaign reach', value: '8.2 K', note: '▲ 32% open rate', tone: 'violet' },
   { icon: <ChartIcon />, label: 'Sales this month', value: '₹12.4 L', note: '▲ 18% vs last month', tone: 'emerald' },
-  { icon: <LedgerIcon />, label: 'GST summary', value: 'Ready', note: 'Output vs input, auto-built', tone: 'cyan' },
-  { icon: <BoxIcon />, label: 'Low stock', value: '3 items', note: 'Raise a requisition', tone: 'amber' },
-  { icon: <TruckIcon />, label: 'Deliveries today', value: '5 lots', note: 'All in stock ✓', tone: 'violet' },
+  { icon: <LedgerIcon />, label: 'GST summary', value: 'Ready', note: 'Output vs input, auto-built', tone: 'amber' },
 ];
 
 const PLATFORM_CARDS: FloatCard[] = [
@@ -78,8 +88,8 @@ const PLATFORM_CARDS: FloatCard[] = [
   { icon: <ClockIcon />, label: 'Uptime', value: '24 × 7', note: 'Cloud hosted', tone: 'amber' },
 ];
 
-const WORDS = ['purchase', 'stock', 'sales', 'payroll', 'accounts'];
-const MODULES = ['Purchase', 'Sales', 'Stock', 'HRMS', 'Accounts', 'Reports'];
+const WORDS = ['leads', 'campaigns', 'purchase', 'stock', 'sales', 'payroll', 'accounts'];
+const MODULES = ['CRM', 'Marketing', 'Purchase', 'Sales', 'Stock', 'HRMS', 'Accounts', 'Reports'];
 const AUTO_ADVANCE_MS = 5500;
 const WORD_MS = 2200;
 
@@ -116,7 +126,7 @@ export function AuthShowcase({ slides = CRM_SLIDES }: { slides?: Slide[] }) {
   const slide = slides[active]!;
 
   return (
-    <div className="stk-showcase relative hidden overflow-hidden text-white lg:flex lg:w-[52%] lg:flex-col lg:justify-between lg:p-12 xl:p-14">
+    <div className="stk-showcase relative hidden overflow-hidden text-white lg:flex lg:w-[52%] lg:flex-col lg:justify-between lg:gap-6 lg:p-12 xl:p-14 [@media(max-height:820px)]:lg:py-8">
       {/* ---------- backdrop: aurora, dot grid, orbits ---------- */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
         <div className="stk-aurora absolute -left-32 -top-40 h-[34rem] w-[34rem] rounded-full bg-cyan-400/30 blur-3xl" />
@@ -152,19 +162,19 @@ export function AuthShowcase({ slides = CRM_SLIDES }: { slides?: Slide[] }) {
       </a>
 
       {/* ---------- hero ---------- */}
-      <div className="relative z-10 flex flex-col gap-7">
+      <div className="relative z-10 flex flex-col gap-7 [@media(max-height:820px)]:gap-5">
         <div className="stk-in flex flex-col gap-3 [animation-delay:120ms]">
           <p className="text-xs font-semibold uppercase tracking-[0.3em] text-cyan-200/90">
             Dream · Innovate · Automate · Grow
           </p>
           {platform ? (
-            <h1 className="text-4xl font-bold leading-[1.15] xl:text-[2.75rem]">
+            <h1 className="text-4xl font-bold leading-[1.15] xl:text-[2.75rem] [@media(max-height:820px)]:text-[2rem]">
               Run the whole platform <span className="stk-gradient-text">from one console.</span>
             </h1>
           ) : (
-            <h1 className="text-4xl font-bold leading-[1.15] xl:text-[2.75rem]">
+            <h1 className="text-4xl font-bold leading-[1.15] xl:text-[2.75rem] [@media(max-height:820px)]:text-[2rem]">
               Automate your{' '}
-              <span className="relative inline-block min-w-[6.5ch] align-baseline">
+              <span className="relative inline-block min-w-[9ch] align-baseline">
                 <span key={WORDS[word]} className="stk-word stk-gradient-text inline-block">
                   {WORDS[word]}
                 </span>
@@ -176,7 +186,7 @@ export function AuthShowcase({ slides = CRM_SLIDES }: { slides?: Slide[] }) {
           <p className="max-w-md text-[15px] leading-relaxed text-white/75">
             {platform
               ? 'Tenants, modules, subscriptions and security: everything the operator needs, in one place.'
-              : 'Purchase, stock, sales, HRMS and accounts that talk to each other. GST-ready, built for growing Indian businesses.'}
+              : 'CRM, marketing, purchase, stock, sales, HRMS and accounts that talk to each other. GST-ready, built for growing Indian businesses.'}
           </p>
         </div>
 
@@ -185,7 +195,7 @@ export function AuthShowcase({ slides = CRM_SLIDES }: { slides?: Slide[] }) {
           {cards.map((c, i) => (
             <div
               key={c.label}
-              className="stk-float rounded-2xl border border-white/15 bg-white/[0.07] p-3.5 shadow-xl shadow-black/20 backdrop-blur-md"
+              className="stk-float rounded-2xl border border-white/15 bg-white/[0.07] p-3.5 [@media(max-height:820px)]:p-3 shadow-xl shadow-black/20 backdrop-blur-md"
               style={{ animationDelay: `${i * -1.4}s` }}
             >
               <div className="flex items-center gap-2.5">
@@ -221,7 +231,7 @@ export function AuthShowcase({ slides = CRM_SLIDES }: { slides?: Slide[] }) {
         </div>
 
         {!platform && (
-          <div className="stk-in flex flex-wrap gap-2 [animation-delay:480ms]">
+          <div className="stk-in flex flex-wrap gap-2 [animation-delay:480ms] [@media(max-height:820px)]:hidden">
             {MODULES.map((m) => (
               <span key={m} className="rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-xs font-medium text-white/80 backdrop-blur transition-colors hover:border-cyan-200/50 hover:text-white">
                 {m}
@@ -263,6 +273,22 @@ export function AuthShowcase({ slides = CRM_SLIDES }: { slides?: Slide[] }) {
 /* ------------------------------------------------------------------ icons */
 
 const iconProps = { xmlns: 'http://www.w3.org/2000/svg', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.75, className: 'h-5 w-5' } as const;
+
+function UsersIcon() {
+  return (
+    <svg {...iconProps}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z" />
+    </svg>
+  );
+}
+
+function MegaphoneIcon() {
+  return (
+    <svg {...iconProps}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M10.34 15.84c-.688-.06-1.386-.09-2.09-.09H7.5a4.5 4.5 0 1 1 0-9h.75c.704 0 1.402-.03 2.09-.09m0 9.18c.253.962.584 1.892.985 2.783.247.55.06 1.21-.463 1.511l-.657.38c-.551.318-1.26.117-1.527-.461a20.845 20.845 0 0 1-1.44-4.282m3.102.069a18.03 18.03 0 0 1-.59-4.59c0-1.586.205-3.124.59-4.59m0 9.18a23.848 23.848 0 0 1 8.835 2.535M10.34 6.66a23.847 23.847 0 0 0 8.835-2.535m0 0A23.74 23.74 0 0 0 18.795 3m.38 1.125a23.91 23.91 0 0 1 1.014 5.395m-1.014 8.855c-.118.38-.245.754-.38 1.125m.38-1.125a23.91 23.91 0 0 0 1.014-5.395m0-3.46c.495.413.811 1.035.811 1.73 0 .695-.316 1.317-.811 1.73m0-3.46a24.347 24.347 0 0 1 0 3.46" />
+    </svg>
+  );
+}
 
 function CartIcon() {
   return (
