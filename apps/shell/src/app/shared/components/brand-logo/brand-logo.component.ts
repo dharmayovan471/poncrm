@@ -1,22 +1,19 @@
 import { Component, Input, signal } from '@angular/core';
 
 /**
- * The SkyThings mark (the multicolour "S"), served from
- * `public/skythings-mark.png`. Transparent, so it reads on the purple app
- * bar and on white alike.
+ * The SkyThinks mark (the "S" with its orbit), served from
+ * `public/skythinks-ai-mark.png`, on a small white tile.
  */
 @Component({
   selector: 'app-brand-logo',
   template: `
-    <img
-      src="skythings-mark.png"
-      [attr.width]="size()"
-      [attr.height]="size()"
-      [attr.alt]="label ? 'SkyThings' : ''"
-      [attr.aria-hidden]="label ? null : 'true'"
-      [style.width.px]="size()"
-      [style.height.px]="size()"
-    />
+    <span class="tile" [style.width.px]="size()" [style.height.px]="size()">
+      <img
+        src="skythinks-ai-mark.png"
+        [attr.alt]="label ? 'SkyThinks' : ''"
+        [attr.aria-hidden]="label ? null : 'true'"
+      />
+    </span>
   `,
   styles: [
     `
@@ -26,7 +23,19 @@ import { Component, Input, signal } from '@angular/core';
         line-height: 0;
       }
 
+      /* A white tile keeps the mark's own colours true on any app-bar theme. */
+      .tile {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 0.5rem;
+        background: #fff;
+        box-shadow: 0 1px 2px rgb(15 23 42 / 0.18);
+      }
+
       img {
+        width: 84%;
+        height: 84%;
         object-fit: contain;
       }
     `,

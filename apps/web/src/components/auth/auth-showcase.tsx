@@ -10,6 +10,8 @@ interface Slide {
 
 /** The public company site — the logo, the copyright line and the promo CTA all point here. */
 const COMPANY_URL = 'https://saarccases.com/';
+/** The product's own site: the SkyThinks name and logo link here. */
+const BRAND_URL = 'https://skythinks.com/';
 
 export const CRM_SLIDES: Slide[] = [
   {
@@ -73,14 +75,14 @@ export function AuthShowcase({ slides = CRM_SLIDES }: { slides?: Slide[] }) {
       </div>
 
       <a
-        href={COMPANY_URL}
+        href={BRAND_URL}
         target="_blank"
         rel="noreferrer"
         className="group relative z-10 flex w-fit items-center gap-3.5 text-2xl font-semibold tracking-tight transition-transform duration-300 hover:scale-[1.03]"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/skythings-mark.png"
+          src="/skythinks-ai-mark.png"
           alt=""
           width={52}
           height={52}
@@ -88,7 +90,7 @@ export function AuthShowcase({ slides = CRM_SLIDES }: { slides?: Slide[] }) {
           style={{ height: '3.25rem', width: '3.25rem' }}
         />
         <span>
-          Sky<span className="font-normal opacity-90">Things</span>
+          Sky<span className="font-normal opacity-90">Thinks</span>
         </span>
       </a>
 
@@ -131,8 +133,8 @@ export function AuthShowcase({ slides = CRM_SLIDES }: { slides?: Slide[] }) {
 
       <p className="relative z-10 text-xs text-white/50">
         ©&nbsp;{new Date().getFullYear()}{' '}
-        <a href={COMPANY_URL} target="_blank" rel="noreferrer" className="underline-offset-2 hover:text-white/80 hover:underline">
-          SkyThings
+        <a href={BRAND_URL} target="_blank" rel="noreferrer" className="underline-offset-2 hover:text-white/80 hover:underline">
+          SkyThinks
         </a>
         . CRM &amp; ERP platform.
       </p>

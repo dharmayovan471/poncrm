@@ -2,12 +2,12 @@
 <html lang="en" class="theme-gray">
   <head>
     <meta charset="utf-8" />
-    <title>SkyThings — CRM &amp; ERP</title>
+    <title>SkyThinks — CRM &amp; ERP</title>
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <!-- The company's own mark; the .ico stays as a fallback for older browsers. -->
-    <link rel="icon" type="image/png" sizes="192x192" href="skythings-mark-192.png" />
-    <link rel="apple-touch-icon" href="skythings-mark.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="skythinks-ai-mark-192.png" />
+    <link rel="apple-touch-icon" href="skythinks-ai-mark.png" />
     <link rel="alternate icon" type="image/x-icon" href="favicon.ico" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -44,6 +44,62 @@
     </script>
   </head>
   <body>
-    <app-root></app-root>
+    <!--
+      Start-up splash. Lives inside <app-root>, so Angular replaces it the
+      moment the app boots; plain HTML/CSS so it shows before any script runs.
+    -->
+    <app-root>
+      <div class="stk-splash" role="status" aria-label="Loading SkyThinks">
+        <img class="stk-splash-logo" src="skythinks-ai-logo.png" alt="SkyThinks Tech AI" />
+        <div class="stk-orb">
+          <svg viewBox="0 0 100 100" aria-hidden="true">
+            <defs>
+              <linearGradient id="stkSplashRing" x1="0" y1="1" x2="1" y2="0">
+                <stop offset="0" stop-color="#a855f7" />
+                <stop offset="0.55" stop-color="#2563eb" />
+                <stop offset="1" stop-color="#22d3ee" />
+              </linearGradient>
+              <radialGradient id="stkSplashBall" cx="0.35" cy="0.35" r="0.7">
+                <stop offset="0" stop-color="#93c5fd" />
+                <stop offset="0.6" stop-color="#2563eb" />
+                <stop offset="1" stop-color="#1e3a8a" />
+              </radialGradient>
+            </defs>
+            <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(148,163,184,.18)" stroke-width="5" />
+            <circle cx="50" cy="50" r="44" fill="none" stroke="url(#stkSplashRing)" stroke-width="5" stroke-linecap="round" stroke-dasharray="230 46.5" />
+            <circle cx="71.7" cy="11.7" r="9" fill="#60a5fa" opacity=".35" />
+            <circle cx="71.7" cy="11.7" r="6" fill="url(#stkSplashBall)" />
+          </svg>
+          <div class="stk-core"><img src="skythinks-ai-mark.png" alt="" /></div>
+        </div>
+        <div class="stk-caption">Loading...</div>
+        <div class="stk-bar"><span></span></div>
+        <div class="stk-tagline"><i></i>Brighter Tech &bull; Bigger Possibilities<i></i></div>
+      </div>
+      <style>
+        .stk-splash {
+          position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem;
+          font-family: Inter, system-ui, sans-serif; background:
+            radial-gradient(60rem 32rem at -10% -12%, rgba(56,189,248,.45), transparent 62%),
+            radial-gradient(52rem 30rem at 112% 112%, rgba(168,85,247,.42), transparent 62%),
+            #f8fafc;
+        }
+        .stk-splash-logo { width: min(26rem, 80vw); height: auto; margin-bottom: 1.5rem; }
+        .stk-orb { position: relative; width: 7.5rem; height: 7.5rem; display: flex; align-items: center; justify-content: center; }
+        .stk-orb svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; animation: stk-turn 1.3s linear infinite; }
+        .stk-core { width: 66%; height: 66%; border-radius: 9999px; background: #fff; display: flex; align-items: center; justify-content: center;
+          box-shadow: 0 0 0 1px rgba(99,102,241,.08), 0 10px 30px rgba(124,58,237,.2); }
+        .stk-core img { width: 68%; height: 68%; object-fit: contain; }
+        .stk-caption { font-size: 1.25rem; font-weight: 600; letter-spacing: .22em; padding-left: .22em; color: #1e1b4b; }
+        .stk-bar { position: relative; width: min(18rem, 70vw); height: .5rem; border-radius: 9999px; overflow: hidden; background: rgba(148,163,184,.2); }
+        .stk-bar span { position: absolute; inset: 0 auto 0 0; width: 45%; border-radius: 9999px; background: linear-gradient(90deg,#22d3ee,#2563eb,#a855f7);
+          animation: stk-slide 1.4s cubic-bezier(.65,0,.35,1) infinite; }
+        .stk-tagline { display: flex; align-items: center; gap: .9rem; margin-top: .75rem; font-size: .85rem; letter-spacing: .16em; color: #64748b; }
+        .stk-tagline i { display: block; width: 4rem; height: 1px; background: #cbd5e1; }
+        @keyframes stk-turn { to { transform: rotate(360deg); } }
+        @keyframes stk-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(230%); } }
+        @media (prefers-reduced-motion: reduce) { .stk-orb svg { animation-duration: 4s; } .stk-bar span { animation-duration: 3s; } }
+      </style>
+    </app-root>
   </body>
 </html>

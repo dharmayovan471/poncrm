@@ -116,13 +116,10 @@ body {
    ============================================================
    Every waiting state in the app already renders Angular Material's
    <mat-spinner>. Rather than touch 130+ templates, the spinner's own arc is
-   hidden and the SkyThings orbit (a faint ring with the logo's satellite on
-   it) is drawn in its place, so the whole app picks up the brand from this one
-   rule. Turning the ring sends the satellite round the orbit. The mark is an
-   inline data-URI (no extra request) and is masked rather than used as a
-   background image so it takes the live theme accent instead of a baked-in
-   colour. */
-@keyframes skythings-orbit-turn {
+   hidden and the SkyThinks orbit is drawn in its place: a blue-to-purple ring
+   with a gap, and the satellite leading it. The shape is an inline SVG mask
+   over a gradient, so it costs no request. */
+@keyframes skythinks-orbit-turn {
   to {
     transform: rotate(360deg);
   }
@@ -132,8 +129,6 @@ body {
 mat-spinner {
   position: relative;
 
-  /* Material's SVG arc — replaced, not merely covered, so no ghost ring shows
-     through the orbit. */
   svg {
     visibility: hidden;
   }
@@ -142,11 +137,11 @@ mat-spinner {
     content: '';
     position: absolute;
     inset: 0;
-    background-color: var(--app-accent, #0ea5e9);
+    background: linear-gradient(45deg, #a855f7, #2563eb 55%, #22d3ee);
     /* stylelint-disable-next-line function-url-quotes */
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='8.5' fill='none' stroke='%23000' stroke-opacity='.3' stroke-width='2'/%3E%3Ccircle cx='20.5' cy='12' r='2.8' fill='%23000'/%3E%3C/svg%3E")
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='42' fill='none' stroke='%23000' stroke-opacity='.15' stroke-width='7'/%3E%3Ccircle cx='50' cy='50' r='42' fill='none' stroke='%23000' stroke-width='7' stroke-linecap='round' stroke-dasharray='220 44'/%3E%3Ccircle cx='70.6' cy='13.3' r='8' fill='%23000'/%3E%3C/svg%3E")
       center / contain no-repeat;
-    animation: skythings-orbit-turn 1.4s linear infinite;
+    animation: skythinks-orbit-turn 1.3s linear infinite;
   }
 }
 
