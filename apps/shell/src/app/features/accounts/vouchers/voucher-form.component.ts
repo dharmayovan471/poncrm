@@ -28,13 +28,15 @@ interface Row {
   ledgerId: string;
   debit: number;
   credit: number;
+  /** TDS deducted on this payment/receipt line (payment: we deduct; receipt: the customer deducted). */
+  tds: number;
   bills: OpenBill[] | null;
   alloc: Record<string, number>;
   showBills: boolean;
   loadingBills: boolean;
 }
 
-const newRow = (): Row => ({ ledgerId: '', debit: 0, credit: 0, bills: null, alloc: {}, showBills: false, loadingBills: false });
+const newRow = (): Row => ({ ledgerId: '', debit: 0, credit: 0, tds: 0, bills: null, alloc: {}, showBills: false, loadingBills: false });
 
 /** Payment, Receipt, Contra, Journal, Debit Note and Credit Note entry. */
 @Component({
@@ -102,6 +104,7 @@ const newRow = (): Row => ({ ledgerId: '', debit: 0, credit: 0, bills: null, all
                       <th class="w-36 py-1 text-right font-medium">Debit</th><th class="w-36 py-1 text-right font-medium">Credit</th>
                     } @else {
                       <th class="w-40 py-1 text-right font-medium">Amount</th>
+                      <th class="w-32 py-1 text-right font-medium" title="Tax deducted at source on this line">TDS</th>
                     }
                     <th class="w-28"></th>
                   </tr>
@@ -124,6 +127,11 @@ const newRow = (): Row => ({ ledgerId: '', debit: 0, credit: 0, bills: null, all
                         <td class="py-2 pr-2"><input type="number" min="0" step="0.01" class="form-input text-right" [(ngModel)]="r.credit" (ngModelChange)="r.debit = 0" aria-label="Credit" /></td>
                       } @else {
                         <td class="py-2 pr-2"><input type="number" min="0" step="0.01" class="form-input text-right" [ngModel]="rowAmount(r)" (ngModelChange)="setRowAmount(r, +$event || 0)" aria-label="Amount" /></td>
+                        <td class="py-2 pr-2">
+                          @if (billWise(r.ledgerId)) {
+                            <input type="number" min="0" step="0.01" class="form-input text-right" [(ngModel)]="r.tds" aria-label="TDS amount" />
+                          }
+                        </td>
                       }
                       <td class="py-2 text-right whitespace-nowrap">
                         @if (billWise(r.ledgerId)) {
@@ -137,7 +145,7 @@ const newRow = (): Row => ({ ledgerId: '', debit: 0, credit: 0, bills: null, all
                       </td>
                     </tr>
                     @if (r.showBills) {
-                      <tr><td colspan="4" class="pb-3"><ng-container *ngTemplateOutlet="billsPanel; context: { $implicit: r }" /></td></tr>
+                      <tr><td colspan="5" class="pb-3"><ng-container *ngTemplateOutlet="billsPanel; context: { $implicit: r }" /></td></tr>
                     }
                   }
                 </tbody>
@@ -151,7 +159,11 @@ const newRow = (): Row => ({ ledgerId: '', debit: 0, credit: 0, bills: null, all
                         @if (journalDr() !== journalCr()) { Diff {{ journalDr() - journalCr() | accAmount: false }} } @else { Balanced }
                       </td>
                     } @else {
-                      <td class="py-2 pr-2 text-right tabular-nums">₹{{ rowsTotal() | accAmount: false }}</td><td></td>
+                      <td class="py-2 pr-2 text-right tabular-nums">₹{{ rowsTotal() | accAmount: false }}</td>
+                      <td class="py-2 pr-2 text-right tabular-nums">{{ tdsTotal() | accAmount }}</td>
+                      <td class="py-2 text-right text-xs font-normal">
+                        @if (tdsTotal() > 0) { {{ type() === 'PAYMENT' ? 'Net paid' : 'Net received' }}: <strong class="tabular-nums">₹{{ rowsTotal() - tdsTotal() | accAmount: false }}</strong> }
+                      </td>
                     }
                   </tr>
                 </tfoot>
@@ -374,6 +386,10 @@ export class VoucherFormComponent {
     return round2(this.rows().reduce((s, r) => s + this.rowAmount(r), 0));
   }
 
+  protected tdsTotal(): number {
+    return round2(this.rows().reduce((s, r) => s + (this.billWise(r.ledgerId) ? +r.tds || 0 : 0), 0));
+  }
+
   protected journalDr(): number {
     return round2(this.rows().reduce((s, r) => s + (+r.debit || 0), 0));
   }
@@ -500,9 +516,19 @@ export class VoucherFormComponent {
 
     if (!this.moneyLedgerId) return t === 'PAYMENT' ? 'Choose where it was paid from.' : 'Choose where it was received.';
     if (rows.length === 0 || rows.some((r) => !(this.rowAmount(r) > 0))) return 'Enter an amount on every line.';
+    if (rows.some((r) => this.billWise(r.ledgerId) && (+r.tds || 0) >= this.rowAmount(r))) return 'TDS must be less than the line amount.';
     const total = round2(rows.reduce((s, r) => s + this.rowAmount(r), 0));
+    const tds = this.tdsTotal();
     const lines: CreateVoucherBody['lines'] = rows.map((r) => ({ ledgerId: r.ledgerId, debit: r.debit, credit: r.credit, allocations: this.allocationsOf(r) }));
-    lines.push(t === 'PAYMENT' ? { ledgerId: this.moneyLedgerId, debit: 0, credit: total } : { ledgerId: this.moneyLedgerId, debit: total, credit: 0 });
+    if (tds > 0) {
+      // Payment: we keep the TDS and owe it to the government. Receipt: the customer kept it; we claim it.
+      const key = t === 'PAYMENT' ? 'TDS_PAYABLE' : 'TDS_RECEIVABLE';
+      const tdsLedger = this.ledgers().find((l) => l.systemKey === key)?.id;
+      if (!tdsLedger) return 'The TDS ledger is missing in Accounts.';
+      lines.push(t === 'PAYMENT' ? { ledgerId: tdsLedger, debit: 0, credit: tds } : { ledgerId: tdsLedger, debit: tds, credit: 0 });
+    }
+    const net = round2(total - tds);
+    lines.push(t === 'PAYMENT' ? { ledgerId: this.moneyLedgerId, debit: 0, credit: net } : { ledgerId: this.moneyLedgerId, debit: net, credit: 0 });
     return lines;
   }
 

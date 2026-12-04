@@ -12,6 +12,7 @@ import { PermissionService } from '../../../core/auth/permission.service';
 import { ToastService } from '../../../core/notifications/toast.service';
 import { promptDialog } from '../../../shared/components/prompt-dialog/prompt-dialog.component';
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
+import { downloadCsv, num } from '../accounts-export';
 import { AccAmountPipe } from '../accounts.pipes';
 import type { DayBook, VoucherDetail } from '../models/accounts.models';
 import { AccountsService, monthStartIso, todayIso } from '../services/accounts.service';
@@ -49,6 +50,7 @@ import { AccountsService, monthStartIso, todayIso } from '../services/accounts.s
         </div>
         <button type="button" class="btn-primary btn-sm" (click)="run()">Show</button>
         <button type="button" class="btn-secondary btn-sm" (click)="print()"><mat-icon>print</mat-icon> Print</button>
+        <button type="button" class="btn-secondary btn-sm" (click)="exportCsv()"><mat-icon>download</mat-icon> Export</button>
       </div>
 
       @if (loading()) {
@@ -94,6 +96,7 @@ import { AccountsService, monthStartIso, todayIso } from '../services/accounts.s
                             </p>
                           }
                           @if (d.cancelReason) { <p class="mt-1 text-red-600">Cancelled: {{ d.cancelReason }}</p> }
+                          <a [routerLink]="['/accounts/vouchers', d.id, 'print']" class="btn-secondary btn-sm mt-2 mr-2 print:hidden" (click)="$event.stopPropagation()"><mat-icon>print</mat-icon> Print voucher</a>
                           @if (d.isManual && d.status === 'POSTED' && canCancel) {
                             <button type="button" class="btn-secondary btn-sm mt-2 print:hidden" (click)="cancel(d.id, d.voucherNumber); $event.stopPropagation()">Cancel voucher</button>
                           }
@@ -178,6 +181,17 @@ export class DayBookComponent {
         error: (err: unknown) => this.toast.error(extractApiError(err).message),
       });
     });
+  }
+
+  protected exportCsv(): void {
+    const b = this.book();
+    if (!b) return;
+    downloadCsv(`day-book-${this.from}-to-${this.to}`, [
+      ['Date', 'Voucher type', 'Voucher no.', 'Party', 'Narration', 'Reference', 'Posted from', 'Status', 'Amount'],
+      ...b.vouchers.map((v) => [v.voucherDate, this.typeLabel(v.voucherType), v.voucherNumber, v.partyName, v.narration, v.referenceNumber, v.sourceType ? `${this.sourceLabel(v.sourceType)} ${v.sourceNumber ?? ''}`.trim() : 'Accounts', v.status, num(v.amount)]),
+      [],
+      ['', '', '', '', '', '', '', 'Total (posted)', num(b.total)],
+    ]);
   }
 
   protected print(): void {

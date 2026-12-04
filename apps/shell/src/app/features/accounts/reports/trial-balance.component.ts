@@ -7,6 +7,7 @@ import { RouterLink } from '@angular/router';
 
 import { extractApiError } from '../../../core/api/api-error.util';
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
+import { downloadCsv, num } from '../accounts-export';
 import { AccAmountPipe, DrCrPipe } from '../accounts.pipes';
 import type { TrialBalance } from '../models/accounts.models';
 import { AccountsService, currentFinancialYear, todayIso } from '../services/accounts.service';
@@ -23,6 +24,7 @@ import { AccountsService, currentFinancialYear, todayIso } from '../services/acc
         <div><label class="form-label" for="tbTo">To</label><input id="tbTo" type="date" class="form-input form-input-sm" [(ngModel)]="to" /></div>
         <button type="button" class="btn-primary btn-sm" (click)="run()">Show</button>
         <button type="button" class="btn-secondary btn-sm" (click)="print()"><mat-icon>print</mat-icon> Print</button>
+        <button type="button" class="btn-secondary btn-sm" (click)="exportCsv()"><mat-icon>download</mat-icon> Export</button>
       </div>
 
       @if (loading()) {
@@ -111,6 +113,20 @@ export class TrialBalanceComponent {
         this.error.set(extractApiError(err).message);
       },
     });
+  }
+
+  protected exportCsv(): void {
+    const t = this.tb();
+    if (!t) return;
+    const rows: Array<Array<string | number | null>> = [['Group', 'Code', 'Ledger', 'Opening (Dr+ / Cr-)', 'Debit', 'Credit', 'Closing Dr', 'Closing Cr']];
+    for (const g of t.groups) {
+      for (const r of g.rows) {
+        const c = num(r.closing);
+        rows.push([g.groupName, r.code, r.name, num(r.opening), num(r.debit), num(r.credit), c > 0 ? c : null, c < 0 ? -c : null]);
+      }
+    }
+    rows.push([], ['Total', '', '', num(t.totals.opening), num(t.totals.debit), num(t.totals.credit), num(t.totals.closingDr), num(t.totals.closingCr)]);
+    downloadCsv(`trial-balance-${t.from}-to-${t.to}`, rows);
   }
 
   protected print(): void {

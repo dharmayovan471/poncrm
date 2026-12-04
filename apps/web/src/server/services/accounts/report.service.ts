@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import { ACC_MANUAL_VOUCHER_TYPES, type DayBookQuery, type LedgerStatementQuery } from '@pon/shared';
-import { accGroups, accLedgers, accPostingIssues, accVoucherLines, accVouchers, db } from '../../db';
+import { accGroups, accLedgers, accPostingIssues, accVoucherLines, accVouchers, db, tenants, users } from '../../db';
 import { NotFoundError } from '@/lib/http';
 import { voucherAllocations } from './bill.service';
 import { round2 } from './posting.service';
@@ -171,6 +171,37 @@ export async function getVoucher(tenantId: string, id: string) {
     .orderBy(asc(accVoucherLines.lineNumber));
   const isManual = !voucher.sourceType && (ACC_MANUAL_VOUCHER_TYPES as readonly string[]).includes(voucher.voucherType);
   return { ...voucher, isManual, lines, ...(await voucherAllocations(tenantId, id)) };
+}
+
+/** A voucher plus the company letterhead, for printing. */
+export async function voucherPrintData(tenantId: string, id: string) {
+  const voucher = await getVoucher(tenantId, id);
+  const [[company], [creator]] = await Promise.all([
+    db
+      .select({
+        companyName: tenants.companyName,
+        legalName: tenants.legalName,
+        email: tenants.email,
+        mobile: tenants.mobile,
+        addressLine1: tenants.addressLine1,
+        addressLine2: tenants.addressLine2,
+        city: tenants.city,
+        state: tenants.state,
+        postalCode: tenants.postalCode,
+        taxGstNumber: tenants.taxGstNumber,
+        logoUrl: tenants.logoUrl,
+      })
+      .from(tenants)
+      .where(eq(tenants.id, tenantId))
+      .limit(1),
+    db
+      .select({ firstName: users.firstName, lastName: users.lastName })
+      .from(accVouchers)
+      .innerJoin(users, eq(users.id, accVouchers.createdBy))
+      .where(eq(accVouchers.id, id))
+      .limit(1),
+  ]);
+  return { voucher, company: company ?? null, preparedBy: creator ? `${creator.firstName ?? ''} ${creator.lastName ?? ''}`.trim() : null };
 }
 
 // ----------------------------------------------------------- trial balance

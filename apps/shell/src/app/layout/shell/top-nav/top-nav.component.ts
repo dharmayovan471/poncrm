@@ -408,6 +408,7 @@ export class TopNavComponent {
             { label: 'Payment', description: 'Pay suppliers, advances, several bills at once', icon: 'north_east', route: '/accounts/vouchers/new/payment', permission: PERMISSIONS.VOUCHER_CREATE },
             { label: 'Receipt', description: 'Money received from customers and others', icon: 'south_west', route: '/accounts/vouchers/new/receipt', permission: PERMISSIONS.VOUCHER_CREATE },
             { label: 'Contra / Journal / Notes', description: 'Cash-bank transfer, adjustments, debit & credit notes', icon: 'swap_horiz', route: '/accounts/vouchers/new/journal', permission: PERMISSIONS.VOUCHER_CREATE },
+            { label: 'Bank Reconciliation', description: 'Match the books with the bank statement', icon: 'fact_check', route: '/accounts/bank-reco', permission: PERMISSIONS.ACCOUNTS_REPORT_VIEW },
             { label: 'Unposted Documents', description: 'Purchase/Sales entries not in the books yet', icon: 'sync_problem', route: '/accounts/unposted', permission: PERMISSIONS.ACCOUNTS_VIEW },
           ],
         },
@@ -421,6 +422,8 @@ export class TopNavComponent {
             { label: 'Profit & Loss', description: 'Gross and net profit', icon: 'insights', route: '/accounts/reports/profit-loss', permission: PERMISSIONS.ACCOUNTS_REPORT_VIEW },
             { label: 'Balance Sheet', description: 'Assets against capital & liabilities', icon: 'account_balance', route: '/accounts/reports/balance-sheet', permission: PERMISSIONS.ACCOUNTS_REPORT_VIEW },
             { label: 'Outstanding', description: 'Receivables & payables, bill-wise, aged', icon: 'pending_actions', route: '/accounts/reports/outstanding', permission: PERMISSIONS.ACCOUNTS_REPORT_VIEW },
+            { label: 'GST Summary', description: 'Output vs input GST for the month', icon: 'percent', route: '/accounts/reports/gst', permission: PERMISSIONS.ACCOUNTS_REPORT_VIEW },
+            { label: 'TDS', description: 'Deducted, deposited and pending TDS', icon: 'request_quote', route: '/accounts/reports/tds', permission: PERMISSIONS.ACCOUNTS_REPORT_VIEW },
           ],
         },
         {

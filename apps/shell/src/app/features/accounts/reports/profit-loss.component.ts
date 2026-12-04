@@ -7,6 +7,7 @@ import { RouterLink } from '@angular/router';
 
 import { extractApiError } from '../../../core/api/api-error.util';
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
+import { downloadCsv, num } from '../accounts-export';
 import { AccAmountPipe } from '../accounts.pipes';
 import type { ProfitLoss } from '../models/accounts.models';
 import { AccountsService, currentFinancialYear, todayIso } from '../services/accounts.service';
@@ -40,6 +41,7 @@ import { AccountsService, currentFinancialYear, todayIso } from '../services/acc
         <div><label class="form-label" for="plTo">To</label><input id="plTo" type="date" class="form-input form-input-sm" [(ngModel)]="to" /></div>
         <button type="button" class="btn-primary btn-sm" (click)="run()">Show</button>
         <button type="button" class="btn-secondary btn-sm" (click)="print()"><mat-icon>print</mat-icon> Print</button>
+        <button type="button" class="btn-secondary btn-sm" (click)="exportCsv()"><mat-icon>download</mat-icon> Export</button>
       </div>
 
       @if (loading()) {
@@ -136,6 +138,23 @@ export class ProfitLossComponent {
         this.error.set(extractApiError(err).message);
       },
     });
+  }
+
+  protected exportCsv(): void {
+    const p = this.pl();
+    if (!p) return;
+    const rows: Array<Array<string | number>> = [[`Profit & Loss ${p.from} to ${p.to}`], ['Section', 'Group', 'Ledger', 'Amount']];
+    const add = (section: string, list: Array<{ groupName: string; ledgers: Array<{ name: string; amount: string }> }>) => {
+      for (const s of list) for (const l of s.ledgers) rows.push([section, s.groupName, l.name, num(l.amount)]);
+    };
+    rows.push(['Trading', 'Opening Stock', '', num(p.trading.openingStock)]);
+    add('Trading - direct expenses', p.trading.directExpenses);
+    add('Trading - direct incomes', p.trading.directIncomes);
+    rows.push(['Trading', 'Closing Stock', '', num(p.trading.closingStock)], ['Trading', 'Gross Profit', '', num(p.trading.grossProfit)]);
+    add('P&L - indirect expenses', p.profitAndLoss.indirectExpenses);
+    add('P&L - indirect incomes', p.profitAndLoss.indirectIncomes);
+    rows.push(['P&L', 'Net Profit', '', num(p.profitAndLoss.netProfit)]);
+    downloadCsv(`profit-loss-${p.from}-to-${p.to}`, rows);
   }
 
   protected print(): void {

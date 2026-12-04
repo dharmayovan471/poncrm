@@ -181,6 +181,8 @@ export const accVoucherLines = pgTable(
     debit: numeric('debit', { precision: 16, scale: 2 }).default('0').notNull(),
     credit: numeric('credit', { precision: 16, scale: 2 }).default('0').notNull(),
     narration: varchar('narration', { length: 500 }),
+    /** Bank reconciliation: the date this entry appeared on the bank statement (bank ledgers only). */
+    bankDate: date('bank_date'),
   },
   (table) => [
     index('acc_voucher_lines_voucher_idx').on(table.voucherId),

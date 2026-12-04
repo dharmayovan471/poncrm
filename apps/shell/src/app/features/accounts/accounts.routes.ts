@@ -84,6 +84,12 @@ export const ACCOUNTS_ROUTES: Routes = [
     loadComponent: () => import('./reports/profit-loss.component').then((m) => m.ProfitLossComponent),
   },
   {
+    path: 'vouchers/:id/print',
+    canActivate: [permissionGuard],
+    data: { permission: PERMISSIONS.ACCOUNTS_VIEW },
+    loadComponent: () => import('./vouchers/voucher-print.component').then((m) => m.VoucherPrintComponent),
+  },
+  {
     path: 'vouchers/new/:type',
     canActivate: [permissionGuard],
     data: { permission: PERMISSIONS.VOUCHER_CREATE },
@@ -100,5 +106,23 @@ export const ACCOUNTS_ROUTES: Routes = [
     canActivate: [permissionGuard],
     data: { permission: PERMISSIONS.ACCOUNTS_REPORT_VIEW },
     loadComponent: () => import('./reports/outstanding.component').then((m) => m.OutstandingComponent),
+  },
+  {
+    path: 'reports/gst',
+    canActivate: [permissionGuard],
+    data: { permission: PERMISSIONS.ACCOUNTS_REPORT_VIEW },
+    loadComponent: () => import('./reports/gst-summary.component').then((m) => m.GstSummaryComponent),
+  },
+  {
+    path: 'reports/tds',
+    canActivate: [permissionGuard],
+    data: { permission: PERMISSIONS.ACCOUNTS_REPORT_VIEW },
+    loadComponent: () => import('./reports/tds-report.component').then((m) => m.TdsReportComponent),
+  },
+  {
+    path: 'bank-reco',
+    canActivate: [permissionGuard],
+    data: { permission: PERMISSIONS.ACCOUNTS_REPORT_VIEW },
+    loadComponent: () => import('./reports/bank-reco.component').then((m) => m.BankRecoComponent),
   },
 ];

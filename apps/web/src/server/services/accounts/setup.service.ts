@@ -59,6 +59,9 @@ const DEFAULT_LEDGERS: Array<{ code: string; name: string; group: string; system
   { code: 'DISCOUNT_ALLOWED', name: 'Discount Allowed', group: 'INDIRECT_EXPENSES', systemKey: 'DISCOUNT_ALLOWED' },
   { code: 'DISCOUNT_RECEIVED', name: 'Discount Received', group: 'INDIRECT_INCOMES', systemKey: 'DISCOUNT_RECEIVED' },
   { code: 'ROUND_OFF', name: 'Round Off', group: 'INDIRECT_EXPENSES', systemKey: 'ROUND_OFF' },
+  { code: 'TDS_PAYABLE', name: 'TDS Payable', group: 'DUTIES_TAXES', systemKey: 'TDS_PAYABLE' },
+  { code: 'TDS_RECEIVABLE', name: 'TDS Receivable', group: 'LOANS_ADVANCES', systemKey: 'TDS_RECEIVABLE' },
+  { code: 'SALARY_PAYABLE', name: 'Salary Payable', group: 'CURRENT_LIABILITIES', systemKey: 'SALARY_PAYABLE' },
   // Daily expense heads — ordinary ledgers the tenant can rename or deactivate.
   { code: 'EXP_ELECTRICITY', name: 'Electricity Charges (EB)', group: 'INDIRECT_EXPENSES' },
   { code: 'EXP_RENT', name: 'Rent', group: 'INDIRECT_EXPENSES' },
@@ -233,4 +236,45 @@ export async function assertNotBeforeBooks(tenantId: string, date: string) {
   if (s && date < s.booksStartDate) {
     throw new ConflictError(`Date is before the books start date (${s.booksStartDate}). Enter it in opening balances instead.`);
   }
+}
+
+/**
+ * A ledger the posting engine needs but the tenant may not have yet (one per
+ * payroll component, for instance). Looked up by system key, then by code;
+ * created under the given group if neither exists.
+ */
+export async function ensureLedger(
+  conn: DbLike,
+  tenantId: string,
+  spec: { systemKey: string; code: string; name: string; groupCode: string },
+): Promise<string> {
+  const find = async () => {
+    const [byKey] = await conn
+      .select({ id: accLedgers.id })
+      .from(accLedgers)
+      .where(and(eq(accLedgers.tenantId, tenantId), eq(accLedgers.systemKey, spec.systemKey), isNull(accLedgers.deletedAt)))
+      .limit(1);
+    if (byKey) return byKey.id;
+    const [byCode] = await conn
+      .select({ id: accLedgers.id })
+      .from(accLedgers)
+      .where(and(eq(accLedgers.tenantId, tenantId), eq(accLedgers.code, spec.code), isNull(accLedgers.deletedAt)))
+      .limit(1);
+    return byCode?.id;
+  };
+  const existing = await find();
+  if (existing) return existing;
+  const [group] = await conn
+    .select({ id: accGroups.id })
+    .from(accGroups)
+    .where(and(eq(accGroups.tenantId, tenantId), eq(accGroups.code, spec.groupCode)))
+    .limit(1);
+  if (!group) throw new NotFoundError(`Account group ${spec.groupCode}`);
+  await conn
+    .insert(accLedgers)
+    .values({ tenantId, code: spec.code.slice(0, 40), name: spec.name.slice(0, 200), groupId: group.id, systemKey: spec.systemKey.slice(0, 40), isSystem: true })
+    .onConflictDoNothing();
+  const created = await find();
+  if (!created) throw new ConflictError(`Could not create ledger ${spec.name}`);
+  return created;
 }

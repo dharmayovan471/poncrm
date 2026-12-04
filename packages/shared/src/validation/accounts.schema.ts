@@ -209,6 +209,34 @@ export const asOfQuerySchema = z.object({
 });
 export type AsOfQuery = z.infer<typeof asOfQuerySchema>;
 
+export const bankRecoQuerySchema = z.object({
+  ledgerId: z.string().uuid(),
+  asOf: isoDate,
+  /** Also list entries already cleared in the bank (to correct a date). */
+  showCleared: z.coerce.boolean().optional(),
+});
+export type BankRecoQuery = z.infer<typeof bankRecoQuerySchema>;
+
+export const saveBankRecoSchema = z.object({
+  rows: z
+    .array(
+      z.object({
+        lineId: z.string().uuid(),
+        /** Date the bank statement shows; null marks it uncleared again. */
+        bankDate: isoDate.nullable(),
+      }),
+    )
+    .min(1)
+    .max(2000),
+});
+export type SaveBankRecoInput = z.infer<typeof saveBankRecoSchema>;
+
+export const tdsReportQuerySchema = accPeriodQuerySchema.extend({
+  /** PAYABLE: TDS we deducted from suppliers. RECEIVABLE: TDS customers deducted from us. */
+  side: z.enum(['PAYABLE', 'RECEIVABLE']).default('PAYABLE'),
+});
+export type TdsReportQuery = z.infer<typeof tdsReportQuerySchema>;
+
 /* Request bodies as the client sends them (before defaults/transforms run). */
 export type CreateAccLedgerBody = z.input<typeof createAccLedgerSchema>;
 export type UpdateAccLedgerBody = z.input<typeof updateAccLedgerSchema>;

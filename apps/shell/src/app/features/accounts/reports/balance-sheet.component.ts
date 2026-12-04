@@ -7,6 +7,7 @@ import { RouterLink } from '@angular/router';
 
 import { extractApiError } from '../../../core/api/api-error.util';
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
+import { downloadCsv, num } from '../accounts-export';
 import { AccAmountPipe } from '../accounts.pipes';
 import type { BalanceSheet } from '../models/accounts.models';
 import { AccountsService, todayIso } from '../services/accounts.service';
@@ -47,6 +48,7 @@ import { AccountsService, todayIso } from '../services/accounts.service';
         <button type="button" class="btn-primary btn-sm" (click)="run()">Show</button>
         <label class="flex items-center gap-2 text-sm"><input type="checkbox" [ngModel]="expanded()" (ngModelChange)="expanded.set($event)" /> Show ledgers</label>
         <button type="button" class="btn-secondary btn-sm" (click)="print()"><mat-icon>print</mat-icon> Print</button>
+        <button type="button" class="btn-secondary btn-sm" (click)="exportCsv()"><mat-icon>download</mat-icon> Export</button>
       </div>
 
       @if (loading()) {
@@ -147,6 +149,26 @@ export class BalanceSheetComponent {
         this.error.set(extractApiError(err).message);
       },
     });
+  }
+
+  protected exportCsv(): void {
+    const b = this.bs();
+    if (!b) return;
+    const rows: Array<Array<string | number>> = [[`Balance Sheet as on ${b.asOf}`], ['Side', 'Group', 'Ledger', 'Amount']];
+    const walk = (side: string, nodes: BalanceSheet['assets'], path: string) => {
+      for (const n of nodes) {
+        const g = path ? `${path} > ${n.name}` : n.name;
+        for (const l of n.ledgers) rows.push([side, g, l.name, num(l.amount)]);
+        walk(side, n.children, g);
+      }
+    };
+    walk('Capital & Liabilities', b.liabilities, '');
+    rows.push(['Capital & Liabilities', 'Profit & Loss A/c', '', num(b.netProfit)]);
+    walk('Assets', b.assets, '');
+    rows.push(['Assets', 'Closing Stock', '', num(b.closingStock)]);
+    if (num(b.difference) !== 0) rows.push(['Difference in opening balances', '', '', num(b.difference)]);
+    rows.push([], ['Total Capital & Liabilities', '', '', num(b.totalLiabilities)], ['Total Assets', '', '', num(b.totalAssets)]);
+    downloadCsv(`balance-sheet-${b.asOf}`, rows);
   }
 
   protected print(): void {

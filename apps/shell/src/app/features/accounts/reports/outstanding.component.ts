@@ -9,6 +9,7 @@ import { ACC_AGEING_BUCKETS, PERMISSIONS } from '@pon/shared';
 import { extractApiError } from '../../../core/api/api-error.util';
 import { PermissionService } from '../../../core/auth/permission.service';
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
+import { downloadCsv, num } from '../accounts-export';
 import { AccAmountPipe } from '../accounts.pipes';
 import type { OpenBill, Outstanding } from '../models/accounts.models';
 import { AccountsService, todayIso } from '../services/accounts.service';
@@ -32,6 +33,7 @@ type Side = 'PAYABLE' | 'RECEIVABLE';
         <div><label class="form-label" for="osAsOf">As on</label><input id="osAsOf" type="date" class="form-input form-input-sm" [(ngModel)]="asOf" /></div>
         <button type="button" class="btn-primary btn-sm" (click)="run()">Show</button>
         <button type="button" class="btn-secondary btn-sm" (click)="print()"><mat-icon>print</mat-icon> Print</button>
+        <button type="button" class="btn-secondary btn-sm" (click)="exportCsv()"><mat-icon>download</mat-icon> Export</button>
       </div>
 
       @if (loading()) {
@@ -188,6 +190,17 @@ export class OutstandingComponent {
       next: (res) => this.openId() === ledgerId && this.bills.set(res.success ? res.data : []),
       error: () => this.openId() === ledgerId && this.bills.set([]),
     });
+  }
+
+  protected exportCsv(): void {
+    const d = this.data();
+    if (!d) return;
+    downloadCsv(`${d.side === 'PAYABLE' ? 'payables' : 'receivables'}-${d.asOf}`, [
+      ['Party', 'Group', 'Open bills', ...this.buckets.map((b) => b.label), 'Overdue', 'On account (- = advance)', 'Total'],
+      ...d.parties.map((p) => [p.name, p.groupName, p.billCount, ...this.buckets.map((b) => num(p.buckets[b.key])), num(p.overdue), num(p.onAccount), num(p.balance)]),
+      [],
+      ['Total', '', '', ...this.buckets.map((b) => num(d.totals.buckets[b.key])), num(d.totals.overdue), num(d.totals.onAccount), num(d.totals.balance)],
+    ]);
   }
 
   protected print(): void {

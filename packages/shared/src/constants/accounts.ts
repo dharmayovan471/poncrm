@@ -71,6 +71,8 @@ export const ACC_SOURCE_TYPES = [
   'SALES_PAYMENT',
   'EXPENSE',
   'EXPENSE_PAYMENT',
+  'PAYROLL_RUN',
+  'PAYROLL_PAYMENT',
 ] as const;
 export type AccSourceType = (typeof ACC_SOURCE_TYPES)[number];
 
@@ -82,6 +84,8 @@ export const ACC_SOURCE_TYPE_LABELS: Record<AccSourceType, string> = {
   SALES_PAYMENT: 'Customer Receipt',
   EXPENSE: 'Expense',
   EXPENSE_PAYMENT: 'Expense Payment',
+  PAYROLL_RUN: 'Payroll (salary)',
+  PAYROLL_PAYMENT: 'Salary Payment',
 };
 
 export const ACC_EXPENSE_STATUSES = ['PAID', 'UNPAID', 'CANCELLED'] as const;

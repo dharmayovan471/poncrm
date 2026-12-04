@@ -5,6 +5,7 @@ import { RequestContext } from '@/server/context/request-context';
 import { cancelRun, getRun, listPayslips } from '@/server/services/payroll-run.service';
 import { audit } from '@/server/services/audit.service';
 import { ok } from '@/lib/http';
+import { runAccountingHook, syncPayrollRun } from '@/server/services/accounts/auto-posting.service';
 
 /** The run with its payslips — the figures, not the line detail. */
 export const GET = withAuth<{ id: string }>(async (_req, ctx) => {
@@ -29,6 +30,9 @@ export const DELETE = withAuth<{ id: string }>(async (_req, ctx) => {
 
   const run = await cancelRun(tenantId, id, RequestContext.current().userId);
   await audit({ action: 'PAYROLL_RUN_CANCEL', entity: 'PAYROLL_RUN', entityId: id, newValue: { documentNumber: run.documentNumber } });
+
+  // Accounts posting runs after the payroll action is saved and never fails this request.
+  await runAccountingHook(tenantId, () => syncPayrollRun(tenantId, id));
 
   return ok(run);
 }, { actorTypes: ['TENANT_USER'] });
