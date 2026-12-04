@@ -118,7 +118,7 @@ export function TenantLoginForm() {
     const shellUrl =
       process.env.NEXT_PUBLIC_SHELL_APP_URL ??
       (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:4200');
-    window.location.href = `${shellUrl}/dashboard`;
+    window.location.href = `${shellUrl}/home`;
   }
 
   return (

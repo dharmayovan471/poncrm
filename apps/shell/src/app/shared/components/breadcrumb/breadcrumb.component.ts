@@ -49,7 +49,7 @@ export class BreadcrumbComponent {
    * without CRM they go to the user's home instead of bouncing.
    */
   protected link(item: BreadcrumbItem): string | undefined {
-    if (item.route === '/dashboard' && !this.modules.has('CRM')) return '/';
+    if (item.route === '/dashboard' && !this.modules.has('CRM')) return '/home';
     return item.route ?? BreadcrumbComponent.MODULE_HOME[item.label];
   }
 }

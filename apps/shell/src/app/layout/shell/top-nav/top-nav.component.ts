@@ -66,6 +66,7 @@ export class TopNavComponent {
   private readonly modules = inject(ModuleService);
 
   private readonly allNavItems: NavItem[] = [
+    { label: 'Home', icon: 'home', route: '/home' },
     {
       label: 'MD 360°',
       icon: 'insights',

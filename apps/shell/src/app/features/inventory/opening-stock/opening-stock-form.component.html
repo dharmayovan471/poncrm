@@ -98,6 +98,7 @@
                 <tr class="border-b border-gray-100 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:text-gray-400">
                   <th class="w-8 pb-2 pr-2 font-medium">#</th>
                   <th class="pb-2 pr-2 font-medium">Product</th>
+                  <th class="w-20 pb-2 pr-2 font-medium">UOM</th>
                   <th class="w-32 pb-2 pr-2 font-medium">Quantity</th>
                   <th class="w-32 pb-2 pr-2 font-medium">Unit cost</th>
                   <th class="w-32 pb-2 pr-2 text-right font-medium">Value</th>
@@ -116,8 +117,9 @@
                         }
                       </select>
                     </td>
+                    <td class="py-2 pr-2 text-sm font-medium text-gray-700 dark:text-gray-300">{{ (line.value.productId | unit: 'stock') || '—' }}</td>
                     <td class="py-2 pr-2">
-                      <input type="number" min="0.0001" step="0.0001" class="form-input form-input-sm" aria-label="Quantity" formControlName="quantity" (input)="onLineChanged()" /><span class="unit-suffix unit-suffix-below">{{ line.value.productId | unit: 'stock' }}</span>
+                      <input type="number" min="0.0001" step="0.0001" class="form-input form-input-sm" aria-label="Quantity" formControlName="quantity" (input)="onLineChanged()" />
                     </td>
                     <td class="py-2 pr-2">
                       <input type="number" min="0" step="0.0001" class="form-input form-input-sm" aria-label="Unit cost" formControlName="unitCost" (input)="onLineChanged()" />

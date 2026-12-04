@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { UnitPipe } from '../../../shared/units/unit.pipe';
+import { UomSelectComponent } from '../../../shared/units/uom-select.component';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators, type FormGroup } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -40,7 +40,7 @@ const round = (value: number) => Math.round(value * 100) / 100;
 /** Create/edit share this form. Editing is only offered while the order is still DRAFT (`SALE_ORDER_EDITABLE_STATUSES`). */
 @Component({
   selector: 'app-sale-order-form',
-  imports: [UnitPipe, ReactiveFormsModule,
+  imports: [UomSelectComponent, ReactiveFormsModule,
     MatButtonModule,
     MatIconModule,
     MatCheckboxModule,
@@ -296,6 +296,7 @@ export class SaleOrderFormComponent {
         this.items.push(
           this.fb.group({
             productId: [line.productId, Validators.required],
+              uomId: [(line as { uomId?: string | null }).uomId ?? ''],
             description: [line.description ?? ''],
             quantity: [line.quantity, Validators.required],
             unitRate: [line.unitRate, Validators.required],
@@ -419,6 +420,7 @@ export class SaleOrderFormComponent {
           this.items.push(
             this.fb.group({
               productId: [item.productId, Validators.required],
+              uomId: [(item as { uomId?: string | null }).uomId ?? ''],
               description: [item.description ?? ''],
               quantity: [Number(item.quantity), Validators.required],
               unitRate: [Number(item.unitRate), Validators.required],
@@ -444,6 +446,7 @@ export class SaleOrderFormComponent {
     this.items.push(
       this.fb.group({
         productId: ['', Validators.required],
+        uomId: [''],
         description: [''],
         quantity: [1, Validators.required],
         unitRate: [0, Validators.required],
@@ -481,6 +484,7 @@ export class SaleOrderFormComponent {
       allowBackorder: !!raw['allowBackorder'],
       items: (raw['items'] as Record<string, unknown>[]).map((item) => ({
         productId: item['productId'],
+        uomId: (item['uomId'] as string) || undefined,
         description: item['description'] || undefined,
         quantity: Number(item['quantity']),
         unitRate: Number(item['unitRate']),

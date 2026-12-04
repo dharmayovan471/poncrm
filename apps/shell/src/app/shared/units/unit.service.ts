@@ -6,7 +6,11 @@ export type UnitKind = 'stock' | 'purchase' | 'sales';
 
 interface UnitsMap {
   uoms: Record<string, string>;
-  products: Record<string, { stock: string | null; purchase: string | null; sales: string | null }>;
+  list: Array<{ id: string; code: string; name: string }>;
+  products: Record<
+    string,
+    { stock: string | null; purchase: string | null; sales: string | null; stockId: string | null; purchaseId: string | null; salesId: string | null }
+  >;
 }
 
 /**
@@ -16,7 +20,7 @@ interface UnitsMap {
 @Injectable({ providedIn: 'root' })
 export class UnitService {
   private readonly api = inject(ApiService);
-  private readonly map = signal<UnitsMap>({ uoms: {}, products: {} });
+  private readonly map = signal<UnitsMap>({ uoms: {}, list: [], products: {} });
   private loading = false;
   private loadedAt = 0;
 
@@ -39,6 +43,26 @@ export class UnitService {
     if (!productId) return '';
     this.ensure();
     return this.map().products[productId]?.[kind] ?? '';
+  }
+
+  /** All units, for a UOM picker. */
+  list(): Array<{ id: string; code: string; name: string }> {
+    this.ensure();
+    return this.map().list;
+  }
+
+  /** The unit id a new line should start with for this product. */
+  defaultUomId(productId: string | null | undefined, kind: UnitKind = 'stock'): string {
+    if (!productId) return '';
+    this.ensure();
+    const p = this.map().products[productId];
+    return (kind === 'purchase' ? p?.purchaseId : kind === 'sales' ? p?.salesId : p?.stockId) ?? '';
+  }
+
+  /** Forget the cache (after adding a unit or a product) so the next read reloads it. */
+  refresh(): void {
+    this.loadedAt = 0;
+    this.ensure();
   }
 
   /** Code of a unit id (lines that carry their own unit). */

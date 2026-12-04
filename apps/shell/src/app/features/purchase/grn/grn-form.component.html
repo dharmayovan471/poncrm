@@ -108,6 +108,7 @@
               <thead>
                 <tr class="border-b border-gray-100 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:text-gray-400">
                   <th class="pb-2 pr-2 font-medium">Product</th>
+                  <th class="w-20 pb-2 pr-2 font-medium">UOM</th>
                   <th class="w-24 pb-2 pr-2 text-right font-medium">Pending</th>
                   <th class="w-24 pb-2 pr-2 font-medium">Received</th>
                   <th class="w-24 pb-2 pr-2 font-medium">Accepted</th>
@@ -126,7 +127,8 @@
                         <span class="text-xs text-gray-500 dark:text-gray-400">{{ productSku(lines()[i].productId) }}</span>
                       </div>
                     </td>
-                    <td class="py-2 pr-2 text-right text-gray-600 dark:text-gray-300">{{ lines()[i].pendingQuantity }}<span class="unit-suffix">{{ lines()[i].productId | unit: 'purchase' }}</span></td>
+                    <td class="py-2 pr-2 text-sm font-medium text-gray-700 dark:text-gray-300">{{ (lines()[i].productId | unit: 'purchase') || '—' }}</td>
+                    <td class="py-2 pr-2 text-right text-gray-600 dark:text-gray-300">{{ lines()[i].pendingQuantity }}</td>
                     <td class="py-2 pr-2">
                       <input
                         type="number" min="0" step="0.0001"
@@ -135,7 +137,7 @@
                         aria-label="Received quantity"
                         formControlName="receivedQuantity"
                         (input)="onReceivedChanged(i)"
-                      /><span class="unit-suffix unit-suffix-below">{{ lines()[i].productId | unit: 'purchase' }}</span>
+                      />
                       @if (lineOverPending(i)) {
                         <p class="form-error-text">Exceeds pending</p>
                       }
@@ -148,7 +150,7 @@
                         aria-label="Accepted quantity"
                         formControlName="acceptedQuantity"
                         (input)="onLineChanged()"
-                      /><span class="unit-suffix unit-suffix-below">{{ lines()[i].productId | unit: 'purchase' }}</span>
+                      />
                     </td>
                     <td class="py-2 pr-2">
                       <input type="number" min="0" step="0.0001" class="form-input form-input-sm" aria-label="Rejected quantity" formControlName="rejectedQuantity" (input)="onLineChanged()" />
@@ -165,7 +167,7 @@
                   </tr>
                   @if (!lineBalanced(i)) {
                     <tr [formGroupName]="i">
-                      <td colspan="8" class="pb-2">
+                      <td colspan="9" class="pb-2">
                         <p class="form-error-text">Accepted + rejected + damaged must equal the received quantity for this line.</p>
                       </td>
                     </tr>

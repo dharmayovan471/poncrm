@@ -34,6 +34,8 @@ const DONUT_CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS;
   styleUrl: './sales-dashboard.component.scss',
 })
 export class SalesDashboardComponent {
+  /** Until the module has any activity the panel shows a getting-started guide instead of empty charts. */
+  protected readonly hasActivity = signal(true);
   private readonly dashboardService = inject(SalesDashboardService);
   private readonly warehouseService = inject(WarehouseService);
   private readonly customerService = inject(CustomerService);

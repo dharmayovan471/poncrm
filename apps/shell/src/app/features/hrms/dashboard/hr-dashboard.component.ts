@@ -110,6 +110,8 @@ export interface HrDashboard {
   templateUrl: './hr-dashboard.component.html',
 })
 export class HrDashboardComponent {
+  /** Until the module has any activity the panel shows a getting-started guide instead of empty charts. */
+  protected readonly hasActivity = signal(true);
   private readonly api = inject(ApiService);
   private readonly branchService = inject(BranchService);
   private readonly masterService = inject(MasterRegistryService);

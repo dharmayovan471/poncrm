@@ -18,10 +18,22 @@ export async function unitsMap(tenantId: string) {
   const unitOf = (id: string | null) => (id ? (code.get(id) ?? null) : null);
   return {
     uoms: Object.fromEntries(units.map((u) => [u.id, u.code])),
+    /** For unit pickers: active and inactive alike, so an old line still shows its unit. */
+    list: units.map((u) => ({ id: u.id, code: u.code, name: u.name })).sort((a, b) => a.code.localeCompare(b.code)),
     products: Object.fromEntries(
       prods.map((p) => {
         const stock = unitOf(p.uomId);
-        return [p.id, { stock, purchase: unitOf(p.purchaseUomId) ?? stock, sales: unitOf(p.salesUomId) ?? stock }];
+        return [
+          p.id,
+          {
+            stock,
+            purchase: unitOf(p.purchaseUomId) ?? stock,
+            sales: unitOf(p.salesUomId) ?? stock,
+            stockId: p.uomId,
+            purchaseId: p.purchaseUomId ?? p.uomId,
+            salesId: p.salesUomId ?? p.uomId,
+          },
+        ];
       }),
     ),
   };

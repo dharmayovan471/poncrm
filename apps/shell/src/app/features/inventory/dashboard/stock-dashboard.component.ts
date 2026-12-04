@@ -34,6 +34,8 @@ const DONUT_CIRCUMFERENCE = 2 * Math.PI * 40;
   styleUrl: './stock-dashboard.component.scss',
 })
 export class StockDashboardComponent {
+  /** Until the module has any activity the panel shows a getting-started guide instead of empty charts. */
+  protected readonly hasActivity = signal(true);
   private readonly dashboardService = inject(StockDashboardService);
   private readonly warehouseService = inject(WarehouseService);
 

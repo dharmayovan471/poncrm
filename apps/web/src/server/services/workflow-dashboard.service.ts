@@ -33,6 +33,30 @@ export interface WorkflowAction {
   queryParams?: Record<string, string>;
 }
 
+/** A headline figure at the top of the dashboard. */
+export interface WorkflowKpi {
+  key: string;
+  label: string;
+  value: number;
+  /** Money (₹) rather than a count. */
+  money: boolean;
+  hint: string;
+  tone?: 'danger' | 'warning' | 'good';
+  route: string;
+  queryParams?: Record<string, string>;
+}
+
+/** One thing to set up before the module can be used. */
+export interface SetupStep {
+  key: string;
+  label: string;
+  hint: string;
+  count: number;
+  done: boolean;
+  route: string;
+  queryParams?: Record<string, string>;
+}
+
 type Row = Record<string, unknown>;
 const n = (v: unknown) => Number(v ?? 0);
 
@@ -40,6 +64,32 @@ async function one(query: ReturnType<typeof sql>): Promise<Row> {
   const result = await db.execute(query);
   return (result.rows[0] ?? {}) as Row;
 }
+
+async function setupCounts(tenantId: string) {
+  return one(sql`
+    select
+      (select count(*)::int from uoms where tenant_id = ${tenantId} and deleted_at is null) as uoms,
+      (select count(*)::int from suppliers where tenant_id = ${tenantId} and deleted_at is null) as suppliers,
+      (select count(*)::int from products where tenant_id = ${tenantId} and deleted_at is null) as products,
+      (select count(*)::int from warehouses where tenant_id = ${tenantId} and deleted_at is null) as warehouses,
+      (select count(*)::int from customers where tenant_id = ${tenantId} and deleted_at is null) as customers,
+      (select count(*)::int from opening_stocks where tenant_id = ${tenantId} and deleted_at is null) as opening_stocks,
+      (select count(*)::int from employees where tenant_id = ${tenantId} and deleted_at is null) as employees,
+      (select count(*)::int from shifts where tenant_id = ${tenantId} and is_active) as shifts,
+      (select count(*)::int from holidays where tenant_id = ${tenantId} and deleted_at is null) as holidays,
+      (select count(*)::int from hr_salary_structures where tenant_id = ${tenantId} and deleted_at is null) as salary_structures
+  `);
+}
+
+const step = (key: string, label: string, hint: string, count: number, route: string, queryParams?: Record<string, string>): SetupStep => ({
+  key,
+  label,
+  hint,
+  count,
+  done: count > 0,
+  route,
+  queryParams,
+});
 
 const todayIst = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
@@ -96,7 +146,31 @@ async function purchaseFlow(tenantId: string) {
     { key: 'inv_overdue', tone: 'danger', text: 'supplier bills overdue for payment', count: n(r.inv_overdue), amount: n(r.inv_overdue_amount), route: '/reports/supplier-outstanding' },
     { key: 'po_draft', tone: 'info', text: 'draft purchase orders not yet submitted', count: n(r.po_draft), route: '/purchase/orders' },
   ].filter((a) => a.count > 0) as WorkflowAction[];
-  return { module: 'PURCHASE' as const, steps, actions };
+
+  const [m, c] = await Promise.all([
+    one(sql`
+      select
+        (select coalesce(sum(invoice_total), 0) from purchase_invoices where tenant_id = ${tenantId} and deleted_at is null and status not in ('DRAFT', 'CANCELLED')
+           and date_trunc('month', invoice_date) = date_trunc('month', ${today}::date)) as month_purchase,
+        (select count(*)::int from purchase_orders where tenant_id = ${tenantId} and deleted_at is null) as po_count,
+        (select count(*)::int from purchase_invoices where tenant_id = ${tenantId} and deleted_at is null) as inv_count
+    `),
+    setupCounts(tenantId),
+  ]);
+  const kpis: WorkflowKpi[] = [
+    { key: 'month', label: 'Purchased this month', value: n(m.month_purchase), money: true, hint: 'supplier bills entered', route: '/reports/purchase-register' },
+    { key: 'receive', label: 'Goods to receive', value: n(r.po_open_value), money: true, hint: `${n(r.po_open)} open purchase orders`, route: '/reports/pending-purchase-orders' },
+    { key: 'pay', label: 'To pay suppliers', value: n(r.inv_unpaid_amount), money: true, hint: `${n(r.inv_unpaid)} unpaid bills`, route: '/reports/supplier-outstanding' },
+    { key: 'overdue', label: 'Overdue to pay', value: n(r.inv_overdue_amount), money: true, hint: `${n(r.inv_overdue)} bills past due date`, tone: n(r.inv_overdue) > 0 ? 'danger' : 'good', route: '/reports/supplier-outstanding' },
+  ];
+  const setup = [
+    step('uoms', 'Units of measure', 'Nos, Kg, Tons, Mtr...', n(c.uoms), '/purchase/uoms'),
+    step('suppliers', 'Suppliers', 'Who you buy from', n(c.suppliers), '/purchase/suppliers'),
+    step('products', 'Products', 'Items you buy and stock', n(c.products), '/purchase/products'),
+    step('warehouses', 'Warehouse', 'Where goods are received', n(c.warehouses), '/purchase/warehouses'),
+    step('first_po', 'First purchase order', 'Order from a supplier', n(m.po_count), '/purchase/orders/new'),
+  ];
+  return { module: 'PURCHASE' as const, steps, actions, kpis, setup, hasActivity: n(m.po_count) + n(m.inv_count) > 0 };
 }
 
 async function salesFlow(tenantId: string) {
@@ -137,7 +211,33 @@ async function salesFlow(tenantId: string) {
     { key: 'q_expired', tone: 'info', text: 'quotations past their validity, no reply', count: n(r.q_expired), route: '/sales/quotations' },
     { key: 'si_draft', tone: 'info', text: 'draft invoices not issued', count: n(r.si_draft), route: '/sales/invoices' },
   ].filter((a) => a.count > 0) as WorkflowAction[];
-  return { module: 'SALES' as const, steps, actions };
+
+  const [m, c] = await Promise.all([
+    one(sql`
+      select
+        (select coalesce(sum(invoice_total), 0) from sales_invoices where tenant_id = ${tenantId} and deleted_at is null and status not in ('DRAFT', 'CANCELLED')
+           and date_trunc('month', invoice_date) = date_trunc('month', ${today}::date)) as month_sales,
+        (select coalesce(sum(amount), 0) from sales_invoice_payments where tenant_id = ${tenantId}
+           and date_trunc('month', payment_date) = date_trunc('month', ${today}::date)) as month_collected,
+        (select count(*)::int from sale_orders where tenant_id = ${tenantId} and deleted_at is null) as so_count,
+        (select count(*)::int from quotations where tenant_id = ${tenantId} and deleted_at is null) as q_count
+    `),
+    setupCounts(tenantId),
+  ]);
+  const kpis: WorkflowKpi[] = [
+    { key: 'month', label: 'Sales this month', value: n(m.month_sales), money: true, hint: `₹ collected this month: ${Math.round(n(m.month_collected)).toLocaleString('en-IN')}`, route: '/reports/sales-register' },
+    { key: 'deliver', label: 'Orders to deliver', value: n(r.so_open_value), money: true, hint: `${n(r.so_open)} open sales orders`, route: '/sales/delivery-plan' },
+    { key: 'collect', label: 'To collect', value: n(r.si_unpaid_amount), money: true, hint: `${n(r.si_unpaid)} unpaid invoices`, route: '/reports/customer-outstanding' },
+    { key: 'overdue', label: 'Overdue to collect', value: n(r.si_overdue_amount), money: true, hint: `${n(r.si_overdue)} invoices past due date`, tone: n(r.si_overdue) > 0 ? 'danger' : 'good', route: '/reports/customer-outstanding' },
+  ];
+  const setup = [
+    step('uoms', 'Units of measure', 'Nos, Kg, Tons, Mtr...', n(c.uoms), '/purchase/uoms'),
+    step('customers', 'Customers', 'Who you sell to', n(c.customers), '/crm/customers'),
+    step('products', 'Products', 'Items you sell', n(c.products), '/purchase/products'),
+    step('warehouses', 'Warehouse', 'Where goods are dispatched from', n(c.warehouses), '/purchase/warehouses'),
+    step('first_so', 'First sales order', 'Confirm an order from a customer', n(m.so_count), '/sales/orders/new'),
+  ];
+  return { module: 'SALES' as const, steps, actions, kpis, setup, hasActivity: n(m.so_count) + n(m.q_count) > 0 };
 }
 
 async function stockFlow(tenantId: string) {
@@ -172,7 +272,28 @@ async function stockFlow(tenantId: string) {
     { key: 'tr_receive', tone: 'warning', text: 'transfers to receive at the other warehouse', count: n(r.tr_in_transit), route: '/inventory/transfers' },
     { key: 'adj', tone: 'info', text: 'stock adjustments waiting to be approved or posted', count: n(r.adj_open), route: '/inventory/adjustments' },
   ].filter((a) => a.count > 0) as WorkflowAction[];
-  return { module: 'INVENTORY' as const, steps, actions };
+
+  const [m, c] = await Promise.all([
+    one(sql`
+      select
+        (select count(distinct product_id)::int from stock_balances where tenant_id = ${tenantId} and quantity > 0) as items_in_stock,
+        (select count(*)::int from stock_ledger where tenant_id = ${tenantId}) as movements
+    `),
+    setupCounts(tenantId),
+  ]);
+  const kpis: WorkflowKpi[] = [
+    { key: 'value', label: 'Stock value', value: n(r.stock_value), money: true, hint: 'at average cost', route: '/reports/stock-valuation' },
+    { key: 'items', label: 'Items in stock', value: n(m.items_in_stock), money: false, hint: 'products with quantity', route: '/inventory/stock' },
+    { key: 'low', label: 'Low stock', value: n(r.low_stock), money: false, hint: 'at or below reorder level', tone: n(r.low_stock) > 0 ? 'warning' : 'good', route: '/reports/low-stock' },
+    { key: 'out', label: 'Out of stock', value: n(r.out_of_stock), money: false, hint: 'zero quantity', tone: n(r.out_of_stock) > 0 ? 'danger' : 'good', route: '/inventory/stock' },
+  ];
+  const setup = [
+    step('uoms', 'Units of measure', 'Nos, Kg, Tons, Mtr...', n(c.uoms), '/purchase/uoms'),
+    step('warehouses', 'Warehouses', 'Godowns and stores', n(c.warehouses), '/purchase/warehouses'),
+    step('products', 'Products', 'Items you keep in stock', n(c.products), '/purchase/products'),
+    step('opening', 'Opening stock', 'Stock in hand on day one', n(c.opening_stocks), '/inventory/opening-stock'),
+  ];
+  return { module: 'INVENTORY' as const, steps, actions, kpis, setup, hasActivity: n(m.movements) > 0 };
 }
 
 async function hrFlow(tenantId: string) {
@@ -213,5 +334,19 @@ async function hrFlow(tenantId: string) {
       : []),
     ...(runStatus === 'APPROVED' ? [{ key: 'pay_pay', tone: 'info' as const, text: `payroll for ${r.last_run_month} approved: mark as paid`, count: 1, route: '/hrms/payroll' }] : []),
   ] as WorkflowAction[]).filter((a) => a.count > 0);
-  return { module: 'HRMS' as const, steps, actions };
+
+  const c = await setupCounts(tenantId);
+  const kpis: WorkflowKpi[] = [
+    { key: 'emp', label: 'Active employees', value: employees, money: false, hint: 'on the rolls', route: '/hrms/employees' },
+    { key: 'present', label: 'Present today', value: n(r.present), money: false, hint: `${n(r.absent)} absent · ${notMarked} not marked`, tone: notMarked > 0 ? 'warning' : 'good', route: '/hrms/attendance' },
+    { key: 'leave', label: 'On leave today', value: n(r.on_leave), money: false, hint: `${n(r.leave_pending)} leave requests pending`, route: '/hrms/leave' },
+    { key: 'approvals', label: 'Waiting for approval', value: n(r.leave_pending) + n(r.requests_pending), money: false, hint: 'leave, OD, permission, OT', tone: n(r.leave_pending) + n(r.requests_pending) > 0 ? 'warning' : 'good', route: '/hrms/approvals' },
+  ];
+  const setup = [
+    step('shifts', 'Shifts', 'Working hours and weekly off', n(c.shifts), '/hrms/shifts'),
+    step('holidays', 'Holidays', 'Holiday list for the year', n(c.holidays), '/settings/setup-master', { module: 'hrms' }),
+    step('employees', 'Employees', 'Add your staff', n(c.employees), '/hrms/employees'),
+    step('salary', 'Salary structures', 'Earnings and deductions', n(c.salary_structures), '/hrms/payroll/employee-salary'),
+  ];
+  return { module: 'HRMS' as const, steps, actions, kpis, setup, hasActivity: employees > 0 };
 }

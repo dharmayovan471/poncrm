@@ -27,7 +27,9 @@ export const moduleGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => {
 
   const decide = () => {
     if (modules.has(declared)) return true;
-    toast.error('This module is not enabled for your company.');
+    // Arriving from login or an old bookmark is not the user's mistake: go home quietly.
+    // Only a click inside the app on something the company does not have gets the message.
+    if (router.navigated) toast.error('This module is not enabled for your company.');
     return router.parseUrl(modules.landingRoute());
   };
 

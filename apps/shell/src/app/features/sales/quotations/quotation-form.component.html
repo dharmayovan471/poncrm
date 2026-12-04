@@ -247,6 +247,7 @@
                   <th class="pb-2 pr-2 font-medium">Product</th>
                   <th class="pb-2 pr-2 font-medium">Description</th>
                   <th class="w-24 pb-2 pr-2 text-right font-medium">Qty</th>
+                  <th class="w-24 pb-2 pr-2 font-medium">UOM</th>
                   <th class="w-28 pb-2 pr-2 text-right font-medium">Rate</th>
                   <th class="w-20 pb-2 pr-2 text-right font-medium">Disc %</th>
                   <th class="w-20 pb-2 pr-2 text-right font-medium">Tax %</th>
@@ -284,7 +285,8 @@
                         aria-label="Quantity"
                         formControlName="quantity"
                         (input)="onLineChanged()"
-                      /><span class="unit-suffix unit-suffix-below">{{ line.value.productId | unit: 'sales' }}</span>
+                      /></td>
+                    <td class="py-2 pr-2"><app-uom-select formControlName="uomId" [productId]="line.value.productId" kind="sales" />
                     </td>
                     <td class="py-2 pr-2">
                       <input type="number" min="0" step="0.01" class="form-input form-input-sm text-right" aria-label="Unit rate" formControlName="unitRate" (input)="onLineChanged()" />
